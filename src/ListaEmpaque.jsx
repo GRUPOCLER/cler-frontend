@@ -1,3 +1,4 @@
+import { usarTamanoPagina } from './compartido.jsx'
 // ============================================================
 //  LISTA DE EMPAQUE (PACKING LIST) — imprimible
 // ============================================================
@@ -5,14 +6,6 @@ import { useEffect } from 'react'
 import { fmtKg, unirPorClave } from './formato'
 import { textoSello } from './sello'
 
-function usarTamanoPagina(reglaCss) {
-  useEffect(() => {
-    const estilo = document.createElement('style')
-    estilo.textContent = reglaCss
-    document.head.appendChild(estilo)
-    return () => document.head.removeChild(estilo)
-  }, [reglaCss])
-}
 
 export default function ListaEmpaque({ datos }) {
   usarTamanoPagina('@page { size: letter portrait; margin: 10mm; }')

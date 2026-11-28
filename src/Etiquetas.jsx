@@ -1,3 +1,4 @@
+import { usarTamanoPagina } from './compartido.jsx'
 // ============================================================
 //  ETIQUETA DE TARIMA — imprimible, 10x14cm
 //  Replica el diseno del sistema Apps Script original
@@ -6,14 +7,6 @@ import { useEffect } from 'react'
 import { fmtKg, unirPorClave } from './formato'
 import { textoSello } from './sello'
 
-function usarTamanoPagina(reglaCss) {
-  useEffect(() => {
-    const estilo = document.createElement('style')
-    estilo.textContent = reglaCss
-    document.head.appendChild(estilo)
-    return () => document.head.removeChild(estilo)
-  }, [reglaCss])
-}
 
 const MAX_PRODS_POR_PAGINA = 6
 
@@ -24,7 +17,36 @@ function chunk(arr, size) {
   return out
 }
 
+// OV en grande: ocupa todo el ancho (cm 10 - margenes) y se achica solo si es muy larga para que nunca se corte.
+function tamanoOVGrande(txt) {
+  const n = Math.max(String(txt || '').length, 1)
+  return Math.max(24, Math.min(54, Math.floor(300 / (n * 0.64))))
+}
+
+function CabeceraOV({ d, numLabel, totalMostrado }) {
+  const ov = String(d.num_entrega || d.barcode_entrega || '').trim()
+  return (
+    <>
+      <div className="et-ov-top">
+        <div className="et-ov-rem">
+          <div className="et-label-sm">Remitente</div>
+          <div className="et-remitente">{d.remitente}</div>
+        </div>
+        <div className="et-ov-caja">
+          <div className="et-ov-caja-lbl">Caja</div>
+          <div className="et-ov-caja-num">{numLabel}<span> / {totalMostrado}</span></div>
+        </div>
+      </div>
+      <div className="et-ov-banner">
+        <span className="et-ov-lbl">OV</span>
+        <span className="et-ov-num" style={{ fontSize: tamanoOVGrande(ov) }}>{ov}</span>
+      </div>
+    </>
+  )
+}
+
 function PaginaEtiqueta({ d, chunkProds, sub, subTotal }) {
+  const esOV = d.doc_principal === 'OV'
   const numLabel = subTotal > 1 ? `${d.numero_tarima} (${sub}/${subTotal})` : d.numero_tarima
   const hayPesos = d.peso_neto_kg > 0 || d.peso_palet_kg > 0 || d.peso_bruto_kg > 0
   const tieneDims = d.largo_cm > 0 && d.ancho_cm > 0 && d.alto_cm > 0
@@ -32,8 +54,9 @@ function PaginaEtiqueta({ d, chunkProds, sub, subTotal }) {
   const textoTotal = 'bultos'
 
   return (
-    <div className="et-pagina">
-      <div className="et-head">
+    <div className={'et-pagina' + (esOV ? ' et-pagina--ov' : '')}>
+      {esOV && <CabeceraOV d={d} numLabel={numLabel} totalMostrado={totalMostrado} />}
+      {!esOV && <div className="et-head">
         <div>
           <div className="et-label-sm">Remitente</div>
           <div className="et-remitente">{d.remitente}</div>
@@ -43,19 +66,35 @@ function PaginaEtiqueta({ d, chunkProds, sub, subTotal }) {
           <div className="et-bulto-num">{numLabel}</div>
           <div className="et-bulto-de">de {totalMostrado} {textoTotal}</div>
         </div>
-      </div>
+      </div>}
 
       <div className="et-destinatario">
         <div className="et-label-sm">Destinatario</div>
         <div className="et-cliente">{d.nombre_cliente || '-'}</div>
         {d.sucursal && <div className="et-sucursal">Suc: {d.sucursal}</div>}
         <div className="et-direccion">{d.direccion || '-'}</div>
-        {d.referencia && <div className="et-sucursal">Ref: {d.referencia}</div>}
+        {d.referencia && !esOV && <div className="et-sucursal">Ref: {d.referencia}</div>}
       </div>
 
+      {esOV ? (
+        <div className="et-grid3 et-grid3--ov">
+          <div>
+            <div className="et-label-sm">Referencia</div>
+            <div className="et-mono-bold">{d.referencia || '-'}</div>
+          </div>
+          <div>
+            <div className="et-label-sm">Fecha</div>
+            <div className="et-fecha">{(d.fecha_entrega || '').substring(0, 10) || '-'}</div>
+          </div>
+          <div>
+            <div className="et-label-sm">Peso</div>
+            <div className="et-fecha">{d.peso_neto_kg > 0 ? fmtKg(d.peso_neto_kg) : '-'}</div>
+          </div>
+        </div>
+      ) : (
       <div className="et-grid3">
         <div>
-          <div className="et-label-sm">{d.doc_principal === 'OV' ? 'OV' : 'N Entrega'}</div>
+          <div className="et-label-sm">N Entrega</div>
           <div className="et-mono-bold">{d.barcode_entrega || d.num_entrega}</div>
         </div>
         {d.orden && (
@@ -69,8 +108,9 @@ function PaginaEtiqueta({ d, chunkProds, sub, subTotal }) {
           <div className="et-fecha">{(d.fecha_entrega || '').substring(0, 10) || '-'}</div>
         </div>
       </div>
+      )}
 
-      {hayPesos && d.sin_palet && (
+      {hayPesos && d.sin_palet && !esOV && (
         <div className="et-pesos" style={{ gridTemplateColumns: '1fr' }}>
           <div className="et-peso-box" style={{ borderRight: 'none' }}>
             <div className="et-peso-lbl">Peso</div>

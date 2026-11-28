@@ -1,3 +1,4 @@
+import { usarTamanoPagina } from './compartido.jsx'
 // ============================================================
 //  ETIQUETAS SUELTAS — carga suelta, una por SKU
 //  Formato compacto 4x2 pulgadas (etiqueta termica)
@@ -8,14 +9,6 @@ import { textoSello } from './sello'
 
 // Le dice al navegador que el tamano de pagina de impresion ES 4x2in,
 // para que no encoja el contenido al asumir tamano Carta por defecto.
-function usarTamanoPagina(reglaCss) {
-  useEffect(() => {
-    const estilo = document.createElement('style')
-    estilo.textContent = reglaCss
-    document.head.appendChild(estilo)
-    return () => document.head.removeChild(estilo)
-  }, [reglaCss])
-}
 
 // El numero de OV es el encabezado: 36px para una OV normal (8 digitos); si es larga se achica para que nunca se corte.
 function tamanoOV(txt) {

@@ -1,0 +1,101 @@
+/* Capa responsiva y de identidad (se carga despues de styles.css). Solo tokens de cler-ui.css; ASCII.
+   Breakpoints: 720 (celular), 1024 (tablet / Zebra), 1440 (monitor grande). */
+
+/* --- Ancho util: la pagina crece con la pantalla en vez de quedarse en una columna fija --- */
+.contenido{padding:clamp(12px,2.2vw,28px) clamp(12px,2.4vw,32px);}
+.contenedor{max-width:min(1100px,100%);}
+.ov-pagina,.an-pagina{max-width:min(1560px,100%);}
+@media (min-width:1440px){.contenedor{max-width:min(1280px,100%);}}
+
+/* --- Controles: objetivo tactil >= 36 px, texto 16 px en celular (evita zoom al enfocar) --- */
+.inp,select.inp,.btn-sec,.btn-principal{min-height:36px;}
+input[type=file]{font-size:13px;color:var(--ink-2);}
+input[type=file]::file-selector-button{
+  font-family:inherit;font-size:13px;font-weight:600;min-height:36px;margin-right:12px;padding:0 14px;
+  background:var(--surface-sunken);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius-md);cursor:pointer;
+}
+input[type=file]::file-selector-button:hover{border-color:var(--border-strong);}
+.ov-panel p + .ov-acc,.ov-panel .ov-acc{margin-top:8px;margin-bottom:6px;}
+
+.ov-rail-actual{display:none;}
+
+/* --- Encabezado de OV: el numero manda --- */
+.ov-num{font-size:clamp(28px,5vw,44px);line-height:1.05;letter-spacing:.01em;font-variant-numeric:tabular-nums;}
+.ov-cliente{font-size:clamp(15px,2vw,18px);}
+
+/* --- Tablet / Zebra --- */
+@media screen and (max-width:1024px){
+  .ov-resumen{grid-template-columns:repeat(3,1fr);}
+  .ov-avances{grid-template-columns:1fr;}
+}
+
+/* --- Celular --- */
+@media screen and (max-width:720px){
+  .inp,select.inp,input[type=text],input[type=search],input[type=number],input[type=date]{font-size:16px;}
+  .btn-sec,.btn-principal{min-height:40px;}
+
+  /* barra superior compacta: marca + usuario en una fila, navegacion deslizable en otra */
+  .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 12px;height:auto;}
+  .topbar-marca{order:1;flex:1 1 auto;}
+  .topbar-user{order:2;margin-left:auto;}
+  .topbar-nav{order:3;flex:1 0 100%;margin-left:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;}
+  .topbar-nav::-webkit-scrollbar{display:none;}
+  .nav-btn{white-space:nowrap;flex:none;min-height:40px;}
+  .nav-modulo{white-space:nowrap;flex:none;}
+
+  .ov-cab{flex-direction:column;align-items:stretch;}
+  .ov-cab-acc{display:grid;grid-template-columns:1fr 1fr;}
+  .ov-cab-acc>*{width:100%;}
+  .ov-resumen{grid-template-columns:repeat(2,1fr);}
+  .ov-encab{flex-direction:column;}
+  .ov-encab-est{text-align:left;align-items:flex-start;}
+
+  /* avance por etapas: barra segmentada + etapa actual */
+  .ov-rail{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;overflow:visible;}
+  .ov-rail-it{font-size:0;padding:0;height:7px;min-width:0;border-radius:4px;}
+  .ov-rail-it.on{background:var(--primary);}
+  .ov-rail-actual{display:block;margin:-4px 0 12px;padding:9px 12px;border-radius:var(--radius-md);background:var(--primary);color:var(--on-primary);font-weight:700;font-size:14px;}
+
+  /* tabla de OV como tarjetas */
+  .ov-tabla{display:block;}
+  .ov-tabla thead{display:none;}
+  .ov-tabla tbody{display:grid;gap:10px;}
+  .ov-tabla tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);}
+  .ov-tabla td{display:block;padding:0;border:0;min-width:0!important;}
+  .ov-tabla td[data-label]::before{content:attr(data-label);display:block;font-size:11px;color:var(--ink-3);margin-bottom:2px;}
+  .ov-tabla td.an-folio{grid-column:1/-1;font-size:18px;}
+  .ov-tabla td.an-folio::before{display:none;}
+  .ov-tabla td[data-label="Cliente"],.ov-tabla td[data-label="Estatus"]{grid-column:1/-1;}
+  .ov-tabla td[data-label="Surtido"],.ov-tabla td[data-label="Preparado"]{grid-column:1/-1;}
+
+  /* tablas anchas: deslizar con el dedo, primera columna fija */
+  .an-tabla-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .an-tabla th:first-child,.an-tabla td:first-child{position:sticky;left:0;background:var(--surface);z-index:1;}
+
+  /* modales a pantalla casi completa */
+  .modal-box{width:100%;max-width:100%;max-height:92vh;border-radius:var(--radius-lg) var(--radius-lg) 0 0;margin-top:auto;}
+  .modal-overlay{align-items:flex-end;}
+}
+
+/* --- Monitor grande: tarjetas de resumen y cajas aprovechan el ancho --- */
+@media screen and (min-width:1440px){
+  .ov-cajas{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));}
+}
+
+/* --- Paneles y columnas: nada se desborda de la pantalla; las tablas anchas se deslizan dentro de su panel --- */
+.split-cols>*,.ov-pagina>*,.contenedor>*{min-width:0;}
+.panel{min-width:0;overflow-x:auto;}
+@media screen and (max-width:720px){
+  .panel{padding-left:12px;padding-right:12px;}
+  .detalle-head{gap:8px;}
+}
+
+/* --- Checklist "que falta para avanzar" --- */
+.ov-quefalta{border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:var(--radius-md);background:var(--surface);padding:10px 14px;margin:0 0 12px;}
+.ov-quefalta-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-bottom:4px;}
+.ov-quefalta ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;}
+.ov-quefalta li{display:flex;gap:8px;align-items:baseline;font-size:14px;}
+.ov-quefalta-marca{flex:none;min-width:44px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);}
+.ov-quefalta li.ok .ov-quefalta-marca{color:var(--success);}
+.ov-quefalta li.falta .ov-quefalta-marca{color:var(--warning);}
+.ov-chip--alerta{background:var(--warning-soft);color:var(--warning);border-color:transparent;}

@@ -51,6 +51,21 @@ async function req(path, options = {}) {
   return res.json()
 }
 
+// fetch autenticado sin parsear: 401 cierra sesion, error -> Error con el detalle del servidor
+async function reqRaw(path, options = {}, msgError) {
+  const headers = { ...(options.headers || {}) }
+  if (_token) headers['Authorization'] = 'Bearer ' + _token
+  const res = await fetch(API_URL + path, { ...options, headers })
+  if (res.status === 401) { logout(); window.location.reload(); return }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    const e = new Error(err.detail || msgError || 'Error ' + res.status)
+    e.status = res.status
+    throw e
+  }
+  return res
+}
+
 export async function login(usuario, password) {
   const data = await req('/api/auth/login', {
     method: 'POST',
@@ -181,9 +196,12 @@ export const ovCajaReabrir = (id, cid) => post(`/api/ov/${id}/preparacion/cajas/
 export const ovPrepTerminar = (id, motivo) => post(`/api/ov/${id}/preparacion/terminar`, { cantidad: 0, motivo })
 export const ovEtiquetas = (id, cajaId) => req(`/api/ov/${id}/etiquetas${cajaId ? '?caja_id=' + cajaId : ''}`)
 export const ovMarcarImpresas = (id, caja_ids) => post(`/api/ov/${id}/impresion`, { caja_ids })
-export const ovEntregaValidar = (id, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(`/api/ov/${id}/entrega/validar`, fd) }
-export const ovEntregaRegistrar = (id, { folio, archivo, confirmar, motivo }) => {
+export const ovEntregaValidar = (id, archivo, desdeSolicitud = false) => { const fd = new FormData(); if (archivo) fd.append('archivo', archivo); if (desdeSolicitud) fd.append('desde_solicitud', 'true'); return reqForm(`/api/ov/${id}/entrega/validar`, fd) }
+export const ovEntregaSolicitar = (id, archivo, nota) => { const fd = new FormData(); fd.append('archivo', archivo); fd.append('nota', nota || ''); return reqForm(`/api/ov/${id}/entrega/solicitar`, fd) }
+export const ovEntregaSolicitudRetirar = (id) => req(`/api/ov/${id}/entrega/solicitud`, { method: 'DELETE' })
+export const ovEntregaRegistrar = (id, { folio, archivo, confirmar, motivo, usarSolicitud }) => {
   const fd = new FormData(); fd.append('folio', folio || ''); fd.append('confirmar_diferencias', confirmar ? 'true' : 'false'); fd.append('motivo', motivo || '')
+  if (usarSolicitud) fd.append('usar_solicitud', 'true')
   if (archivo) fd.append('archivo', archivo)
   return reqForm(`/api/ov/${id}/entrega`, fd)
 }
@@ -212,9 +230,8 @@ export const adjSubir = (ovId, tipo, archivo) => {
 export const adjBorrar = (id) => req(`/api/ov/adjuntos/${id}`, { method: 'DELETE' })
 export const adjLeer = async (adj) => {
   const id = typeof adj === 'object' ? adj.id : adj
-  const res = await fetch(API_URL + `/api/ov/adjuntos/${id}/contenido`, { headers: _token ? { Authorization: 'Bearer ' + _token } : {} })
-  if (res.status === 401) { logout(); window.location.reload(); return }
-  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || 'Error ' + res.status) }
+  const res = await reqRaw(`/api/ov/adjuntos/${id}/contenido`)
+  if (!res) return
   return { bytes: new Uint8Array(await res.arrayBuffer()) }
 }
 export function descargar(nombre, mime, bytes) {
@@ -304,19 +321,10 @@ export const obtenerTodasEtiquetas = (idEntrega) =>
 export async function subirPDF(archivo, sistema, comercializador, forzar = false) {
   const fd = new FormData()
   fd.append('archivo', archivo)
-  const headers = {}
-  if (_token) headers['Authorization'] = 'Bearer ' + _token
-  const res = await fetch(
-    API_URL + '/api/entregas/pdf?sistema=' + sistema + '&comercializador=' + encodeURIComponent(comercializador) + '&forzar=' + forzar,
-    { method: 'POST', headers, body: fd }
-  )
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    const error = new Error(err.detail || 'Error al procesar PDF')
-    error.status = res.status
-    throw error
-  }
-  return res.json()
+  const res = await reqRaw(
+    '/api/entregas/pdf?sistema=' + sistema + '&comercializador=' + encodeURIComponent(comercializador) + '&forzar=' + forzar,
+    { method: 'POST', body: fd }, 'Error al procesar PDF')
+  return res ? res.json() : undefined
 }
 
 // ── ODOO (via backend, sin CORS) ─────────────────────────
@@ -410,13 +418,8 @@ export async function exportarUbicacionesCSV(params = {}) {
   if (params.bodega) q.set('bodega', params.bodega)
   if (params.zona) q.set('zona', params.zona)
   const qs = q.toString()
-  const headers = {}
-  if (_token) headers['Authorization'] = 'Bearer ' + _token
-  const res = await fetch(API_URL + '/api/almacen/exportar-csv' + (qs ? `?${qs}` : ''), { headers })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    throw new Error(err.detail || 'Error al exportar CSV')
-  }
+  const res = await reqRaw('/api/almacen/exportar-csv' + (qs ? `?${qs}` : ''), {}, 'Error al exportar CSV')
+  if (!res) return
   const blob = await res.blob()
   const url = window.URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -445,9 +448,8 @@ export const catOdooEstado = () => req('/api/catalogo/gestion/odoo/estado')
 export const catOdooSincronizar = () => req('/api/catalogo/gestion/odoo/sincronizar', { method: 'POST' })
 export const catOdooDiagnostico = (sku = '') => req(`/api/catalogo/gestion/odoo/diagnostico?sku=${encodeURIComponent(sku)}`)
 export const catExportar = async (tipo, incluir = 'faltantes') => {
-  const res = await fetch(API_URL + `/api/catalogo/gestion/exportar/${tipo}?incluir=${incluir}`, { headers: _token ? { Authorization: 'Bearer ' + _token } : {} })
-  if (res.status === 401) { logout(); window.location.reload(); return }
-  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || 'Error ' + res.status) }
+  const res = await reqRaw(`/api/catalogo/gestion/exportar/${tipo}?incluir=${incluir}`)
+  if (!res) return
   descargar(`${tipo}.csv`, 'text/csv', new Uint8Array(await res.arrayBuffer()))
 }
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import * as api from './api.js'
-import { Modal } from './App.jsx'
+import { Modal } from './compartido.jsx'
 import { MODULOS, ROLES, nombreRol } from './modulos.js'
 
 // Quien puede entrar a que, y con que rol (por modulo)

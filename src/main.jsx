@@ -5,6 +5,7 @@ import Seguimiento from './Seguimiento.jsx'
 import App from './App.jsx'
 import './cler-ui.css'
 import './styles.css'
+import './responsivo.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

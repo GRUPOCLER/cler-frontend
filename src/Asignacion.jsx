@@ -1,3 +1,4 @@
+import { useSondeo } from './compartido.jsx'
 // Tablero de asignacion: arrastra cada OV al operador que hara el surtido o la preparacion.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -31,7 +32,7 @@ export default function Asignacion({ toast }) {
     api.asigTablero().then(x => { setD(x); setError(null) }).catch(e => setError(e.message))
   }, [arrastrando])
   useEffect(() => { cargar() }, [])
-  useEffect(() => { const i = setInterval(cargar, 30000); return () => clearInterval(i) }, [cargar])
+  useSondeo(cargar, 30000)
 
   const et = ETAPAS.find(e => e.id === etapa)
   const campo = 'asig_' + etapa

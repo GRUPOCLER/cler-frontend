@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import * as api from './api.js'
-import { Modal } from './App.jsx'
+import { Modal } from './compartido.jsx'
 
 const TIPO_LABEL = { TARIMA: 'Carga agrupada', SUELTAS: 'Carga suelta', PACKING: 'Lista de empaque', PACKING_PARCIAL: 'Lista de empaque parcial', REAPERTURA: 'Reapertura de tarima/caja' }
 
