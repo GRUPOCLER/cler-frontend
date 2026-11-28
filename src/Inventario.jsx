@@ -7,11 +7,23 @@ import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as api from './api'
 import { Modal } from './ControlOV'
+import { useSondeo } from './compartido'
 import { nf } from './util'
 import ConteoDetalle from './InvConteo'
 import { MapaSvg, Leyenda, ESTADO_TXT, fh } from './InvUI'
 
 const inv = api.inv
+// Estado de la sincronizacion automatica con Odoo (texto + aviso si fallo)
+function EstadoSync({ sync }) {
+  if (!sync) return null
+  const base = sync.fecha ? `Existencias de Odoo al ${fh(sync.fecha)}` : 'Aun no hay existencias de Odoo.'
+  const auto = sync.auto_min ? ` Se actualizan solas cada ${sync.auto_min} min.` : ''
+  return (
+    <div className="sub-pag">{base}{sync.sincronizando ? ' - actualizando...' : ''}{auto}
+      {sync.error && <span className="chip chip-warn" style={{ marginLeft: 8 }}>{sync.error}. Se muestran los datos anteriores.</span>}
+    </div>
+  )
+}
 const estadoDe = (i) => (i.t && i.t !== 'rack' ? null : (i.n > 0 ? 'con' : 'vacia'))
 const tituloDe = (i) => [i.c, i.b, i.z && 'Zona ' + i.z, i.n > 0 ? `${i.n} producto(s), ${nf(i.s)} pzas` : (!i.t || i.t === 'rack' ? 'Vacia' : '')].filter(Boolean).join(' - ')
 // ---------- MAPA con existencias ----------
@@ -21,7 +33,9 @@ function Mapa({ toast }) {
   const [det, setDet] = useState(null)
   const [prod, setProd] = useState('')
   const [resalta, setResalta] = useState(null)
-  useEffect(() => { inv.get('/mapa').then(setD).catch(e => toast(e.message, 'error')) }, [toast])
+  const recarga = useCallback(() => inv.get('/mapa').then(setD).catch(e => toast(e.message, 'error')), [toast])
+  useEffect(() => { recarga() }, [recarga])
+  useSondeo(recarga, 60000)  // casi tiempo real: relee cada minuto mientras la pestana esta visible
   const buscaProd = async (e) => {
     e.preventDefault()
     if (prod.trim().length < 2) { setResalta(null); return }
@@ -36,7 +50,7 @@ function Mapa({ toast }) {
   return (
     <div className="panel">
       <div className="panel-titulo">Mapa del almacen</div>
-      <div className="sub-pag">{d.sync ? `Existencias de Odoo al ${fh(d.sync.fecha)}` : 'Aun no se han sincronizado existencias de Odoo.'}</div>
+      <EstadoSync sync={d.sync} />
       <form className="inv-fila" onSubmit={buscaProd} style={{ marginTop: 10 }}>
         <input className="inp" placeholder="Resaltar donde esta un producto (clave o descripcion)" value={prod} onChange={e => setProd(e.target.value)} />
         <button className="btn-sec" type="submit">Resaltar</button>
@@ -166,7 +180,9 @@ function Admin({ toast }) {
   const [sync, setSync] = useState(null)
   const [ocupado, setOcupado] = useState('')
   const [res, setRes] = useState(null)
-  useEffect(() => { inv.get('/sync').then(setSync).catch(() => {}) }, [])
+  const lee = useCallback(() => inv.get('/sync').then(setSync).catch(() => {}), [])
+  useEffect(() => { lee() }, [lee])
+  useSondeo(lee, 30000)
   const sincronizar = async () => {
     setOcupado('sync')
     try { const r = await inv.post('/sincronizar'); setSync(r); toast(`Sincronizado: ${nf(r.quants)} existencias en ${nf(r.ubicaciones)} ubicaciones`, 'ok') }
@@ -182,11 +198,12 @@ function Admin({ toast }) {
     <>
       <div className="panel">
         <div className="panel-titulo">Existencias de Odoo</div>
-        <div className="sub-pag">Se leen de Odoo (solo lectura) y se guardan aqui. Sincroniza antes de crear un conteo.</div>
-        {sync && <div className="inv-datos"><div>Ultima sincronizacion: <b>{fh(sync.fecha)}</b> por {sync.usuario}</div>
+        <div className="sub-pag">Se leen de Odoo (solo lectura) y se actualizan solas. Usa el boton solo si necesitas el dato de este instante, por ejemplo justo antes de crear un conteo.</div>
+        <EstadoSync sync={sync} />
+        {sync && sync.fecha && <div className="inv-datos"><div>Ultima sincronizacion: <b>{fh(sync.fecha)}</b> {sync.usuario === 'auto' ? '(automatica)' : 'por ' + sync.usuario}</div>
           <div>{nf(sync.quants)} existencias en {nf(sync.ubicaciones)} ubicaciones</div>
           {sync.sin_mapa > 0 && <div className="chip chip-warn">{sync.sin_mapa} ubicaciones de Odoo no estan en el plano: {sync.detalle}</div>}</div>}
-        <button className="btn-principal" disabled={!!ocupado} onClick={sincronizar}>{ocupado === 'sync' ? 'Sincronizando...' : 'Sincronizar con Odoo'}</button>
+        <button className="btn-principal" disabled={!!ocupado} onClick={sincronizar}>{ocupado === 'sync' ? 'Actualizando...' : 'Actualizar ahora'}</button>
       </div>
       <div className="panel">
         <div className="panel-titulo">Plano de ubicaciones</div>
