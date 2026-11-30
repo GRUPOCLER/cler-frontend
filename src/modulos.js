@@ -35,6 +35,6 @@ export function moduloDeRuta(pathname) {
     return refac ? 'refacciones' : 'embarques'
   }
   if (pathname.startsWith('/inventario')) return 'inventario'
-  if (pathname.startsWith('/admin')) return 'admin'
+  if (pathname.startsWith('/admin') || pathname.startsWith('/cargas')) return 'admin'
   return 'embarques'
 }

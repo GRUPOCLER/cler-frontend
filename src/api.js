@@ -508,3 +508,9 @@ export async function seguimientoPublico(token) {
   if (!res.ok) { const e = new Error(j.detail || 'No se pudo consultar el seguimiento.'); e.status = res.status; throw e }
   return j
 }
+
+// -- cargas masivas (CSV) --
+export const acoNiveles = () => req('/api/acomodo/niveles')
+export const acoNivelesImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/acomodo/niveles/importar', fd) }
+export const acoClasesImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/acomodo/clases/importar', fd) }
+export const acoResumen = () => req('/api/acomodo/resumen')
