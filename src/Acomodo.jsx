@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from './api'
 import { Modal } from './compartido.jsx'
+import { PorAcomodar, Supervisor } from './Recepcion.jsx'
 
 const CLASES = ['ORO', 'PLATA', 'BRONCE']
 const Clase = ({ c }) => c ? <span className={'chip chip-clase chip-clase--' + c.toLowerCase()}>{c}</span> : <span className="chip chip-warn">Sin clase</span>
@@ -24,7 +25,7 @@ function Sugerir({ toast }) {
   }
   return (
     <section className="ov-panel">
-      <h2 className="ov-h2">Dónde acomodar</h2>
+      <h2 className="ov-h2">Consultar ubicación</h2>
       <form className="ov-escaner-fila" onSubmit={buscar}>
         <label className="an-campo ov-escaner-cod">SKU o código del equipo
           <input className="inp" value={sku} onChange={e => setSku(e.target.value)} autoFocus autoComplete="off" placeholder="Escanea o escribe el SKU" />
@@ -158,17 +159,19 @@ function Clases({ toast, gestor }) {
 }
 
 export default function Acomodo({ toast }) {
-  const [tab, setTab] = useState('sugerir')
+  const [tab, setTab] = useState('operar')
   const gestor = api.nivelInv() >= 3
   useEffect(() => { document.title = 'Recepción y acomodo' }, [])
   return (
     <div className="contenedor">
       <h1 className="ov-num" style={{ fontSize: 22 }}>Recepción y acomodo de maquinaria</h1>
       <div className="tabs" role="tablist">
-        {[['sugerir', 'Dónde acomodar'], ['racks', 'Racks'], ['clases', 'Clases']].map(([k, t]) => (
+        {[['operar', 'Por acomodar'], ['sugerir', 'Consultar ubicación'], ...(gestor ? [['supervisor', 'Supervisor']] : []), ['racks', 'Racks'], ['clases', 'Clases']].map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' tab--activo' : '')} onClick={() => setTab(k)}>{t}</button>
         ))}
       </div>
+      {tab === 'operar' && <PorAcomodar toast={toast} />}
+      {tab === 'supervisor' && gestor && <Supervisor toast={toast} ir={setTab} />}
       {tab === 'sugerir' && <Sugerir toast={toast} />}
       {tab === 'racks' && <Racks toast={toast} gestor={gestor} />}
       {tab === 'clases' && <Clases toast={toast} gestor={gestor} />}
