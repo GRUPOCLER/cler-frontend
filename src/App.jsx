@@ -1,3 +1,4 @@
+import { PieCLER } from './compartido'
 import { useState, useEffect, useRef } from 'react'
 import { MODULOS, nombreRol, moduloDeRuta } from './modulos.js'
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -288,6 +289,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
+      {!enVistaEtiqueta && <PieCLER />}
       {modalFusion && (
         <ModalFusion onClose={() => setModalFusion(false)} onConfirmar={confirmarFusion} />
       )}

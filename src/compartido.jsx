@@ -53,3 +53,13 @@ export function useToast() {
     : null
   return [show, Toast]
 }
+
+// Sello de pertenencia: va al pie de todas las pantallas (menos las que se imprimen)
+export function PieCLER({ className = '' }) {
+  return (
+    <footer className={'pie-cler ' + className}>
+      <span className="cl-logo cl-logo--color pie-cler-logo" aria-hidden="true"></span>
+      <span>Realizado por el área de <b>Transformación Digital</b> · Grupo CLER 2026</span>
+    </footer>
+  )
+}

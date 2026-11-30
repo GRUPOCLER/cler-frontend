@@ -1,3 +1,4 @@
+import { PieCLER } from './compartido'
 import { useState, useEffect, useRef } from 'react'
 import * as api from './api.js'
 
@@ -35,6 +36,7 @@ export function Login({ onOk }) {
             {cargando ? 'Verificando...' : 'Iniciar sesion'}
           </button>
         </form>
+        <PieCLER />
       </div>
     </div>
   )
