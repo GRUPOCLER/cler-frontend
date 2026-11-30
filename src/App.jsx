@@ -82,6 +82,13 @@ function Inicio({ user }) {
             </button>
           )
         })}
+        {(user?.es_admin || api.esGerenteAlguno()) && (
+          <button type="button" className="mod-card" onClick={() => navigate('/cargas')}>
+            <span className="mod-nombre">Cargas masivas</span>
+            <span className="mod-desc">Plantillas y carga de CSV: ubicaciones de SKU, clases ORO/PLATA/BRONCE y medidas de racks.</span>
+            <span className="mod-pie"><span className="chip chip-raiker">Gerentes y administración</span></span>
+          </button>
+        )}
       </div>
     </div>
   )
