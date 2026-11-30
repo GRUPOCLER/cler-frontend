@@ -32,10 +32,19 @@ export default function Visor({ adj, onClose }) {
   const [error, setError] = useState(null)
   const [zoom, setZoom] = useState(1)
   const [paginas, setPaginas] = useState(0)
+  const [fallo, setFallo] = useState(false)
+  const [intento, setIntento] = useState(0)
+  const [blobUrl, setBlobUrl] = useState('')
   const cont = useRef(null)
   const esPdf = adj.mime === 'application/pdf'
 
-  useEffect(() => { api.adjLeer(adj.id).then(setArch).catch(e => setError(e.message)) }, [adj.id])
+  useEffect(() => { setError(null); setFallo(false); api.adjLeer(adj.id).then(setArch).catch(e => setError(e.message || 'No se pudo abrir el archivo.')) }, [adj.id, intento])
+  useEffect(() => {
+    if (!arch || !esPdf) return
+    const u = URL.createObjectURL(new Blob([arch.bytes], { type: 'application/pdf' }))
+    setBlobUrl(u)
+    return () => URL.revokeObjectURL(u)
+  }, [arch, esPdf])
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
@@ -68,7 +77,7 @@ export default function Visor({ adj, onClose }) {
           el.appendChild(c)
           await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise
         }
-      } catch (e) { if (!cancelado) setError('No se pudo mostrar el PDF: ' + (e.message || e)) }
+      } catch (e) { if (!cancelado) setFallo(true) }   // pdf.js no cargo (cache vieja tras una actualizacion, sin red, etc.): se usa el visor del navegador
     })()
     return () => { cancelado = true }
   }, [arch, zoom, esPdf])
@@ -100,7 +109,13 @@ export default function Visor({ adj, onClose }) {
         <div className="visor-cuerpo">
           {error && <div className="an-estado an-estado--error">{error}</div>}
           {!arch && !error && <div className="cargando">Abriendo archivo...</div>}
-          {esPdf && <div ref={cont} className="visor-paginas" />}
+          {error && <button className="btn-sec" onClick={() => setIntento(n => n + 1)}>Reintentar</button>}
+          {esPdf && fallo && blobUrl && (<>
+            <div className="ov-aviso">No se pudo dibujar el PDF aquí. Se muestra con el visor del navegador; si no aparece, ábrelo en otra pestaña o descárgalo.</div>
+            <div className="ov-acc"><a className="btn-sec" href={blobUrl} target="_blank" rel="noreferrer">Abrir en otra pestaña</a></div>
+            <iframe className="visor-iframe" src={blobUrl} title={adj.nombre} />
+          </>)}
+          {esPdf && !fallo && <div ref={cont} className="visor-paginas" />}
           {!esPdf && arch && (
             <div>
               {resumen && (

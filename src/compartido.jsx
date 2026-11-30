@@ -44,9 +44,10 @@ export const pct = (a, b) => (b ? (100 * a) / b : 0)
 
 export function useToast() {
   const [msg, setMsg] = useState(null)
-  const show = (texto, tipo = 'ok') => {
+  const show = (texto, tipo = 'ok', ms) => {
     setMsg({ texto, tipo })
-    setTimeout(() => setMsg(null), 3200)
+    // los errores se leen mas despacio: duran lo que su texto pide (minimo 6 s)
+    setTimeout(() => setMsg(null), ms || (tipo === 'error' ? Math.min(12000, Math.max(6000, String(texto).length * 70)) : 3200))
   }
   const Toast = () => msg
     ? <div className={'toast ' + msg.tipo}>{msg.texto}</div>
