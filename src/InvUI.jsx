@@ -8,7 +8,7 @@ export const baja = (nombre, mime, texto) => { const u = URL.createObjectURL(new
 
 export const ESTADO_TXT = {
   fuera: 'Fuera del conteo', pendiente: 'Pendiente', asignada: 'Asignada', reconteo: 'En reconteo', contada: 'Contada',
-  con: 'Con existencia', vacia: 'Vacia', ok: 'Sin diferencia', dif: 'Con diferencia', explicada: 'Explicada por movimientos',
+  con: 'Con existencia', vacia: 'Vacia', libre: 'Libre', media: 'Con espacio', llena: 'Llena', ok: 'Sin diferencia', dif: 'Con diferencia', explicada: 'Explicada por movimientos',
 }
 
 const norm = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '')

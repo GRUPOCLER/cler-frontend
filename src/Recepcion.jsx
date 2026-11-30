@@ -14,6 +14,18 @@ const semKpi = (v, verde, amarillo, alReves) => v == null ? '' : (alReves ? (v >
 const PALABRA = { verde: 'En orden', amarillo: 'Atención', rojo: 'Urgente' }
 const MOTIVOS = ['Ocupada', 'Dañada', 'Indicación del jefe de almacén', 'Otro']
 
+// Semaforo de una opcion sugerida: verde = en su zona y con holgura; amarillo = cumple pero con reservas; rojo = no recomendable
+export const semOpcion = (o, clase) => {
+  if (o.libres <= 0) return 'rojo'
+  const otraZona = clase && o.zona && String(o.zona).toUpperCase() !== String(clase).toUpperCase()
+  const rz = o.razones || []
+  const hol = rz.map(r => /Holgura de altura (-?\d+)/.exec(r)).find(Boolean)
+  const justa = (hol && Number(hol[1]) < 10) || rz.some(r => /sin altura/i.test(r))
+  return otraZona || justa || !clase ? 'amarillo' : 'verde'
+}
+export const CHIP_OP = CHIP
+export const TXT_OP = { verde: 'Recomendada', amarillo: 'Con reservas', rojo: 'No recomendable' }
+
 function Cargando() { return <div className="cargando">Cargando...</div> }
 const Err = ({ t }) => t ? <div className="ov-aviso ov-aviso--mal" role="alert">{t}</div> : null
 
@@ -127,13 +139,13 @@ function Tarima({ picking, sku, n, onConfirmar, onVolver }) {
         <div className="aco-equipo">
           <span className="an-nota">Destino {elegida === mejor ? 'sugerido' : 'elegido'}</span>
           <div className="aco-destino">{elegida.codigo}</div>
-          <div className="aco-chips">{(elegida.razones || []).map((r, i) => <span key={i} className="chip chip-in">{r}</span>)}</div>
+          <div className="aco-chips"><span className={CHIP[semOpcion(elegida, d.clase)]}>{TXT_OP[semOpcion(elegida, d.clase)]}</span>{(elegida.razones || []).map((r, i) => <span key={i} className="chip chip-in">{r}</span>)}</div>
           {elegida === mejor && <MiniMapa mapa={d.mapa} />}
         </div>
       )}
       {otra && (
         <div className="aco-equipo"><span className="an-nota">Otras opciones</span>
-          {ops.map(o => <button key={o.codigo} type="button" className="aco-tarima-btn" onClick={() => { setElegida(o); setOtra(false) }}><b>{o.codigo}</b><span className="an-nota">Zona {o.zona} · libres {o.libres}</span></button>)}
+          {ops.map(o => <button key={o.codigo} type="button" className={'aco-tarima-btn sem-borde--' + semOpcion(o, d.clase)} onClick={() => { setElegida(o); setOtra(false) }}><b>{o.codigo}</b><span className="an-nota">{TXT_OP[semOpcion(o, d.clase)]} · Zona {o.zona} · libres {o.libres}</span></button>)}
         </div>
       )}
       {elegida && <div className="aco-barra">

@@ -1182,3 +1182,9 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .sem-fondo--rojo{background:#b3261e !important;}
 .aco-celda--libre{background:#ddf3ea;border-color:#0f6e4d;}
 .aco-celda--ocupada{background:#fbe4e2 !important;border-color:#b3261e !important;}
+
+/* mapa: ocupacion (semaforo) */
+.inv-e-libre{fill:#2e9b6f;background:#2e9b6f;}
+.inv-e-media{fill:#e0a526;background:#e0a526;}
+.inv-e-llena{fill:#c9392f;background:#c9392f;}
+.inv-ocup-tabla .chip{white-space:nowrap;}

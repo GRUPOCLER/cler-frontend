@@ -25,6 +25,31 @@ function EstadoSync({ sync }) {
   )
 }
 const estadoDe = (i) => (i.t && i.t !== 'rack' ? null : (i.n > 0 ? 'con' : 'vacia'))
+// Ocupacion: una linea de producto en la ubicacion = una tarima; capacidad = tarimas por ubicacion (configurable en Recepcion y acomodo)
+const estadoOcup = (i) => (i.t && i.t !== 'rack' ? null : (i.n <= 0 ? 'libre' : i.n >= (i.k || 2) ? 'llena' : 'media'))
+const tituloOcup = (i) => [i.c, i.b, i.z && 'Zona ' + i.z, `${i.n} de ${i.k || 2} tarima(s)`].filter(Boolean).join(' - ')
+const semPct = (p) => (p >= 90 ? 'rojo' : p >= 70 ? 'amarillo' : 'verde')
+function TablaOcupacion({ items }) {
+  const filas = useMemo(() => {
+    const m = new Map()
+    for (const i of items) {
+      if (i.t && i.t !== 'rack') continue
+      const k = (i.b || '-') + '|' + (i.r || '-')
+      const g = m.get(k) || { b: i.b || '-', r: i.r || '-', cap: 0, uso: 0, llenas: 0, n: 0 }
+      const cap = i.k || 2
+      g.cap += cap; g.uso += Math.min(cap, i.n); g.n += 1; if (i.n >= cap) g.llenas += 1
+      m.set(k, g)
+    }
+    return [...m.values()].map(g => ({ ...g, pct: g.cap ? Math.round(100 * g.uso / g.cap) : 0 })).sort((a, b) => b.pct - a.pct)
+  }, [items])
+  return (
+    <div className="lista-scroll inv-ocup-tabla"><table className="tabla"><thead><tr><th>Bodega</th><th>Rack</th><th>Ubicaciones</th><th>Ocupadas</th><th>Libre</th><th>Estado</th></tr></thead>
+      <tbody>{filas.map(g => (
+        <tr key={g.b + g.r}><td>{g.b}</td><td>{g.r}</td><td>{g.n}</td><td>{g.pct}%</td><td>{nf(g.cap - g.uso)} de {nf(g.cap)} lugares</td>
+          <td><span className={'chip ' + { verde: 'chip-ok', amarillo: 'chip-warn', rojo: 'chip-mal' }[semPct(g.pct)]}>{{ verde: 'Espacio suficiente', amarillo: 'Ajustado', rojo: 'Casi lleno' }[semPct(g.pct)]}</span></td></tr>
+      ))}</tbody></table></div>
+  )
+}
 const tituloDe = (i) => [i.c, i.b, i.z && 'Zona ' + i.z, i.n > 0 ? `${i.n} producto(s), ${nf(i.s)} pzas` : (!i.t || i.t === 'rack' ? 'Vacia' : '')].filter(Boolean).join(' - ')
 // ---------- MAPA con existencias ----------
 function Mapa({ toast }) {
@@ -33,6 +58,7 @@ function Mapa({ toast }) {
   const [det, setDet] = useState(null)
   const [prod, setProd] = useState('')
   const [resalta, setResalta] = useState(null)
+  const [vista, setVista] = useState('existencias')
   const recarga = useCallback(() => inv.get('/mapa').then(setD).catch(e => toast(e.message, 'error')), [toast])
   useEffect(() => { recarga() }, [recarga])
   useSondeo(recarga, 60000)  // casi tiempo real: relee cada minuto mientras la pestana esta visible
@@ -57,7 +83,13 @@ function Mapa({ toast }) {
         {resalta && <button className="btn-sec" type="button" onClick={() => { setResalta(null); setProd('') }}>Quitar</button>}
       </form>
       {resalta && <div className="sub-pag">{resalta.size ? `${nf(resalta.size)} ubicacion(es) con ese producto.` : 'Ninguna ubicacion tiene ese producto.'}</div>}
-      <MapaSvg items={d.items} claseDe={clase} estadoDe={estadoDe} leyenda={['con', 'vacia']} onClick={abre} sel={sel} resaltar={resalta} tituloDe={tituloDe} />
+      <div className="tabs" role="tablist" style={{ marginTop: 10 }}>
+        {[['existencias', 'Existencias'], ['ocupacion', 'Ocupación']].map(([k, t]) => <button key={k} role="tab" aria-selected={vista === k} className={'tab' + (vista === k ? ' tab--activo' : '')} onClick={() => setVista(k)}>{t}</button>)}
+      </div>
+      {vista === 'ocupacion'
+        ? <MapaSvg items={d.items} claseDe={(i) => (estadoOcup(i) ? 'inv-e-' + estadoOcup(i) : '')} estadoDe={estadoOcup} leyenda={['libre', 'media', 'llena']} onClick={abre} sel={sel} resaltar={resalta} tituloDe={tituloOcup} />
+        : <MapaSvg items={d.items} claseDe={clase} estadoDe={estadoDe} leyenda={['con', 'vacia']} onClick={abre} sel={sel} resaltar={resalta} tituloDe={tituloDe} />}
+      {vista === 'ocupacion' && <><div className="panel-titulo" style={{ marginTop: 14 }}>Ocupación por rack</div><TablaOcupacion items={d.items} /><p className="sub-pag">Verde: libre. Amarillo: con espacio. Rojo: llena (tarimas por ubicación según Recepción y acomodo). Se estima con las existencias de Odoo.</p></>}
       {det && (
         <Modal titulo={det.codigo} sub={[det.bodega, det.zona && 'Zona ' + det.zona].filter(Boolean).join(' - ')} onClose={() => { setDet(null); setSel(null) }}>
           {det.productos.length === 0 ? <div className="sub-pag">Sin existencias registradas en esta ubicacion.</div> : (

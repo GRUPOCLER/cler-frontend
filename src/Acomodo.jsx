@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from './api'
 import { Modal } from './compartido.jsx'
-import { PorAcomodar, Supervisor } from './Recepcion.jsx'
+import { PorAcomodar, Supervisor, semOpcion, CHIP_OP, TXT_OP } from './Recepcion.jsx'
 
 const CLASES = ['ORO', 'PLATA', 'BRONCE']
 const Clase = ({ c }) => c ? <span className={'chip chip-clase chip-clase--' + c.toLowerCase()}>{c}</span> : <span className="chip chip-warn">Sin clase</span>
@@ -48,9 +48,10 @@ function Sugerir({ toast }) {
         {res.opciones.length === 0 && <div className="ov-aviso ov-aviso--mal">No hay ubicación que cumpla altura, carga y espacio. Revisa con el supervisor.</div>}
         <ol className="aco-opciones">
           {res.opciones.map((o, i) => (
-            <li key={o.codigo} className={'aco-op' + (i === 0 ? ' aco-op--mejor' : '')}>
+            <li key={o.codigo} className={'aco-op sem-borde--' + semOpcion(o, res.clase) + (i === 0 ? ' aco-op--mejor' : '')}>
               <div className="aco-op-cab">
                 <span className="aco-op-cod">{o.codigo}</span>
+                <span className={CHIP_OP[semOpcion(o, res.clase)]}>{TXT_OP[semOpcion(o, res.clase)]}</span>
                 {i === 0 && <span className="chip chip-raiker">Mejor opción</span>}
                 <span className="an-nota">Zona {o.zona || '-'} | Libres {o.libres}</span>
               </div>
