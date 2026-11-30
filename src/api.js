@@ -514,3 +514,9 @@ export const acoNiveles = () => req('/api/acomodo/niveles')
 export const acoNivelesImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/acomodo/niveles/importar', fd) }
 export const acoClasesImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/acomodo/clases/importar', fd) }
 export const acoResumen = () => req('/api/acomodo/resumen')
+
+// -- recepcion y acomodo --
+export const acoSugerir = (sku, piezas, capas) => req(`/api/acomodo/sugerir?sku=${encodeURIComponent(sku)}&piezas=${piezas || 1}${capas ? '&capas=' + capas : ''}&maximo=8`)
+export const acoNivelGuardar = (b) => req('/api/acomodo/niveles', { method: 'PUT', body: JSON.stringify(b) })
+export const acoNivelQuitar = (b, r, n) => req(`/api/acomodo/niveles?bodega=${encodeURIComponent(b)}&rack=${encodeURIComponent(r)}&nivel=${encodeURIComponent(n)}`, { method: 'DELETE' })
+export const acoClasePoner = (sku, clase) => req(`/api/acomodo/clases/${encodeURIComponent(sku)}`, { method: 'PUT', body: JSON.stringify({ clase }) })

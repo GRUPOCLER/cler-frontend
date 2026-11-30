@@ -21,6 +21,7 @@ import { Detalle } from './DetalleEntrega.jsx'
 import { VistaEtiquetas, VistaEtiquetasSueltas, VistaPacking } from './VistasImpresion.jsx'
 import { useToast } from './compartido.jsx'
 import Cargas from './Cargas.jsx'
+import Acomodo from './Acomodo.jsx'
 
 // ── MIGAJA DE CONTEXTO — siempre visible, incluso al imprimir ──
 function Migaja() {
@@ -34,7 +35,7 @@ function Migaja() {
     partes = ['Refacciones']
     if (seg[1]) partes.push('OV ' + seg[1])
     if (seg[2] === 'etiquetas') partes.push('Etiquetas')
-  } else if (seccion === 'inventario') partes = ['Inventario y Operaciones']
+  } else if (seccion === 'inventario') partes = pathname.startsWith('/acomodo') ? ['Recepción y acomodo'] : ['Inventario y Operaciones']
   else {
     partes = ['Embarques']
     if (pathname === '/nueva') partes.push('Nueva entrega')
@@ -82,6 +83,13 @@ function Inicio({ user }) {
             </button>
           )
         })}
+        {api.tieneModulo('inventario') && (
+          <button type="button" className="mod-card" onClick={() => navigate('/acomodo')}>
+            <span className="mod-nombre">Recepción y acomodo</span>
+            <span className="mod-desc">Sugerido de ubicación para equipos recibidos según clase ORO, PLATA o BRONCE, medidas de racks y espacio libre.</span>
+            <span className="mod-pie"><span className="chip chip-raiker">Tu rol: {nombreRol(api.rolEn('inventario'))}</span></span>
+          </button>
+        )}
         {(user?.es_admin || api.esGerenteAlguno()) && (
           <button type="button" className="mod-card" onClick={() => navigate('/cargas')}>
             <span className="mod-nombre">Cargas masivas</span>
@@ -248,8 +256,10 @@ export default function App() {
             </>}
             {seccion === 'inventario' && <>
               <span className="nav-modulo">Inventario y Operaciones</span>
-              <button className={'nav-btn' + (!location.pathname.startsWith('/inventario/conteos') && location.pathname !== '/inventario/admin' ? ' activo' : '')}
+              <button className={'nav-btn' + (!location.pathname.startsWith('/inventario/conteos') && !location.pathname.startsWith('/acomodo') && location.pathname !== '/inventario/admin' ? ' activo' : '')}
                 onClick={() => navigate('/inventario')}>Mapa y existencias</button>
+              <button className={'nav-btn' + (location.pathname.startsWith('/acomodo') ? ' activo' : '')}
+                onClick={() => navigate('/acomodo')}>Recepción y acomodo</button>
               {api.nivelInv() >= 2 && <button className={'nav-btn' + (location.pathname.startsWith('/inventario/conteos') ? ' activo' : '')}
                 onClick={() => navigate('/inventario/conteos')}>Conteos</button>}
             </>}
@@ -291,6 +301,7 @@ export default function App() {
           <Route path="/catalogo/odoo" element={<SoloConAcceso modulo={['embarques', 'refacciones']}><CatalogoOdoo toast={toast} /></SoloConAcceso>} />
           <Route path="/catalogo/:sku" element={<SoloConAcceso modulo={['embarques', 'refacciones']}><CatalogoDetalle toast={toast} /></SoloConAcceso>} />
           <Route path="/cargas" element={(user?.es_admin || api.esGerenteAlguno()) ? <Cargas toast={toast} /> : <Navigate to="/" replace />} />
+          <Route path="/acomodo" element={<SoloConAcceso modulo="inventario"><Acomodo toast={toast} /></SoloConAcceso>} />
           <Route path="/ov" element={<SoloConAcceso modulo="refacciones"><ControlOV toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/asignacion" element={<SoloConAcceso modulo="refacciones"><Asignacion toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/tiempos" element={<SoloConAcceso modulo="refacciones"><Tiempos toast={toast} /></SoloConAcceso>} />

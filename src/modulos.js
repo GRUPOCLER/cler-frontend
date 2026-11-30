@@ -34,7 +34,7 @@ export function moduloDeRuta(pathname) {
     const refac = tieneModulo('refacciones') && (!tieneModulo('embarques') || /linea=refacciones/.test(window.location.search))
     return refac ? 'refacciones' : 'embarques'
   }
-  if (pathname.startsWith('/inventario')) return 'inventario'
+  if (pathname.startsWith('/inventario') || pathname.startsWith('/acomodo')) return 'inventario'
   if (pathname.startsWith('/admin') || pathname.startsWith('/cargas')) return 'admin'
   return 'embarques'
 }
