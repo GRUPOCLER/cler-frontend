@@ -41,8 +41,8 @@ function Tiempo({ ov, ahora }) {
 export function SubNav({ activa }) {
   const navigate = useNavigate()
   const rol = api.rolEn('refacciones')
-  if (!ES_JEFE(rol)) return null
-  const items = [['lista', 'Lista', '/ov'], ['asignacion', 'Asignación', '/ov/asignacion'], ['tiempos', 'Tiempos', '/ov/tiempos']]
+  // Reportes lo ve todo el que tiene acceso (cada quien lo suyo); Asignacion solo el jefe
+  const items = [['lista', 'Lista', '/ov'], ...(ES_JEFE(rol) ? [['asignacion', 'Asignación', '/ov/asignacion']] : []), ['reportes', 'Reportes', '/ov/reportes']]
   return (
     <div className="sub-tabs" role="tablist" aria-label="Secciones de Control de OV">
       {items.map(([id, n, ruta]) => (

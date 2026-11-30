@@ -38,7 +38,7 @@ export default function Tiempos({ toast }) {
   return (
     <div className="contenedor ov-pagina">
       <div className="ov-cab"><h1 className="an-h1">Control de OV</h1></div>
-      <SubNav activa="tiempos" />
+      <SubNav activa="reportes" />
 
       <div className="ov-filtros">
         <label className="an-campo">Desde<input className="inp" type="date" value={desde} onChange={e => setDesde(e.target.value)} /></label>

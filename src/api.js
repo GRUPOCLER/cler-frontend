@@ -179,6 +179,8 @@ async function reqForm(path, fd) {
 }
 const post = (path, body) => req(path, { method: 'POST', body: JSON.stringify(body || {}) })
 export const ovListar = (ver = 'activas', q = '') => req(`/api/ov?ver=${encodeURIComponent(ver)}&q=${encodeURIComponent(q)}`)
+export const ovReportes = (desde, hasta) => req(`/api/ov-reportes/resumen?desde=${desde}&hasta=${hasta}`)
+export const ovReportesCsv = async (reporte, desde, hasta) => { const r = await req(`/api/ov-reportes/csv?reporte=${reporte}&desde=${desde}&hasta=${hasta}`); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) }
 export const ovDetalle = (id) => req(`/api/ov/${id}`)
 export const ovLeer = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/ov/leer', fd) }
 export const ovCrear = (ov) => post('/api/ov', { ov })

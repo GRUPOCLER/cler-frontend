@@ -10,6 +10,7 @@ import Analisis from './Analisis.jsx'
 import ControlOV, { OVDetalle, OVEtiquetas } from './ControlOV.jsx'
 import Asignacion from './Asignacion.jsx'
 import Tiempos from './Tiempos.jsx'
+import Reportes from './Reportes.jsx'
 import Catalogo, { CatalogoDetalle } from './Catalogo.jsx'
 import Inventario from './Inventario'
 import CatalogoOdoo from './CatalogoOdoo.jsx'
@@ -304,6 +305,7 @@ export default function App() {
           <Route path="/acomodo" element={<SoloConAcceso modulo="inventario"><Acomodo toast={toast} /></SoloConAcceso>} />
           <Route path="/ov" element={<SoloConAcceso modulo="refacciones"><ControlOV toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/asignacion" element={<SoloConAcceso modulo="refacciones"><Asignacion toast={toast} /></SoloConAcceso>} />
+          <Route path="/ov/reportes" element={<SoloConAcceso modulo="refacciones"><Reportes toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/tiempos" element={<SoloConAcceso modulo="refacciones"><Tiempos toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/:id" element={<SoloConAcceso modulo="refacciones"><OVDetalle toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/:id/etiquetas" element={<SoloConAcceso modulo="refacciones"><OVEtiquetas toast={toast} /></SoloConAcceso>} />
