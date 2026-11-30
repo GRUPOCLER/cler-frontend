@@ -1,10 +1,10 @@
 // Piezas compartidas por todos los modulos. Si algo se repite en 2+ pantallas, vive aqui.
 import { useEffect, useRef, useState } from 'react'
 
-export function Modal({ titulo, sub, onClose, children, footer }) {
+export function Modal({ titulo, sub, onClose, children, footer, ancho }) {
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={titulo}>
+      <div className={'modal-box' + (ancho ? ' modal-box--' + ancho : '')} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="modal-head">
           <div><div className="modal-titulo">{titulo}</div>{sub && <div className="modal-sub">{sub}</div>}</div>
           <button className="modal-close" onClick={onClose} aria-label="Cerrar">&times;</button>

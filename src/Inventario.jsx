@@ -3,7 +3,7 @@
 //  Mapa del almacen, buscador de producto (existencias de Odoo, solo lectura), conteos de auditoria y administracion.
 //  Rutas: /inventario  /inventario/buscar  /inventario/conteos  /inventario/conteos/:id  /inventario/admin
 // ============================================================
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as api from './api'
 import { Modal } from './ControlOV'
@@ -29,6 +29,73 @@ const estadoDe = (i) => (i.t && i.t !== 'rack' ? null : (i.n > 0 ? 'con' : 'vaci
 const estadoOcup = (i) => (i.t && i.t !== 'rack' ? null : (i.n <= 0 ? 'libre' : i.n >= (i.k || 2) ? 'llena' : 'media'))
 const tituloOcup = (i) => [i.c, i.b, i.z && 'Zona ' + i.z, `${i.n} de ${i.k || 2} tarima(s)`].filter(Boolean).join(' - ')
 const semPct = (p) => (p >= 90 ? 'rojo' : p >= 70 ? 'amarillo' : 'verde')
+// Vista frontal del rack: el nivel mas alto arriba (n4) y el 1 abajo, como se ve parado frente al rack
+const numNivel = (v) => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0
+function FrenteRack({ item, items }) {
+  const hermanos = useMemo(() => items.filter(x => x.r && x.r === item.r && x.b === item.b && (x.l || '') === (item.l || '') && x.v), [items, item])
+  const niveles = [...new Set(hermanos.map(x => x.v))].sort((a, b) => numNivel(b) - numNivel(a))
+  const tramos = [...new Set(hermanos.map(x => x.m || '-'))].sort((a, b) => numNivel(a) - numNivel(b))
+  if (niveles.length < 1) return null
+  const celda = (v, m) => hermanos.find(x => x.v === v && (x.m || '-') === m)
+  return (
+    <div className="det-frente">
+      <div className="det-frente-t">Vista frontal del rack {item.r}{item.l ? ' - lado ' + item.l : ''}</div>
+      <div className="det-frente-g" style={{ gridTemplateColumns: `auto repeat(${tramos.length}, minmax(44px, 1fr))` }}>
+        {niveles.map(v => (
+          <React.Fragment key={v}>
+            <span className="det-frente-n">N{numNivel(v) || v}</span>
+            {tramos.map(m => { const c = celda(v, m); const e = c ? estadoOcup(c) : null
+              return <span key={m} title={c ? tituloOcup(c) : 'Sin ubicacion'} className={'det-frente-c' + (c ? ' inv-e-' + e : ' det-frente-c--no') + (c && c.c === item.c ? ' det-frente-c--sel' : '')}>{c ? ({ libre: 'Libre', media: 'Espacio', llena: 'Llena' }[e]) : ''}</span> })}
+          </React.Fragment>
+        ))}
+        <span />{tramos.map(m => <span key={m} className="det-frente-n det-frente-n--tr">T{m}</span>)}
+      </div>
+    </div>
+  )
+}
+function DetalleUbicacion({ det, items, onClose }) {
+  const [q, setQ] = useState('')
+  const prods = det.productos || []
+  const k = det._i?.k || 2
+  const piezas = prods.reduce((a, p) => a + (Number(p.cantidad) || 0), 0)
+  const reservado = prods.reduce((a, p) => a + (Number(p.reservado) || 0), 0)
+  const sem = prods.length <= 0 ? 'verde' : prods.length >= k ? 'rojo' : 'amarillo'
+  const lista = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    return t ? prods.filter(p => (p.clave + ' ' + p.descripcion).toLowerCase().includes(t)) : prods
+  }, [prods, q])
+  const kpi = (t, v, extra) => (
+    <div className="col-6 col-md-3"><div className="det-kpi"><div className="det-kpi-t">{t}</div><div className="det-kpi-v">{v}</div>{extra}</div></div>
+  )
+  return (
+    <Modal ancho="lg" titulo={det.codigo} sub={[det.bodega, det.zona && 'Zona ' + det.zona].filter(Boolean).join(' - ')} onClose={onClose}>
+      <div className="row g-2 mb-3">
+        {kpi('Productos', nf(prods.length))}
+        {kpi('Piezas', nf(piezas))}
+        {kpi('Reservado', nf(reservado))}
+        {kpi('Ocupación', `${prods.length} de ${k}`, <span className={'chip ' + { verde: 'chip-ok', amarillo: 'chip-warn', rojo: 'chip-mal' }[sem]}>{{ verde: 'Libre', amarillo: 'Con espacio', rojo: 'Llena' }[sem]}</span>)}
+      </div>
+      {det._i && det._i.v && <FrenteRack item={det._i} items={items} />}
+      {prods.length === 0 ? <div className="sub-pag">Sin existencias registradas en esta ubicación.</div> : (
+        <>
+          {prods.length > 8 && <input className="inp mb-2 w-100" placeholder="Filtrar por clave o descripción" value={q} onChange={e => setQ(e.target.value)} />}
+          <div className="det-tabla">
+            <div className="det-fila det-fila--cab"><span>Clave</span><span>Descripción</span><span className="num">Cantidad</span><span className="num">Reservado</span></div>
+            {lista.map(p => (
+              <div className="det-fila" key={p.clave}>
+                <span className="det-clave" data-et="Clave">{p.clave}</span>
+                <span className="det-desc" data-et="Descripción">{p.descripcion}</span>
+                <span className="num" data-et="Cantidad">{nf(p.cantidad)}</span>
+                <span className="num" data-et="Reservado">{nf(p.reservado)}</span>
+              </div>
+            ))}
+            {lista.length === 0 && <div className="sub-pag">Ningún producto coincide.</div>}
+          </div>
+        </>
+      )}
+    </Modal>
+  )
+}
 function TablaOcupacion({ items }) {
   const filas = useMemo(() => {
     const m = new Map()
@@ -69,7 +136,7 @@ function Mapa({ toast }) {
   }
   const abre = async (i) => {
     setSel(i.c)
-    try { setDet(await inv.get('/ubicacion/' + encodeURIComponent(i.c))) } catch { setDet({ codigo: i.c, productos: [], sinDato: true }) }
+    try { setDet({ ...(await inv.get('/ubicacion/' + encodeURIComponent(i.c))), _i: i }) } catch { setDet({ codigo: i.c, productos: [], sinDato: true, _i: i }) }
   }
   if (!d) return <div className="cargando">Cargando mapa...</div>
   const clase = (i) => (i.t && i.t !== 'rack' ? '' : (i.n > 0 ? 'inv-e-con' : 'inv-e-vacia'))
@@ -90,14 +157,7 @@ function Mapa({ toast }) {
         ? <MapaSvg items={d.items} claseDe={(i) => (estadoOcup(i) ? 'inv-e-' + estadoOcup(i) : '')} estadoDe={estadoOcup} leyenda={['libre', 'media', 'llena']} onClick={abre} sel={sel} resaltar={resalta} tituloDe={tituloOcup} />
         : <MapaSvg items={d.items} claseDe={clase} estadoDe={estadoDe} leyenda={['con', 'vacia']} onClick={abre} sel={sel} resaltar={resalta} tituloDe={tituloDe} />}
       {vista === 'ocupacion' && <><div className="panel-titulo" style={{ marginTop: 14 }}>Ocupación por rack</div><TablaOcupacion items={d.items} /><p className="sub-pag">Verde: libre. Amarillo: con espacio. Rojo: llena (tarimas por ubicación según Recepción y acomodo). Se estima con las existencias de Odoo.</p></>}
-      {det && (
-        <Modal titulo={det.codigo} sub={[det.bodega, det.zona && 'Zona ' + det.zona].filter(Boolean).join(' - ')} onClose={() => { setDet(null); setSel(null) }}>
-          {det.productos.length === 0 ? <div className="sub-pag">Sin existencias registradas en esta ubicacion.</div> : (
-            <table className="tabla"><thead><tr><th>Clave</th><th>Descripcion</th><th>Cantidad</th><th>Reservado</th></tr></thead>
-              <tbody>{det.productos.map(p => <tr key={p.clave}><td><b>{p.clave}</b></td><td>{p.descripcion}</td><td>{nf(p.cantidad)}</td><td>{nf(p.reservado)}</td></tr>)}</tbody></table>
-          )}
-        </Modal>
-      )}
+      {det && <DetalleUbicacion det={det} items={d.items} onClose={() => { setDet(null); setSel(null) }} />}
     </div>
   )
 }

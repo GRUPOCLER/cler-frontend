@@ -98,7 +98,9 @@ function Racks({ toast, gestor }) {
   const [err, setErr] = useState('')
   const cargar = async () => { try { setD(await api.acoNiveles()) } catch (e) { setErr(e.message) } }
   useEffect(() => { cargar() }, [])
-  const filas = useMemo(() => d ? d.plano.filter(p => !solo || !p.con_medida) : [], [d, solo])
+  const nn = (v) => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0
+  // como se ve el rack de frente: por rack, el nivel mas alto arriba (N4 ... N1)
+  const filas = useMemo(() => d ? d.plano.filter(p => !solo || !p.con_medida).sort((a, b) => String(a.bodega).localeCompare(String(b.bodega)) || String(a.rack).localeCompare(String(b.rack), undefined, { numeric: true }) || nn(b.nivel) - nn(a.nivel)) : [], [d, solo])
   if (err) return <div className="ov-aviso ov-aviso--mal" role="alert">{err}</div>
   if (!d) return <div className="cargando">Cargando racks...</div>
   return (

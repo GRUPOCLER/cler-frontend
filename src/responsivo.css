@@ -107,3 +107,49 @@ input[type=file]::file-selector-button:hover{border-color:var(--border-strong);}
 .login-card .pie-cler{border-top:0;margin-top:18px;padding:0;}
 @media print{.pie-cler{display:none!important;}}
 @media (max-width:480px){.pie-cler{flex-direction:column;gap:4px;}}
+
+/* --- Modales: ancho segun contenido, hoja completa en celular --- */
+.modal-box{width:min(520px,100%);}
+.modal-box--lg{width:min(860px,100%);}
+.modal-box--xl{width:min(1100px,100%);}
+.modal-head{gap:12px;}
+.modal-titulo{font-size:18px;overflow-wrap:anywhere;}
+.modal-sub{font-size:13px;}
+.modal-body{padding:18px 20px;}
+.modal-close{font-size:24px;min-width:36px;min-height:36px;}
+@media (max-width:576px){
+  .modal-overlay{padding:0;align-items:flex-end;}
+  .modal-box,.modal-box--lg,.modal-box--xl{width:100%;max-height:94vh;border-radius:var(--radius-lg) var(--radius-lg) 0 0;}
+  .modal-body{padding:14px;}
+}
+
+/* --- Detalle de ubicacion --- */
+.det-kpi{background:var(--surface-sunken);border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 12px;height:100%;}
+.det-kpi-t{font-size:12px;color:var(--ink-2);}
+.det-kpi-v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;}
+.det-tabla{border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;}
+.det-fila{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,3fr) 100px 100px;gap:12px;padding:10px 14px;border-top:1px solid var(--border);align-items:center;font-size:14px;}
+.det-fila:first-child{border-top:0;}
+.det-fila--cab{background:var(--surface-sunken);font-size:12px;font-weight:700;color:var(--ink-2);}
+.det-fila .num{text-align:right;font-variant-numeric:tabular-nums;}
+.det-clave{font-weight:700;overflow-wrap:anywhere;}
+.det-desc{overflow-wrap:anywhere;}
+@media (max-width:576px){
+  .det-fila--cab{display:none;}
+  .det-fila{grid-template-columns:1fr 1fr;gap:4px 12px;}
+  .det-clave,.det-desc{grid-column:1 / -1;}
+  .det-fila .num{text-align:left;}
+  .det-fila [data-et]::before{content:attr(data-et) ": ";font-size:12px;color:var(--ink-2);font-weight:400;}
+  .det-clave::before,.det-desc::before{content:none!important;}
+}
+
+/* Vista frontal del rack: N4 arriba, N1 abajo */
+.det-frente{margin-bottom:16px;}
+.det-frente-t{font-size:13px;font-weight:700;margin-bottom:6px;}
+.det-frente-g{display:grid;gap:4px;align-items:stretch;}
+.det-frente-n{font-size:12px;font-weight:700;color:var(--ink-2);display:flex;align-items:center;padding-right:6px;}
+.det-frente-n--tr{justify-content:center;padding:0;}
+.det-frente-c{min-height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;}
+.det-frente-c--no{background:var(--surface-sunken);border:1px dashed var(--border);}
+.det-frente-c--sel{outline:3px solid var(--ink);outline-offset:1px;}
+.det-frente-c.inv-e-media{color:#1b1b1b;}
