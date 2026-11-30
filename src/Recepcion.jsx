@@ -1,6 +1,7 @@
 // Operador: recibos por acomodar -> armado de tarimas -> destino sugerido -> confirmar con escaneo.
 // Supervisor: tablero. Todo es registro propio; en Odoo solo se lee (el traspaso lo hace el supervisor).
 import { useEffect, useState, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import * as api from './api'
 import { fechaHora } from './util'
 import { Modal } from './compartido.jsx'
@@ -216,13 +217,28 @@ function Confirmar({ picking, sku, ctx, toast, onSiguiente, onVolver }) {
 }
 
 export function PorAcomodar({ toast }) {
-  const [v, setV] = useState({ p: 'lista' })
-  const volverRecibo = () => setV(x => ({ p: 'recibo', picking: x.picking }))
-  if (v.p === 'lista') return <Lista toast={toast} onElegir={(picking) => setV({ p: 'recibo', picking })} />
-  if (v.p === 'recibo') return <Recibo picking={v.picking} onVolver={() => setV({ p: 'lista' })} onTarima={(sku, n) => setV({ p: 'tarima', picking: v.picking, sku, n })} />
-  if (v.p === 'tarima') return <Tarima picking={v.picking} sku={v.sku} n={v.n} onVolver={volverRecibo} onConfirmar={(ctx) => setV({ p: 'confirmar', picking: v.picking, sku: v.sku, ctx })} />
-  return <Confirmar picking={v.picking} sku={v.sku} ctx={v.ctx} toast={toast} onVolver={() => setV({ p: 'tarima', picking: v.picking, sku: v.sku, n: v.ctx.n })}
-    onSiguiente={() => v.ctx.n < v.ctx.total ? setV({ p: 'tarima', picking: v.picking, sku: v.sku, n: v.ctx.n + 1 }) : setV({ p: 'recibo', picking: v.picking })} />
+  // El paso en que va el operador vive en la URL (?p=recibo&r=...&sku=...&n=2): al refrescar se queda donde estaba
+  const [sp, setSp] = useSearchParams()
+  const [conf, setConf] = useState(null)
+  const p = sp.get('p') || 'lista', picking = sp.get('r') || '', sku = sp.get('sku') || '', n = Number(sp.get('n')) || 1
+  const ir = (o) => {
+    const x = new URLSearchParams(sp)
+    ;['p', 'r', 'sku', 'n'].forEach(k => x.delete(k))
+    Object.entries(o).forEach(([k, v]) => { if (v !== undefined && v !== '') x.set(k, String(v)) })
+    setSp(x)
+  }
+  const aLista = () => ir({})
+  const aRecibo = () => ir({ p: 'recibo', r: picking })
+  const aTarima = (nn) => ir({ p: 'tarima', r: picking, sku, n: nn })
+  if (p === 'recibo' && picking) return <Recibo picking={picking} onVolver={aLista} onTarima={(s2, nn) => ir({ p: 'tarima', r: picking, sku: s2, n: nn })} />
+  if ((p === 'tarima' || p === 'confirmar') && picking && sku) {
+    if (p === 'confirmar' && conf && conf.n === n) {
+      return <Confirmar picking={picking} sku={sku} ctx={conf} toast={toast} onVolver={() => aTarima(n)}
+        onSiguiente={() => conf.n < conf.total ? aTarima(conf.n + 1) : aRecibo()} />
+    }
+    return <Tarima picking={picking} sku={sku} n={n} onVolver={aRecibo} onConfirmar={(ctx) => { setConf(ctx); ir({ p: 'confirmar', r: picking, sku, n: ctx.n }) }} />
+  }
+  return <Lista toast={toast} onElegir={(r) => ir({ p: 'recibo', r })} />
 }
 
 // ---------- Supervisor ----------

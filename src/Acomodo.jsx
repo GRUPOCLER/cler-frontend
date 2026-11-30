@@ -1,7 +1,7 @@
 // Recepcion y acomodo de maquinaria: sugerido de ubicacion, medidas de racks y avance de clases.
 // Todo vive en la plataforma; no se escribe nada en Odoo.
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as api from './api'
 import { Modal } from './compartido.jsx'
 import { PorAcomodar, Supervisor, semOpcion, CHIP_OP, TXT_OP } from './Recepcion.jsx'
@@ -162,7 +162,11 @@ function Clases({ toast, gestor }) {
 }
 
 export default function Acomodo({ toast }) {
-  const [tab, setTab] = useState('operar')
+  // La pestaña vive en la URL (?tab=racks) para que el refresh no regrese al inicio
+  const [sp, setSp] = useSearchParams()
+  const TABS_OK = ['operar', 'supervisor', 'sugerir', 'racks', 'clases']
+  const tab = TABS_OK.includes(sp.get('tab')) ? sp.get('tab') : 'operar'
+  const setTab = (k) => setSp(k === 'operar' ? {} : { tab: k })
   const gestor = api.nivelInv() >= 3
   const [alc, setAlc] = useState(null)
   useEffect(() => { api.acoAlcance().then(setAlc).catch(() => {}) }, [])
