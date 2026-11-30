@@ -6,8 +6,12 @@ import { fechaHora } from './util'
 import { Modal } from './compartido.jsx'
 
 export const Clase = ({ c }) => c && c !== 'SIN CLASE' ? <span className={'chip chip-clase chip-clase--' + c.toLowerCase()}>{c}</span> : <span className="chip chip-sinclase">Sin clase</span>
-const chipDias = (d, max) => d > max ? 'chip chip-mal' : d >= 2 ? 'chip chip-warn' : 'chip chip-ok'
-const textoDias = (d) => d === 0 ? 'Hoy' : d === 1 ? '1 día en genérica' : `${d} días en genérica`
+// Semaforo: verde = en orden, amarillo = atencion, rojo = urgente. Siempre con palabra, no solo color.
+const semDias = (d, max) => d > max ? 'rojo' : d >= 2 ? 'amarillo' : 'verde'
+const CHIP = { verde: 'chip chip-ok', amarillo: 'chip chip-warn', rojo: 'chip chip-mal' }
+const textoDias = (d, max = 3) => (d > max ? 'Urgente: ' : d >= 2 ? 'Atención: ' : 'En tiempo: ') + (d === 0 ? 'llegó hoy' : d === 1 ? '1 día en genérica' : `${d} días en genérica`)
+const semKpi = (v, verde, amarillo, alReves) => v == null ? '' : (alReves ? (v >= verde ? 'verde' : v >= amarillo ? 'amarillo' : 'rojo') : (v <= verde ? 'verde' : v <= amarillo ? 'amarillo' : 'rojo'))
+const PALABRA = { verde: 'En orden', amarillo: 'Atención', rojo: 'Urgente' }
 const MOTIVOS = ['Ocupada', 'Dañada', 'Indicación del jefe de almacén', 'Otro']
 
 function Cargando() { return <div className="cargando">Cargando...</div> }
@@ -30,8 +34,8 @@ function Lista({ onElegir, toast }) {
       {d.recibos.length === 0 && !d.error && <p className="an-nota">No hay recibos pendientes de acomodar.</p>}
       <div className="aco-lista">
         {d.recibos.map(r => (
-          <button key={r.picking} type="button" className={'aco-recibo' + (sel === r.picking ? ' aco-recibo--sel' : '')} onClick={() => setSel(r.picking)} aria-pressed={sel === r.picking}>
-            <span className="aco-recibo-cab"><b className="an-folio">{r.picking}</b><span className={chipDias(r.dias, d.dias_max)}>{textoDias(r.dias)}</span></span>
+          <button key={r.picking} type="button" className={'aco-recibo sem-borde--' + semDias(r.dias, d.dias_max) + (sel === r.picking ? ' aco-recibo--sel' : '')} onClick={() => setSel(r.picking)} aria-pressed={sel === r.picking}>
+            <span className="aco-recibo-cab"><b className="an-folio">{r.picking}</b><span className={CHIP[semDias(r.dias, d.dias_max)]}>{textoDias(r.dias, d.dias_max)}</span></span>
             <span>Maquinaria agrícola · {r.equipos} equipo(s), {r.piezas} pieza(s)</span>
             <span className="aco-chips">{Object.entries(r.clases).map(([c, n]) => <span key={c} className={'chip ' + (c === 'SIN CLASE' ? 'chip-sinclase' : 'chip-clase chip-clase--' + c.toLowerCase())}>{c === 'SIN CLASE' ? 'Sin clase' : c} {n}</span>)}</span>
             <span className="an-nota">Recibido {fechaHora(r.fecha)}{r.recibido_por ? ' por ' + r.recibido_por : ''}</span>
@@ -55,7 +59,7 @@ function Recibo({ picking, onTarima, onVolver }) {
     <section className="ov-panel">
       <button className="btn-sec" onClick={onVolver}>Volver a la lista</button>
       <h2 className="ov-h2" style={{ marginTop: 10 }}>{d.picking}</h2>
-      <div className="an-nota">Recibido {fechaHora(d.fecha)} · {textoDias(d.dias)}</div>
+      <div className="aco-chips"><span className={CHIP[semDias(d.dias, 3)]}>{textoDias(d.dias)}</span><span className="an-nota">Recibido {fechaHora(d.fecha)}</span></div>
       {d.lineas.map(l => (
         <div key={l.clave} className="aco-equipo">
           <div className="aco-recibo-cab"><b className="an-folio">{l.clave}</b><Clase c={l.clase} /></div>
@@ -86,7 +90,7 @@ function MiniMapa({ mapa }) {
       <div className="aco-mapa" style={{ gridTemplateColumns: `repeat(${Math.min(6, mapa.length)}, minmax(0,1fr))` }}>
         {mapa.map(m => <div key={m.codigo} className={'aco-celda aco-celda--' + m.estado} title={m.codigo}>{m.estado === 'sugerida' ? 'Aquí' : ''}</div>)}
       </div>
-      <div className="aco-leyenda"><span>Oscuro: sugerida</span><span>Punteado: alternativas</span><span>Gris: ocupada</span></div>
+      <div className="aco-leyenda"><span>Azul oscuro: sugerida</span><span>Punteado: alternativa</span><span>Verde: libre</span><span>Rojo: ocupada</span></div>
     </div>
   )
 }
@@ -235,19 +239,27 @@ export function Supervisor({ toast, ir }) {
     <div>
       <Err t={d.odoo_error} />
       {!d.generica_configurada && <div className="ov-aviso">Falta definir la variable ACOMODO_GENERICA (nombre de la ubicación genérica en Odoo) para listar solo lo que está en genérica.</div>}
+      <div className="aco-leyenda" style={{ marginBottom: 6 }}><span className="chip chip-ok">Verde: en orden</span><span className="chip chip-warn">Amarillo: atención</span><span className="chip chip-mal">Rojo: urgente</span></div>
       <div className="aco-kpis">
-        <div className="aco-kpi"><span className="an-nota">Por acomodar</span><b>{k.por_acomodar}</b><span className="an-nota">recibos en genérica</span></div>
-        <div className="aco-kpi"><span className="an-nota">Más de 3 días en genérica</span><b style={{ color: k.mas_de_3_dias ? 'var(--danger,#b3261e)' : undefined }}>{k.mas_de_3_dias}</b><span className="an-nota">regla del almacén: máximo 3 días</span></div>
-        <div className="aco-kpi"><span className="an-nota">Siguieron la sugerencia</span><b>{k.siguieron_sugerencia_pct == null ? '-' : k.siguieron_sugerencia_pct + '%'}</b><span className="an-nota">{k.acomodos_semana} acomodos de la semana</span></div>
-        <div className="aco-kpi"><span className="an-nota">Recepción a ubicado</span><b>{k.horas_a_ubicado == null ? '-' : k.horas_a_ubicado + ' h'}</b><span className="an-nota">promedio de la semana</span></div>
+        {[
+          ['Por acomodar', k.por_acomodar, 'recibos en genérica', semKpi(k.por_acomodar, 5, 10)],
+          ['Más de 3 días en genérica', k.mas_de_3_dias, 'regla del almacén: máximo 3 días', semKpi(k.mas_de_3_dias, 0, 2)],
+          ['Siguieron la sugerencia', k.siguieron_sugerencia_pct == null ? '-' : k.siguieron_sugerencia_pct + '%', k.acomodos_semana + ' acomodos de la semana', semKpi(k.siguieron_sugerencia_pct, 85, 60, true)],
+          ['Recepción a ubicado', k.horas_a_ubicado == null ? '-' : k.horas_a_ubicado + ' h', 'promedio de la semana', semKpi(k.horas_a_ubicado, 8, 24)],
+        ].map(([t, v, sub, sem]) => (
+          <div key={t} className={'aco-kpi' + (sem ? ' sem-borde--' + sem : '')}>
+            <span className="an-nota">{t}</span><b>{v}</b><span className="an-nota">{sub}</span>
+            {sem && <span className={CHIP[sem]} style={{ alignSelf: 'flex-start' }}>{PALABRA[sem]}</span>}
+          </div>
+        ))}
       </div>
       <div className="aco-dos">
         <section className="ov-panel"><h2 className="ov-h2">Espacio libre por zona</h2>
           {d.zonas.map(z => (
             <div key={z.zona} className="aco-zona">
               <div className="aco-recibo-cab"><Clase c={z.zona} /><span className="an-nota">{z.libres} libres de {z.posiciones} posiciones · {z.pct}% ocupada</span></div>
-              <div className="aco-barra-zona" role="img" aria-label={`${z.zona} ${z.pct}% ocupada`}><div style={{ width: z.pct + '%' }} /></div>
-              {z.posiciones > 0 && z.libres / z.posiciones < 0.1 && <span className="chip chip-mal">Menos de 10% libre: reubicar o ampliar</span>}
+              <div className="aco-barra-zona" role="img" aria-label={`${z.zona} ${z.pct}% ocupada`}><div className={'sem-fondo--' + (z.pct >= 90 ? 'rojo' : z.pct >= 70 ? 'amarillo' : 'verde')} style={{ width: z.pct + '%' }} /></div>
+              <span className={CHIP[z.pct >= 90 ? 'rojo' : z.pct >= 70 ? 'amarillo' : 'verde']} style={{ alignSelf: 'flex-start' }}>{z.pct >= 90 ? 'Crítico: menos de 10% libre, reubicar o ampliar' : z.pct >= 70 ? 'Ajustado' : 'Espacio suficiente'}</span>
             </div>
           ))}
           <p className="an-nota">La ocupación se estima con las existencias de Odoo (una línea de producto = una tarima).</p>
@@ -266,7 +278,7 @@ export function Supervisor({ toast, ir }) {
             {d.recientes.map(r => (
               <tr key={r.id}><td className="an-folio">{r.picking}</td><td>{r.sku} t{r.tarima_no}/{r.tarimas_total}</td><td><Clase c={r.clase} /></td><td>{r.sugerida}</td><td>{r.real}</td>
                 <td>{r.real === r.sugerida ? 'Sigue sugerido' : r.motivo}{r.aviso && <span className="chip chip-warn" style={{ marginLeft: 6 }}>Avisó</span>}</td>
-                <td><span className={'chip ' + (r.estado === 'completado' ? 'chip-ok' : 'chip-warn')}>{r.estado === 'completado' ? 'Completado' : 'Pendiente en Odoo'}</span></td>
+                <td>{(() => { const atras = r.estado === 'pendiente' && r.creado_en && (Date.now() - new Date(String(r.creado_en).replace(' ', 'T') + 'Z').getTime()) > 24 * 3600 * 1000; return <span className={'chip ' + (r.estado === 'completado' ? 'chip-ok' : atras ? 'chip-mal' : 'chip-warn')}>{r.estado === 'completado' ? 'Completado' : atras ? 'Traspaso atrasado' : 'Pendiente en Odoo'}</span> })()}</td>
                 <td>{r.estado === 'pendiente' && <button className="btn-mini" onClick={() => setCancelar(r)}>Cancelar</button>}</td></tr>
             ))}
             {d.recientes.length === 0 && <tr><td colSpan="8" className="an-nota">Todavía no hay acomodos registrados.</td></tr>}

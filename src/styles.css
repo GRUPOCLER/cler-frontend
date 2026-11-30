@@ -1172,3 +1172,13 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .aco-zona{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
 .aco-barra-zona{height:10px;background:var(--surface-sunken);border-radius:6px;overflow:hidden;}
 .aco-barra-zona div{height:10px;background:#1f6bab;}
+
+/* semaforo */
+.sem-borde--verde{border-left:6px solid #0f6e4d !important;}
+.sem-borde--amarillo{border-left:6px solid #b87500 !important;}
+.sem-borde--rojo{border-left:6px solid #b3261e !important;}
+.sem-fondo--verde{background:#0f6e4d !important;}
+.sem-fondo--amarillo{background:#d99100 !important;}
+.sem-fondo--rojo{background:#b3261e !important;}
+.aco-celda--libre{background:#ddf3ea;border-color:#0f6e4d;}
+.aco-celda--ocupada{background:#fbe4e2 !important;border-color:#b3261e !important;}

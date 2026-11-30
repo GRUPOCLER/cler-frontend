@@ -161,10 +161,13 @@ function Clases({ toast, gestor }) {
 export default function Acomodo({ toast }) {
   const [tab, setTab] = useState('operar')
   const gestor = api.nivelInv() >= 3
+  const [alc, setAlc] = useState(null)
+  useEffect(() => { api.acoAlcance().then(setAlc).catch(() => {}) }, [])
   useEffect(() => { document.title = 'Recepción y acomodo' }, [])
   return (
     <div className="contenedor">
       <h1 className="ov-num" style={{ fontSize: 22 }}>Recepción y acomodo de maquinaria</h1>
+      {alc && alc.restringido && <div className="ov-aviso" role="status">Estás viendo solo tus almacenes: <b>{alc.almacenes.join(', ') || 'sin nombre'}</b>.</div>}
       <div className="tabs" role="tablist">
         {[['operar', 'Por acomodar'], ['sugerir', 'Consultar ubicación'], ...(gestor ? [['supervisor', 'Supervisor']] : []), ['racks', 'Racks'], ['clases', 'Clases']].map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' tab--activo' : '')} onClick={() => setTab(k)}>{t}</button>

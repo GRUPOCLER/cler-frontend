@@ -527,3 +527,4 @@ export const recRegistrar = (b) => req('/api/recepcion/registrar', { method: 'PO
 export const recAvisar = (id) => req(`/api/recepcion/registros/${id}/avisar`, { method: 'POST' })
 export const recCancelar = (id, motivo) => req(`/api/recepcion/registros/${id}/cancelar`, { method: 'POST', body: JSON.stringify({ motivo }) })
 export const recTablero = () => req('/api/recepcion/tablero')
+export const acoAlcance = () => req('/api/acomodo/alcance')
