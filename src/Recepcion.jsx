@@ -1,6 +1,6 @@
 // Operador: recibos por acomodar -> armado de tarimas -> destino sugerido -> confirmar con escaneo.
 // Supervisor: tablero. Todo es registro propio; en Odoo solo se lee (el traspaso lo hace el supervisor).
-import { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as api from './api'
 import { fechaHora } from './util'
@@ -96,12 +96,24 @@ function Recibo({ picking, onTarima, onVolver }) {
 }
 
 // ---------- 3) armado + destino sugerido ----------
+// Vista frontal del rack: N1 es la base y los niveles suben; por eso el nivel mas alto se dibuja arriba y N1 abajo
+const numN = (v) => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0
 function MiniMapa({ mapa }) {
   if (!mapa || !mapa.length) return null
+  const niveles = [...new Set(mapa.map(m => m.nivel))].sort((a, b) => numN(b) - numN(a))
+  const tramos = [...new Set(mapa.map(m => m.tramo))].sort((a, b) => numN(a) - numN(b))
+  const celda = (v, t) => mapa.find(m => m.nivel === v && m.tramo === t)
   return (
     <div>
-      <div className="aco-mapa" style={{ gridTemplateColumns: `repeat(${Math.min(6, mapa.length)}, minmax(0,1fr))` }}>
-        {mapa.map(m => <div key={m.codigo} className={'aco-celda aco-celda--' + m.estado} title={m.codigo}>{m.estado === 'sugerida' ? 'Aquí' : ''}</div>)}
+      <div className="aco-mapa" style={{ gridTemplateColumns: `auto repeat(${tramos.length}, minmax(0,1fr))` }}>
+        {niveles.map(v => (
+          <React.Fragment key={v}>
+            <span className="aco-mapa-n">N{numN(v) || v}</span>
+            {tramos.map(t => { const m = celda(v, t)
+              return m ? <div key={t} className={'aco-celda aco-celda--' + m.estado} title={m.codigo}>{m.estado === 'sugerida' ? 'Aquí' : ''}</div> : <div key={t} className="aco-celda aco-celda--no" /> })}
+          </React.Fragment>
+        ))}
+        <span />{tramos.map(t => <span key={t} className="aco-mapa-n aco-mapa-n--t">T{t}</span>)}
       </div>
       <div className="aco-leyenda"><span>Azul oscuro: sugerida</span><span>Punteado: alternativa</span><span>Verde: libre</span><span>Rojo: ocupada</span></div>
     </div>

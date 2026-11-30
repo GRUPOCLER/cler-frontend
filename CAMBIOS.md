@@ -6,3 +6,5 @@
 - Recepcion y acomodo: la pestaña y el paso del operador (recibo, tarima, confirmar) viven en la URL; al refrescar se queda donde estaba.
 
 - Control de OV > Reportes: resumen, tiempos por etapa, productividad y atrasos, con periodo y CSV. Jefe ve todo; operador lo suyo. El Tiempos detallado sigue en /ov/tiempos (solo jefe), enlazado desde Reportes.
+
+- Mini mapa de la tarima: vista frontal del rack con N1 en la base y los niveles subiendo (el mas alto arriba); incluye etiquetas de nivel y tramo.
