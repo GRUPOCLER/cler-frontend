@@ -1,3 +1,4 @@
+import { PieCLER } from './compartido'
 import { useState, useEffect, useRef } from 'react'
 import { MODULOS, nombreRol, moduloDeRuta } from './modulos.js'
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -19,6 +20,7 @@ import { NuevaEntrega } from './NuevaEntrega.jsx'
 import { Detalle } from './DetalleEntrega.jsx'
 import { VistaEtiquetas, VistaEtiquetasSueltas, VistaPacking } from './VistasImpresion.jsx'
 import { useToast } from './compartido.jsx'
+import Cargas from './Cargas.jsx'
 
 // ── MIGAJA DE CONTEXTO — siempre visible, incluso al imprimir ──
 function Migaja() {
@@ -27,7 +29,7 @@ function Migaja() {
   const seg = pathname.split('/').filter(Boolean) // ej: ['entregas','CS-123','etiquetas']
   let partes
   if (seccion === 'hub') partes = ['Inicio']
-  else if (seccion === 'admin') partes = ['Administración']
+  else if (seccion === 'admin') partes = [pathname.startsWith('/cargas') ? 'Cargas masivas' : 'Administración']
   else if (seccion === 'refacciones') {
     partes = ['Refacciones']
     if (seg[1]) partes.push('OV ' + seg[1])
@@ -245,10 +247,14 @@ export default function App() {
                 onClick={() => navigate('/inventario/conteos')}>Conteos</button>}
             </>}
             {(user?.es_admin || api.esGerenteAlguno()) && (
-              <button className={'nav-btn' + (seccion === 'admin' ? ' activo' : '')}
+              <button className={'nav-btn' + (location.pathname.startsWith('/admin') ? ' activo' : '')}
                 onClick={() => navigate('/admin')}>
                 {user?.es_admin ? 'Administración' : 'Registrar operador'}
               </button>
+            )}
+            {(user?.es_admin || api.esGerenteAlguno()) && (
+              <button className={'nav-btn' + (location.pathname.startsWith('/cargas') ? ' activo' : '')}
+                onClick={() => navigate('/cargas')}>Cargas masivas</button>
             )}
           </nav>
           <div className="topbar-user">
@@ -277,6 +283,7 @@ export default function App() {
           <Route path="/catalogo" element={<SoloConAcceso modulo={['embarques', 'refacciones']}><Catalogo toast={toast} /></SoloConAcceso>} />
           <Route path="/catalogo/odoo" element={<SoloConAcceso modulo={['embarques', 'refacciones']}><CatalogoOdoo toast={toast} /></SoloConAcceso>} />
           <Route path="/catalogo/:sku" element={<SoloConAcceso modulo={['embarques', 'refacciones']}><CatalogoDetalle toast={toast} /></SoloConAcceso>} />
+          <Route path="/cargas" element={(user?.es_admin || api.esGerenteAlguno()) ? <Cargas toast={toast} /> : <Navigate to="/" replace />} />
           <Route path="/ov" element={<SoloConAcceso modulo="refacciones"><ControlOV toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/asignacion" element={<SoloConAcceso modulo="refacciones"><Asignacion toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/tiempos" element={<SoloConAcceso modulo="refacciones"><Tiempos toast={toast} /></SoloConAcceso>} />
@@ -288,6 +295,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
+      {!enVistaEtiqueta && <PieCLER />}
       {modalFusion && (
         <ModalFusion onClose={() => setModalFusion(false)} onConfirmar={confirmarFusion} />
       )}

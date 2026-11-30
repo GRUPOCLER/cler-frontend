@@ -3,15 +3,17 @@
 //  OV de SAP (PDF) -> surtido por escaneo -> preparacion en cajas mixtas -> entrega SAP -> factura
 //  Rutas: /ov  /ov/:id  /ov/:id/etiquetas
 // ============================================================
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import * as api from './api'
 import Etiquetas from './Etiquetas'
 
 import PanelArchivos from './Archivos'
+import Visor from './Visor'
+import PanelFotos from './Fotos'
 import { Modal, useSondeo } from './compartido.jsx'
 import {
-  ORDEN, NOMBRE, TONO, ES_JEFE, PUEDE_CARGAR, PUEDE_FACTURAR, nf, dur, fechaHora, fechaCorta, useAhora, segDesde, quien,
+  ORDEN, NOMBRE, TONO, ES_JEFE, PUEDE_CARGAR, PUEDE_FACTURAR, nf, dur, fechaHora, fechaCorta, useAhora, segDesde, quien, agruparPorSku, ordenRuta,
 } from './util'
 
 export { Modal }
@@ -164,9 +166,8 @@ function ModalCargarOV({ toast, onClose, onCreada }) {
   const crear = async () => {
     setGuardando(true)
     try {
-      const r = await api.ovCrear(prev)
-      try { if (archivo) await api.adjSubir(r.id, 'ov_pdf', archivo); toast('OV cargada', 'ok') }
-      catch (e) { toast('La OV se cargó, pero no se pudo guardar el PDF: ' + e.message, 'error') }
+      const r = archivo ? await api.ovCrearConPdf(prev, archivo) : await api.ovCrear(prev)   // OV y PDF se guardan juntos
+      toast('OV cargada', 'ok')
       onCreada(r.id)
     }
     catch (e) { setError(e.message); setGuardando(false) }
@@ -271,6 +272,15 @@ export function OVDetalle({ toast }) {
   const [error, setError] = useState(null)
   const [modalCancelar, setModalCancelar] = useState(false)
   const [modalLiga, setModalLiga] = useState(false)
+  const [verPdf, setVerPdf] = useState(null)
+  const abrirPdf = async () => {
+    try {
+      const l = await api.adjListar(id)
+      const a = l.find(x => x.tipo === 'ov_pdf')
+      if (!a) { toast('Esta OV no tiene el PDF guardado.', 'error'); return }
+      setVerPdf(a)
+    } catch (e) { toast(e.message, 'error') }
+  }
 
   const cargar = useCallback(() => api.ovDetalle(id).then(x => { setD(x); setError(null); return x }).catch(e => { setError(e.message) }), [id])
   useEffect(() => { cargar() }, [cargar])
@@ -288,6 +298,7 @@ export function OVDetalle({ toast }) {
           <button className="btn-sec" onClick={() => navigate('/ov')}>Volver</button>
         </div>
         <div className="ov-cab-acc">
+          <button className="btn-sec" onClick={abrirPdf}>Ver OV (PDF)</button>
           {d.estatus !== 'cancelada' && PUEDE_CARGAR(rol) && <button className="btn-sec" onClick={() => setModalLiga(true)}>Compartir seguimiento</button>}
           {abierta && ES_JEFE(rol) && <button className="btn-sec" onClick={() => setModalCancelar(true)}>Cancelar OV</button>}
         </div>
@@ -334,7 +345,9 @@ export function OVDetalle({ toast }) {
         <section className="ov-panel"><h2 className="ov-h2">Cajas</h2><ListaCajas d={d} rol={rol} navigate={navigate} /></section>
       )}
 
+      {(['en_preparacion', 'preparada'].includes(d.estatus) || (d.fotos || []).length > 0) && <PanelFotos d={d} rol={rol} toast={toast} recargar={cargar} puedeSubir={['en_preparacion', 'preparada'].includes(d.estatus)} />}
       <PanelArchivos d={d} rol={rol} toast={toast} />
+      {verPdf && <Visor adj={verPdf} onClose={() => setVerPdf(null)} />}
       {modalLiga && <ModalLiga d={d} toast={toast} onClose={() => setModalLiga(false)} />}
 
       <section className="ov-panel">
@@ -476,15 +489,17 @@ function QueFalta({ d }) {
 function PanelSurtido({ d, rol, toast, recargar }) {
   const [soloPend, setSoloPend] = useState(true)
   const [modalFalt, setModalFalt] = useState(false)
-  const falt = d.lineas.filter(l => l.surtida < l.cantidad)
-  const lista = soloPend ? falt : d.lineas
+  const [abiertos, setAbiertos] = useState({})
+  const grupos = useMemo(() => ordenRuta(agruparPorSku(d.lineas)), [d.lineas])
+  const falt = grupos.filter(g => g.surtida < g.cantidad)
+  const lista = soloPend ? falt : grupos
+  const hayUbic = grupos.some(g => g.ubicacion)
   const escanear = async (cod, cant) => {
     const r = await api.ovSurtirEscanear(d.id, cod, cant)
     await recargar()
-    return `${r.linea.codigo}: ${r.linea.surtida} de ${r.linea.cantidad}`
+    return `${r.linea.codigo}: ${r.sku.surtida} de ${r.sku.pedida}`
   }
-  const total = async (l) => { try { await api.ovSurtirLinea(d.id, l.id, l.cantidad); await recargar() } catch (e) { toast(e.message, 'error') } }
-  const quitar = async (l) => { try { await api.ovSurtirLinea(d.id, l.id, 0); await recargar() } catch (e) { toast(e.message, 'error') } }
+  const fijar = async (g, n) => { try { await api.ovSurtirSku(d.id, g.codigo_norm, n); await recargar() } catch (e) { toast(e.message, 'error') } }
   const terminar = async (motivo) => {
     try { await api.ovSurtidoTerminar(d.id, motivo); setModalFalt(false); toast('Surtido terminado', 'ok'); await recargar() } catch (e) { toast(e.message, 'error') }
   }
@@ -494,35 +509,40 @@ function PanelSurtido({ d, rol, toast, recargar }) {
       <Bloqueo op={d.operar && d.operar.surtido}>
       <Escaner etiqueta="Código del producto" onScan={escanear} />
       <div className="ov-lista-cab">
-        <label className="ov-check"><input type="checkbox" checked={soloPend} onChange={e => setSoloPend(e.target.checked)} /> Mostrar solo lo pendiente ({falt.length})</label>
+        <label className="ov-check"><input type="checkbox" checked={soloPend} onChange={e => setSoloPend(e.target.checked)} /> Mostrar solo lo pendiente ({falt.length} SKU)</label>
         {falt.length > 0
           ? (ES_JEFE(rol)
             ? <button className="btn-sec" onClick={() => setModalFalt(true)}>Terminar con faltantes</button>
             : <span className="an-nota">Para cerrar con faltantes se requiere un gerente.</span>)
           : <button className="btn-principal" onClick={() => terminar('')}>Terminar surtido</button>}
       </div>
+      <p className="an-nota">{hayUbic ? 'En orden de ruta: de la ubicación más al fondo (Z) al frente (A); al final, lo que no tiene ubicación por SKU.' : 'Sin ubicaciones cargadas: en orden alfabético por SKU.'} Los SKU repetidos en varias partidas se suman.</p>
       <div className="an-tabla-wrap">
         <table className="an-tabla">
-          <thead><tr><th>#</th><th>Código</th><th>Descripción</th><th className="num">Pedido</th><th>Surtido</th><th /></tr></thead>
+          <thead><tr><th>Ubicación</th><th>Código</th><th>Descripción</th><th className="num">Pedido</th><th>Surtido</th><th /></tr></thead>
           <tbody>
-            {lista.map(l => (
-              <tr key={l.id} className={l.surtida >= l.cantidad ? 'ov-fila-ok' : ''}>
-                <td>{l.linea}</td>
-                <td className="an-folio">{l.codigo}{l.en_mezanine && <div className="an-nota">Mezanine</div>}</td>
-                <td>{l.descripcion}<div className="an-nota">{[l.division, l.marca].filter(Boolean).join(' | ')}</div></td>
-                <td className="num">{nf(l.cantidad)}</td>
-                <td style={{ minWidth: 130 }}><Barra pct={100 * l.surtida / (l.cantidad || 1)} etiqueta={`Partida ${l.linea}`} /><span className="an-nota">{nf(l.surtida)} de {nf(l.cantidad)}</span></td>
+            {lista.map(g => (<Fragment key={g.key}>
+              <tr className={g.surtida >= g.cantidad ? 'ov-fila-ok' : ''}>
+                <td className="an-folio">{g.ubicacion || '-'}</td>
+                <td className="an-folio">{g.codigo}{g.en_mezanine && <div className="an-nota">Mezanine</div>}
+                  {g.partidas.length > 1 && <div><button type="button" className="btn-mini" aria-expanded={!!abiertos[g.key]} onClick={() => setAbiertos(a => ({ ...a, [g.key]: !a[g.key] }))}>{g.partidas.length} partidas</button></div>}</td>
+                <td>{g.descripcion}<div className="an-nota">{[g.division, g.marca].filter(Boolean).join(' | ')}</div></td>
+                <td className="num"><b>{nf(g.cantidad)}</b></td>
+                <td style={{ minWidth: 130 }}><Barra pct={100 * g.surtida / (g.cantidad || 1)} etiqueta={g.codigo} /><span className="an-nota">{nf(g.surtida)} de {nf(g.cantidad)}</span></td>
                 <td className="ov-acc">
-                  {l.surtida < l.cantidad && <button className="btn-mini" onClick={() => total(l)}>Confirmar total</button>}
-                  {l.surtida > 0 && <button className="btn-mini" onClick={() => quitar(l)} aria-label={`Reiniciar partida ${l.linea}`}>Reiniciar</button>}
+                  {g.surtida < g.cantidad && <button className="btn-mini" onClick={() => fijar(g, g.cantidad)}>Confirmar total</button>}
+                  {g.surtida > 0 && <button className="btn-mini" onClick={() => fijar(g, 0)} aria-label={`Reiniciar ${g.codigo}`}>Reiniciar</button>}
                 </td>
               </tr>
-            ))}
+              {abiertos[g.key] && g.partidas.map(l => (
+                <tr key={g.key + '-' + l.id} className="ov-fila-sub"><td /><td className="an-nota">Partida {l.linea}</td><td /><td className="num an-nota">{nf(l.cantidad)}</td><td className="an-nota">{nf(l.surtida)} de {nf(l.cantidad)}</td><td /></tr>
+              ))}
+            </Fragment>))}
           </tbody>
         </table>
       </div>
       </Bloqueo>
-      {modalFalt && <ModalMotivo titulo="Terminar surtido con faltantes" texto={`${falt.length} partida(s) quedan incompletas.`} boton="Terminar surtido" onClose={() => setModalFalt(false)} onOk={terminar} />}
+      {modalFalt && <ModalMotivo titulo="Terminar surtido con faltantes" texto={`${falt.length} SKU quedan incompletos.`} boton="Terminar surtido" onClose={() => setModalFalt(false)} onOk={terminar} />}
     </section>
   )
 }
@@ -601,13 +621,13 @@ function PorEmpacar({ lineas, abierta, onAsignar }) {
           <table className="an-tabla">
             <thead><tr>
               {abierta && <th style={{ width: 40 }}><input type="checkbox" checked={todasMarcadas} onChange={e => setSel(Object.fromEntries(ids.map(id => [id, e.target.checked])))} aria-label="Seleccionar todas" /></th>}
-              <th>Código</th><th>Descripción</th><th>Categoría</th><th className="num">Por empacar</th>{abierta && <th className="num">Cantidad</th>}{abierta && <th />}
+              <th>Ubicación</th><th>Código</th><th>Descripción</th><th>Categoría</th><th className="num">Por empacar</th>{abierta && <th className="num">Cantidad</th>}{abierta && <th />}
             </tr></thead>
             <tbody>
               {vis.map(l => (
                 <tr key={l.id}>
                   {abierta && <td><input type="checkbox" checked={!!sel[l.id]} onChange={e => marca(l.id, e.target.checked)} aria-label={'Seleccionar ' + l.codigo} /></td>}
-                  <td className="an-folio">{l.codigo}</td><td>{l.descripcion}</td><td>{l.division}</td><td className="num">{nf(pend(l))}</td>
+                  <td className="an-folio">{l.ubicacion || '-'}</td><td className="an-folio">{l.codigo}</td><td>{l.descripcion}</td><td>{l.division}</td><td className="num">{nf(pend(l))}</td>
                   {abierta && <td className="num"><input className="inp ov-pe-cant" type="number" min="1" max={pend(l)} placeholder={String(pend(l))} value={cant[l.id] || ''} onChange={e => { setCant(c => ({ ...c, [l.id]: e.target.value })); if (e.target.value) marca(l.id, true) }} aria-label={'Cantidad de ' + l.codigo} /></td>}
                   {abierta && <td className="ov-acc">
                     <button className="btn-mini" disabled={env} onClick={() => go([{ linea_id: l.id, cantidad: 1 }], false, `${l.codigo}: +1`)}>+1</button>
@@ -627,7 +647,7 @@ function PanelPreparacion({ d, rol, toast, recargar, setD, navigate }) {
   const abierta = d.cajas_detalle.find(c => c.estatus === 'abierta')
   const [peso, setPeso] = useState('')
   const [modalTerm, setModalTerm] = useState(false)
-  const porEmpacar = d.lineas.filter(l => l.surtida > l.empacada)
+  const porEmpacar = ordenRuta(agruparPorSku(d.lineas.filter(l => l.surtida > l.empacada))).flatMap(g => g.partidas)
   const run = async (fn, ok) => { try { const r = await fn(); if (ok) toast(ok, 'ok'); await recargar(); return r } catch (e) { toast(e.message, 'error'); try { await recargar() } catch (_) { /* la pantalla se re-sincroniza aunque falle */ } } }
   const escanear = async (cod, cant) => {
     const r = await api.ovCajaEscanear(d.id, abierta.id, cod, cant)
@@ -728,18 +748,21 @@ function PanelEntrega({ d, rol, toast, recargar, navigate }) {
   const [sinPdf, setSinPdf] = useState(false)
   const [env, setEnv] = useState(false)
   const [desdeSol, setDesdeSol] = useState(false)
+  const [errPdf, setErrPdf] = useState('')
+  const [clave, setClave] = useState(0)
   const puede = PUEDE_CARGAR(rol)
   const jefe = ES_JEFE(rol)
   const sol = d.entrega_solicitud
-  const limpiar = () => { setVal(null); setConf(false); setMotivo(''); setNota(''); setDesdeSol(false) }
+  const limpiar = () => { setVal(null); setConf(false); setMotivo(''); setNota(''); setDesdeSol(false); setErrPdf('') }
   const validar = async (f) => {
     setArch(f); limpiar()
     if (!f) return
-    try { const v = await api.ovEntregaValidar(d.id, f); setVal(v); setFolio(v.folio) } catch (e) { toast(e.message, 'error'); setArch(null) }
+    try { const v = await api.ovEntregaValidar(d.id, f); setVal(v); setFolio(v.folio) }
+    catch (e) { setErrPdf(e.message) }   // el archivo se conserva: se puede enviar a revision o probar con otro
   }
   const revisarSolicitud = async () => {
     setArch(null); limpiar()
-    try { const v = await api.ovEntregaValidar(d.id, null, true); setVal(v); setFolio(v.folio); setDesdeSol(true) } catch (e) { toast(e.message, 'error'); await recargar() }
+    try { const v = await api.ovEntregaValidar(d.id, null, true); setVal(v); setFolio(v.folio); setDesdeSol(true) } catch (e) { setDesdeSol(true); setErrPdf(e.message) }
   }
   const registrar = async () => {
     setEnv(true)
@@ -747,17 +770,18 @@ function PanelEntrega({ d, rol, toast, recargar, navigate }) {
       await api.ovEntregaRegistrar(d.id, { folio, archivo: sinPdf || desdeSol ? null : arch, confirmar: conf, motivo, usarSolicitud: desdeSol })
       toast('Entrega generada. La OV queda en espera de facturación.', 'ok'); await recargar()
     }
-    catch (e) { toast(e.message, 'error'); await recargar() } finally { setEnv(false) }
+    catch (e) { toast(e.message, 'error', 8000); await recargar() } finally { setEnv(false) }
   }
   const enviarRevision = async () => {
     setEnv(true)
-    try { await api.ovEntregaSolicitar(d.id, arch, nota); toast('Enviada a revisión del gerente. La OV sigue en Entrega en sistema pendiente.', 'ok'); limpiar(); setArch(null); await recargar() }
+    try { await api.ovEntregaSolicitar(d.id, arch, nota); toast('Enviada a revisión del gerente. La OV sigue en Entrega en sistema pendiente.', 'ok'); limpiar(); setArch(null); setClave(k => k + 1); await recargar() }
     catch (e) { toast(e.message, 'error') } finally { setEnv(false) }
   }
   const retirar = async () => { try { await api.ovEntregaSolicitudRetirar(d.id); toast('Solicitud retirada', 'ok'); await recargar() } catch (e) { toast(e.message, 'error') } }
   const necesitaAut = val && !val.corresponde
   const autorizada = conf && motivo.trim().length >= 5
-  const listo = sinPdf ? (jefe && folio.trim() && motivo.trim().length >= 5) : (val && (val.corresponde || (val.puede_autorizar && autorizada)))
+  const ilegibleJefe = !!errPdf && jefe && folio.trim() && motivo.trim().length >= 5
+  const listo = errPdf ? ilegibleJefe : sinPdf ? (jefe && folio.trim() && motivo.trim().length >= 5) : (val && (val.corresponde || (val.puede_autorizar && autorizada)))
   return (
     <section className="ov-panel">
       <h2 className="ov-h2">Entrega en sistema pendiente</h2>
@@ -774,15 +798,28 @@ function PanelEntrega({ d, rol, toast, recargar, navigate }) {
       {!puede && !sol && <div className="ov-aviso">Pendiente: el encargado de SAP debe generar la entrega y adjuntar su PDF.</div>}
       {puede && !(sol && !jefe) && (
         <div className="ov-form">
-          {!sinPdf && !desdeSol && <label className="an-campo">PDF de la entrega (informe de lotes de SAP) <input type="file" accept="application/pdf" className="inp" onChange={e => validar(e.target.files[0])} /></label>}
-          {!sinPdf && val && <Conciliacion v={val} />}
+          {!sinPdf && !desdeSol && <label className="an-campo">PDF de la entrega (informe de lotes de SAP) <input key={clave} type="file" accept="application/pdf" className="inp" onChange={e => validar(e.target.files[0])} /></label>}
+          {!sinPdf && errPdf && (<>
+            <div className="ov-aviso ov-aviso--mal" role="alert">{errPdf}</div>
+            <button className="btn-mini" type="button" onClick={() => { setArch(null); limpiar(); setClave(k => k + 1) }}>Probar con otro archivo</button>
+            {!jefe && arch && (<>
+              <label className="an-campo">Nota para el gerente (qué pasó) <input className="inp" value={nota} onChange={e => setNota(e.target.value)} placeholder="Ej. El PDF no se lee, es la entrega 107810" /></label>
+              <button className="btn-principal" disabled={env || nota.trim().length < 3} onClick={enviarRevision}>{env ? 'Enviando...' : 'Enviar a revisión del gerente'}</button>
+            </>)}
+            {jefe && (<>
+              <p className="an-nota">Como gerente puedes registrarla con este PDF aunque no se lea: se guarda el archivo y queda asentado quién la autorizó y por qué.</p>
+              <label className="an-campo">Folio de la entrega <input className="inp" value={folio} onChange={e => setFolio(e.target.value)} placeholder="Ej. 107810" /></label>
+              <label className="an-campo">Motivo <input className="inp" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Por qué se registra sin lectura automática" /></label>
+            </>)}
+          </>)}
+          {!sinPdf && !errPdf && val && <Conciliacion v={val} />}
           {!sinPdf && val && !val.cliente_coincide && <div className="ov-aviso ov-aviso--mal">El cliente de la entrega ({val.cliente}) no es el de la OV.</div>}
-          {!sinPdf && necesitaAut && !val.puede_autorizar && (<>
+          {!sinPdf && !errPdf && necesitaAut && !val.puede_autorizar && (<>
             <div className="ov-aviso ov-aviso--mal">La entrega no corresponde a la OV. Corrige la entrega en SAP y vuelve a adjuntarla, o envíala a revisión del gerente (queda guardada y el gerente la autoriza sin que tengas que volver a subirla).</div>
             <label className="an-campo">Nota para el gerente (qué pasó) <input className="inp" value={nota} onChange={e => setNota(e.target.value)} placeholder="Ej. El cliente pidió dejar 2 piezas para la siguiente entrega" /></label>
             <button className="btn-principal" disabled={env || nota.trim().length < 3} onClick={enviarRevision}>{env ? 'Enviando...' : 'Enviar a revisión del gerente'}</button>
           </>)}
-          {!sinPdf && necesitaAut && val.puede_autorizar && (<>
+          {!sinPdf && !errPdf && necesitaAut && val.puede_autorizar && (<>
             <label className="ov-check"><input type="checkbox" checked={conf} onChange={e => setConf(e.target.checked)} /> Revisé las diferencias y autorizo registrar la entrega</label>
             <label className="an-campo">Motivo de la autorización <input className="inp" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej. El cliente aceptó entrega parcial" /></label>
           </>)}
@@ -791,7 +828,7 @@ function PanelEntrega({ d, rol, toast, recargar, navigate }) {
             <label className="an-campo">Folio de la entrega <input className="inp" value={folio} onChange={e => setFolio(e.target.value)} placeholder="Ej. 107810" /></label>
             <label className="an-campo">Motivo <input className="inp" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Por qué no se adjunta el PDF" /></label>
           </>)}
-          {(jefe || !necesitaAut) && <button className="btn-principal" disabled={!listo || env} onClick={registrar}>{env ? 'Guardando...' : 'Registrar entrega generada'}</button>}
+          {(errPdf ? jefe : (jefe || !necesitaAut)) && <button className="btn-principal" disabled={!listo || env} onClick={registrar}>{env ? 'Guardando...' : 'Registrar entrega generada'}</button>}
           {jefe && <button className="btn-mini" type="button" onClick={() => { setSinPdf(v => !v); setArch(null); limpiar(); setFolio('') }}>{sinPdf ? 'Volver a adjuntar el PDF' : 'Registrar sin PDF (excepción)'}</button>}
         </div>
       )}

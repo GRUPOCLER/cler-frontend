@@ -182,6 +182,34 @@ export const ovListar = (ver = 'activas', q = '') => req(`/api/ov?ver=${encodeUR
 export const ovDetalle = (id) => req(`/api/ov/${id}`)
 export const ovLeer = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/ov/leer', fd) }
 export const ovCrear = (ov) => post('/api/ov', { ov })
+export const ovCrearConPdf = (ov, archivo) => { const fd = new FormData(); fd.append('ov', JSON.stringify(ov)); fd.append('archivo', archivo); return reqForm('/api/ov/con-pdf', fd) }
+export const ovSurtirSku = (id, codigo_norm, cantidad) => post(`/api/ov/${id}/surtido/sku`, { codigo_norm, cantidad })
+export const catUbicacion = (codigo, ubicacion) => req('/api/ov/catalogo/ubicacion', { method: 'PUT', body: JSON.stringify({ codigo, ubicacion }) })
+export const catUbicacionesImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/ov/catalogo/ubicaciones/importar', fd) }
+
+// -- fotos de evidencia (preparacion) --
+export const fotoSubir = (ovId, archivos, cajaId, nota) => {
+  const fd = new FormData(); archivos.forEach(a => fd.append('archivos', a))
+  if (cajaId) fd.append('caja_id', String(cajaId))
+  if (nota) fd.append('nota', nota)
+  return reqForm(`/api/ov/${ovId}/fotos`, fd)
+}
+export const fotoBorrar = (id) => req(`/api/ov/fotos/${id}`, { method: 'DELETE' })
+const _cacheFoto = new Map()
+export const fotoUrl = async (id, mini = true) => {   // las imagenes piden token: se bajan y se muestran como blob (con cache)
+  const k = id + (mini ? 'm' : 'f')
+  if (_cacheFoto.has(k)) return _cacheFoto.get(k)
+  const res = await reqRaw(`/api/ov/fotos/${id}/contenido${mini ? '?mini=true' : ''}`)
+  if (!res) return ''
+  const u = URL.createObjectURL(await res.blob())
+  _cacheFoto.set(k, u)
+  return u
+}
+export const fotosZip = async (ovId) => {
+  const res = await reqRaw(`/api/ov/${ovId}/fotos.zip`)
+  if (!res) return
+  return new Uint8Array(await res.arrayBuffer())
+}
 export const ovSurtirEscanear = (id, codigo, cantidad = 1) => post(`/api/ov/${id}/surtido/escanear`, { codigo, cantidad })
 export const ovSurtirLinea = (id, lid, cantidad) => post(`/api/ov/${id}/surtido/linea/${lid}`, { cantidad })
 export const ovSurtidoTerminar = (id, motivo) => post(`/api/ov/${id}/surtido/terminar`, { cantidad: 0, motivo })
@@ -480,3 +508,9 @@ export async function seguimientoPublico(token) {
   if (!res.ok) { const e = new Error(j.detail || 'No se pudo consultar el seguimiento.'); e.status = res.status; throw e }
   return j
 }
+
+// -- cargas masivas (CSV) --
+export const acoNiveles = () => req('/api/acomodo/niveles')
+export const acoNivelesImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/acomodo/niveles/importar', fd) }
+export const acoClasesImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/acomodo/clases/importar', fd) }
+export const acoResumen = () => req('/api/acomodo/resumen')

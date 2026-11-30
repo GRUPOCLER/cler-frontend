@@ -43,3 +43,35 @@ export const segDesde = (iso, ahora) => (iso ? Math.max(0, Math.floor((ahora - D
 
 // Nombre legible de un correo (usa el mapa que manda el servidor).
 export const quien = (nombres, email) => (email ? ((nombres && nombres[String(email).toLowerCase()]) || email) : '')
+
+// ── Surtido: partidas agrupadas por SKU y en orden de ruta ──
+// Con ubicacion: de la Z a la A (del fondo al frente), orden natural (Z-14 antes que Z-2). Sin ubicacion: por SKU, A-Z, al final.
+const _cmp = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true, sensitivity: 'base' })
+export function agruparPorSku(lineas) {
+  const m = new Map()
+  for (const l of lineas) {
+    const k = l.codigo_norm || l.codigo
+    let g = m.get(k)
+    if (!g) { g = { key: k, codigo_norm: l.codigo_norm || l.codigo, codigo: l.codigo, descripcion: l.descripcion, division: l.division, marca: l.marca, en_mezanine: l.en_mezanine, ubicacion: l.ubicacion || '', cantidad: 0, surtida: 0, empacada: 0, partidas: [] }; m.set(k, g) }
+    g.cantidad += l.cantidad; g.surtida += l.surtida; g.empacada += l.empacada || 0; g.partidas.push(l)
+  }
+  return [...m.values()]
+}
+export function ordenRuta(grupos) {
+  const con = grupos.filter(g => g.ubicacion).sort((a, b) => _cmp(b.ubicacion, a.ubicacion) || _cmp(a.codigo, b.codigo))
+  const sin = grupos.filter(g => !g.ubicacion).sort((a, b) => _cmp(a.codigo, b.codigo))
+  return [...con, ...sin]
+}
+
+// ── Fotos: se reducen en el telefono antes de subirlas (mas rapido con mala señal) ──
+export async function reducirFoto(file, max = 1600, calidad = 0.8) {
+  try {
+    if (!file.type.startsWith('image/') || file.size < 250 * 1024) return file
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    const esc = Math.min(1, max / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * esc); c.height = Math.round(bmp.height * esc)
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', calidad))
+    return blob && blob.size < file.size ? new File([blob], (file.name || 'foto').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file
+  } catch (e) { return file }
+}

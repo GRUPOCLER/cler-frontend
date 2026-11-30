@@ -44,12 +44,23 @@ export const pct = (a, b) => (b ? (100 * a) / b : 0)
 
 export function useToast() {
   const [msg, setMsg] = useState(null)
-  const show = (texto, tipo = 'ok') => {
+  const show = (texto, tipo = 'ok', ms) => {
     setMsg({ texto, tipo })
-    setTimeout(() => setMsg(null), 3200)
+    // los errores se leen mas despacio: duran lo que su texto pide (minimo 6 s)
+    setTimeout(() => setMsg(null), ms || (tipo === 'error' ? Math.min(12000, Math.max(6000, String(texto).length * 70)) : 3200))
   }
   const Toast = () => msg
     ? <div className={'toast ' + msg.tipo}>{msg.texto}</div>
     : null
   return [show, Toast]
+}
+
+// Sello de pertenencia: va al pie de todas las pantallas (menos las que se imprimen)
+export function PieCLER({ className = '' }) {
+  return (
+    <footer className={'pie-cler ' + className}>
+      <span className="cl-logo cl-logo--color pie-cler-logo" aria-hidden="true"></span>
+      <span>Realizado por el área de <b>Transformación Digital</b> · Grupo CLER 2026</span>
+    </footer>
+  )
 }

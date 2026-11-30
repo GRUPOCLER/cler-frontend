@@ -99,3 +99,11 @@ input[type=file]::file-selector-button:hover{border-color:var(--border-strong);}
 .ov-quefalta li.ok .ov-quefalta-marca{color:var(--success);}
 .ov-quefalta li.falta .ov-quefalta-marca{color:var(--warning);}
 .ov-chip--alerta{background:var(--warning-soft);color:var(--warning);border-color:transparent;}
+
+/* Pie de pagina con el sello de pertenencia (PieCLER) */
+.pie-cler{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 16px;margin-top:auto;font-size:12px;color:var(--ink-3,#5b6b7c);text-align:center;border-top:1px solid var(--border,#dfe5ec);}
+.pie-cler b{font-weight:600;color:var(--ink-2,#3b4a5a);}
+.pie-cler-logo{width:20px;height:20px;}
+.login-card .pie-cler{border-top:0;margin-top:18px;padding:0;}
+@media print{.pie-cler{display:none!important;}}
+@media (max-width:480px){.pie-cler{flex-direction:column;gap:4px;}}

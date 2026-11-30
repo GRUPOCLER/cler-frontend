@@ -1,4 +1,5 @@
 // Pagina PUBLICA de seguimiento de una OV para el cliente. Se entra con una liga con codigo; no pide usuario.
+import { PieCLER } from './compartido'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { seguimientoPublico } from './api'
@@ -79,6 +80,7 @@ export default function Seguimiento() {
           </div>
         </section>
         <footer className="seg-pie">Actualizado {fechaHora(d.actualizado)} (hora de Ciudad de México). Esta página se actualiza sola cada minuto.</footer>
+        <PieCLER />
       </main>
     </div>
   )
