@@ -8,6 +8,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import * as api from './api'
 import Etiquetas from './Etiquetas'
 import ListaEmpaque from './ListaEmpaque'
+import BloqueGuias from './Guias.jsx'
 
 import PanelArchivos from './Archivos'
 import Visor from './Visor'
@@ -318,6 +319,8 @@ export function OVDetalle({ toast }) {
           <div className="an-nota">En el sistema desde {fechaHora(d.creado_en)} ({dur(segDesde(d.creado_en, ahora))})</div>
         </div>
       </section>
+
+      {(d.guias?.length > 0 || ['preparada', 'entregada_sap', 'facturada'].includes(d.estatus)) && <BloqueGuias guias={d.guias} />}
 
       {abierta && <Responsables d={d} rol={rol} toast={toast} recargar={cargar} />}
 

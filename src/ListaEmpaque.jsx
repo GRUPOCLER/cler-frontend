@@ -7,10 +7,13 @@ import { fmtKg, unirPorClave } from './formato'
 import { textoSello } from './sello'
 
 
+import { textoGuia } from './Guias.jsx'
+
 export default function ListaEmpaque({ datos }) {
   usarTamanoPagina('@page { size: letter portrait; margin: 10mm; }')
   const { entrega, es_fusion, entregas_involucradas, remitente, tarimas, sueltos, total_bultos, total_piezas,
     peso_palet_total_kg, peso_mercancia_kg, peso_total_kg } = datos
+  const guias = datos.guias || []
 
   const folios = es_fusion ? entregas_involucradas.map(e => e.num_entrega).filter(Boolean).join(' + ') : entrega.num_entrega
   const ovs    = es_fusion ? entregas_involucradas.map(e => e.orden).filter(Boolean).join(' + ') : (entrega.orden || '-')
@@ -78,6 +81,11 @@ export default function ListaEmpaque({ datos }) {
           </tr>
         </tbody>
       </table>
+      {guias.length > 0 && (
+        <div className="pk-guias">
+          <b>Paquetería:</b> {guias.map(g => textoGuia(g)).join('  //  ')}
+        </div>
+      )}
 
       {tarimas.map(t => (
         <div key={t.id_tarima} className="pk-bulto">

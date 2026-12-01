@@ -161,3 +161,13 @@ input[type=file]::file-selector-button:hover{border-color:var(--border-strong);}
 /* Historial de correcciones de la OV */
 .ov-bitacora{list-style:none;margin:0;padding:0;display:grid;gap:10px;}
 .ov-bitacora li{border-left:3px solid var(--border-strong);padding:2px 0 2px 10px;font-size:14px;}
+
+/* guias de paqueteria */
+.gu-bloque{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:12px 0;padding:10px 14px;border:1px solid var(--border,#d8dfe8);border-radius:10px;background:#fff;}
+.gu-tit{font-size:12px;font-weight:700;color:var(--ink-3,#5b6b7c);text-transform:uppercase;letter-spacing:.04em;}
+.gu-lista{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;}
+.gu-it{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;}
+.gu-num{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;font-weight:600;}
+.gu-vacio{background:transparent;border-style:dashed;}
+.pk-guias{margin:6px 0 10px;padding:5px 8px;border:1px solid #999;font-size:10px;color:#222;}
+.pk-guias b{font-weight:900;}

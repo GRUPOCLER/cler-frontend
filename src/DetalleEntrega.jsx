@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import * as api from './api.js'
+import BloqueGuias from './Guias.jsx'
 import { MenuAcciones, ModalEntregaParcial, ModalEliminarEntrega, ModalConfirmar, ModalCambioSistema, ModalMotivoImpresion, ModalNuevaTarima, ModalAsignar, ModalCerrarTarima, ModalExtension, ModalSucursal, ModalCliente } from './modales.jsx'
 
 // ── DETALLE DE ENTREGA ───────────────────────────────────
@@ -246,6 +247,7 @@ export function Detalle({ toast, verEtiquetas, verEtiquetasSueltas, verPacking }
             )}
           </div>
           {ent.direccion && <div className="detalle-dir" style={{marginTop:2}}>{ent.direccion}</div>}
+          {(ent.guias?.length > 0 || ent.estatus === 'completada') && <BloqueGuias guias={ent.guias} />}
         </div>
         <div className="acciones">
           <button className="btn-sec" onClick={volver}>Volver</button>

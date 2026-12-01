@@ -56,6 +56,15 @@ export default function Seguimiento() {
         </ol>
         {d.cancelada && <p className="seg-error">Este pedido fue cancelado. Si tienes dudas, comunícate con tu contacto.</p>}
 
+        {d.guias && d.guias.length > 0 && (
+          <section className="seg-sec">
+            <h2 className="seg-h2">Envío</h2>
+            {d.guias.map((g, i) => (
+              <div key={g.guia + i} className="seg-nota"><b>{g.paqueteria || 'Paquetería'}</b> | Guía {g.guia}{g.bultos ? ' | ' + g.bultos + ' bulto(s)' : ''}</div>
+            ))}
+          </section>
+        )}
+
         <section className="seg-sec">
           <Avance etiqueta="Surtido" pct={a.pct_surtido} texto={`${nf(a.surtidas)} de ${nf(a.piezas)} piezas surtidas`} />
           <Avance etiqueta="Preparación en cajas" pct={a.pct_preparado} texto={`${nf(a.empacadas)} piezas empacadas en ${a.cajas} caja(s) cerrada(s)`} />

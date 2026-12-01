@@ -10,3 +10,5 @@
 - Mini mapa de la tarima: vista frontal del rack con N1 en la base y los niveles subiendo (el mas alto arriba); incluye etiquetas de nivel y tramo.
 
 - Control de OV: reabrir caja con motivo, Lista de empaque, panel Correcciones (Corregir preparacion con autorizacion de gerente, Regresar un paso solo admin) e Historial de correcciones.
+
+- Paqueteria y guias: bloque en detalle de OV y de entrega, linea en la lista de empaque, seccion Envio en el seguimiento al cliente. Las etiquetas no cambian.
