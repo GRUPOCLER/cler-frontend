@@ -7,7 +7,7 @@ import Etiquetas from './Etiquetas.jsx'
 import AdminPanel from './AdminPanel.jsx'
 import ReimpresionesPanel from './ReimpresionesPanel.jsx'
 import Analisis from './Analisis.jsx'
-import ControlOV, { OVDetalle, OVEtiquetas } from './ControlOV.jsx'
+import ControlOV, { OVDetalle, OVEtiquetas, OVPacking } from './ControlOV.jsx'
 import Asignacion from './Asignacion.jsx'
 import Tiempos from './Tiempos.jsx'
 import Reportes from './Reportes.jsx'
@@ -308,6 +308,7 @@ export default function App() {
           <Route path="/ov/reportes" element={<SoloConAcceso modulo="refacciones"><Reportes toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/tiempos" element={<SoloConAcceso modulo="refacciones"><Tiempos toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/:id" element={<SoloConAcceso modulo="refacciones"><OVDetalle toast={toast} /></SoloConAcceso>} />
+          <Route path="/ov/:id/packing" element={<SoloConAcceso modulo="refacciones"><OVPacking toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/:id/etiquetas" element={<SoloConAcceso modulo="refacciones"><OVEtiquetas toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario/conteos/:id" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />

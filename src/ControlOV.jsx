@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from 'rea
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import * as api from './api'
 import Etiquetas from './Etiquetas'
+import ListaEmpaque from './ListaEmpaque'
 
 import PanelArchivos from './Archivos'
 import Visor from './Visor'
@@ -346,6 +347,8 @@ export function OVDetalle({ toast }) {
       )}
 
       {(['en_preparacion', 'preparada'].includes(d.estatus) || (d.fotos || []).length > 0) && <PanelFotos d={d} rol={rol} toast={toast} recargar={cargar} puedeSubir={['en_preparacion', 'preparada'].includes(d.estatus)} />}
+      <PanelCorreccion d={d} rol={rol} toast={toast} recargar={cargar} />
+      <Bitacora d={d} />
       <PanelArchivos d={d} rol={rol} toast={toast} />
       {verPdf && <Visor adj={verPdf} onClose={() => setVerPdf(null)} />}
       {modalLiga && <ModalLiga d={d} toast={toast} onClose={() => setModalLiga(false)} />}
@@ -562,20 +565,138 @@ function PanelListoParaPreparar({ d, toast, recargar }) {
 }
 
 // ── Preparacion ──
-function ListaCajas({ d, rol, navigate, onReabrir }) {
+function ListaCajas({ d, rol, navigate, toast, recargar }) {
+  // Reabrir una caja cerrada para corregirla: solo gerente/admin, con motivo, mientras la OV siga en preparacion o en entrega pendiente
+  const puedeReabrir = !!(toast && recargar) && (ES_JEFE(rol) || d.correccion?.estatus === 'aprobada') && ['en_preparacion', 'preparada'].includes(d.estatus)
+  const [reabrir, setReabrir] = useState(null)
+  const [motivo, setMotivo] = useState('')
+  const [env, setEnv] = useState(false)
+  const cerradas = d.cajas_detalle.filter(c => c.estatus === 'cerrada')
+  const cerrar = () => { setReabrir(null); setMotivo('') }
+  const confirmar = async () => {
+    setEnv(true)
+    try { await api.ovCajaReabrir(d.id, reabrir.id, motivo.trim()); toast(`Caja ${reabrir.numero} reabierta`, 'ok'); cerrar(); await recargar() }
+    catch (e) { toast(e.message, 'error') } finally { setEnv(false) }
+  }
   return (
     <div className="ov-cajas">
-      {d.cajas_detalle.filter(c => c.estatus === 'cerrada').map(c => (
+      {cerradas.map(c => (
         <div key={c.id} className="ov-caja">
           <div className="ov-caja-cab"><b>Caja {c.numero}</b><span className="an-nota">{nf(c.piezas)} piezas | {c.items.length} producto(s){c.peso_kg ? ` | ${c.peso_kg} kg` : (c.peso_calc_completo ? ` | ${c.peso_calc_kg} kg calc.` : '')}</span></div>
           <div className="an-nota">{c.impresa_veces ? `Impresa ${c.impresa_veces} ${c.impresa_veces === 1 ? "vez" : "veces"}, última ${fechaHora(c.ultima_impresion_en)} (${c.ultima_impresion_por})` : 'Sin imprimir'}</div>
           <div className="ov-acc">
             <button className="btn-mini" onClick={() => navigate(`/ov/${d.id}/etiquetas?caja=${c.id}`)}>{c.impresa_veces ? 'Reimprimir etiqueta' : 'Imprimir etiqueta'}</button>
-            {onReabrir && ES_JEFE(rol) && <button className="btn-mini" onClick={() => onReabrir(c)}>Reabrir</button>}
+            {puedeReabrir && <button className="btn-mini" onClick={() => setReabrir(c)}>Reabrir</button>}
           </div>
         </div>
       ))}
+      {cerradas.length > 0 && <div className="ov-acc"><button className="btn-sec" onClick={() => navigate(`/ov/${d.id}/packing`)}>Lista de empaque</button></div>}
+      {reabrir && (
+        <Modal titulo={`Reabrir caja ${reabrir.numero}`} sub="Queda registrado en el historial de la OV con tu usuario." onClose={cerrar}
+          footer={<><button className="btn-sec" onClick={cerrar}>Cancelar</button><button className="btn-principal" disabled={env || motivo.trim().length < 5} onClick={confirmar}>{env ? 'Reabriendo...' : 'Reabrir caja'}</button></>}>
+          <p className="an-nota" style={{ marginTop: 0 }}>La caja vuelve a quedar abierta para agregar o quitar piezas. Al cerrarla de nuevo, su etiqueta debe reimprimirse.</p>
+          <label className="an-campo" style={{ width: '100%' }}>Motivo de la reapertura
+            <textarea className="inp" rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej. faltó agregar una pieza" autoFocus />
+          </label>
+        </Modal>
+      )}
     </div>
+  )
+}
+
+const ETIQ_BIT = {
+  reabrir_caja: (x) => `Reapertura de la caja ${x.caja}`,
+  solicitar_correccion: () => 'Corrección de preparación solicitada',
+  autorizar_correccion: () => 'Corrección de preparación autorizada',
+  rechazar_correccion: () => 'Corrección de preparación rechazada',
+  retirar_correccion: () => 'Solicitud de corrección retirada',
+  cerrar_correccion: () => 'Corrección de preparación terminada',
+  reimpresion: (x) => (x.caja ? `Reimpresión de la etiqueta de la caja ${x.caja}` : 'Reimpresión de la lista de empaque'),
+  regresar_paso: () => 'Paso regresado por el administrador',
+}
+const ATRAS = { en_surtido: 'recibida', surtida: 'en_surtido', en_preparacion: 'surtida', preparada: 'en_preparacion', entregada_sap: 'preparada', facturada: 'entregada_sap' }
+
+// Corregir preparacion (cualquiera lo pide, un gerente lo autoriza) y regresar un paso (solo administrador)
+function PanelCorreccion({ d, rol, toast, recargar }) {
+  const [modal, setModal] = useState(null)       // 'pedir' | 'rechazar' | 'regresar'
+  const [texto, setTexto] = useState('')
+  const [env, setEnv] = useState(false)
+  const c = d.correccion
+  const jefe = ES_JEFE(rol), admin = rol === 'admin'
+  const yo = api.getUser()?.usuario
+  const puedePedir = !c && ['preparada', 'entregada_sap'].includes(d.estatus)
+  const puedeRegresar = admin && !!ATRAS[d.estatus]
+  if (!c && !puedePedir && !puedeRegresar) return null
+  const cerrar = () => { setModal(null); setTexto('') }
+  const hacer = async (fn, ok) => { setEnv(true); try { await fn(); toast(ok, 'ok'); cerrar(); await recargar() } catch (e) { toast(e.message, 'error') } finally { setEnv(false) } }
+  const largo = texto.trim().length >= 5
+  return (
+    <section className="ov-panel">
+      <h2 className="ov-h2">Correcciones</h2>
+      {c?.estatus === 'pendiente' && (
+        <div className="ov-aviso ov-aviso--warn">
+          <b>Corrección de preparación pendiente de autorización.</b>
+          <div>La pidió {quien(d.nombres, c.solicitado_por)} el {fechaHora(c.solicitado_en)}: {c.motivo}</div>
+          <div className="ov-acc">
+            {jefe && <button className="btn-principal" disabled={env} onClick={() => hacer(() => api.ovCorreccionResolver(d.id, true), 'Corrección autorizada: la OV vuelve a preparación')}>Autorizar corrección</button>}
+            {jefe && <button className="btn-sec" disabled={env} onClick={() => setModal('rechazar')}>Rechazar</button>}
+            {(jefe || c.solicitado_por === yo) && <button className="btn-sec" disabled={env} onClick={() => hacer(() => api.ovCorreccionRetirar(d.id), 'Solicitud retirada')}>Retirar solicitud</button>}
+          </div>
+          {!jefe && <p className="an-nota">Un gerente debe autorizarla para que puedas reabrir las cajas.</p>}
+        </div>
+      )}
+      {c?.estatus === 'aprobada' && (
+        <div className="ov-aviso ov-aviso--ok">
+          <b>Corrección autorizada por {quien(d.nombres, c.resuelto_por)}.</b>
+          <div>Motivo: {c.motivo}</div>
+          <p className="an-nota">Reabre las cajas que necesites, reacomoda la mercancía y vuelve a cerrarlas. Al quedar todo cerrado imprime las etiquetas nuevas y la lista de empaque.</p>
+        </div>
+      )}
+      <div className="ov-acc">
+        {puedePedir && <button className="btn-sec" onClick={() => setModal('pedir')}>Corregir preparación</button>}
+        {puedeRegresar && <button className="btn-sec" onClick={() => setModal('regresar')}>Regresar un paso</button>}
+      </div>
+      {modal === 'pedir' && (
+        <Modal titulo="Corregir preparación" sub={jefe ? 'Como gerente se autoriza al momento.' : 'Un gerente debe autorizarla.'} onClose={cerrar}
+          footer={<><button className="btn-sec" onClick={cerrar}>Cancelar</button><button className="btn-principal" disabled={env || !largo} onClick={() => hacer(() => api.ovCorreccionSolicitar(d.id, texto.trim()), jefe ? 'Corrección autorizada: la OV vuelve a preparación' : 'Solicitud enviada a un gerente')}>{jefe ? 'Autorizar y reabrir' : 'Enviar solicitud'}</button></>}>
+          <p className="an-nota" style={{ marginTop: 0 }}>La OV vuelve a preparación para reacomodar las cajas.{d.estatus === 'entregada_sap' ? ' La entrega en sistema registrada se anula y habrá que volver a registrarla.' : ''} Todo queda en el historial.</p>
+          <label className="an-campo" style={{ width: '100%' }}>Motivo de la corrección
+            <textarea className="inp" rows={3} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Ej. la mercancía quedó mal acomodada en las cajas" autoFocus />
+          </label>
+        </Modal>
+      )}
+      {modal === 'rechazar' && (
+        <Modal titulo="Rechazar corrección" onClose={cerrar}
+          footer={<><button className="btn-sec" onClick={cerrar}>Cancelar</button><button className="btn-principal" disabled={env} onClick={() => hacer(() => api.ovCorreccionResolver(d.id, false, texto.trim()), 'Solicitud rechazada')}>Rechazar</button></>}>
+          <label className="an-campo" style={{ width: '100%' }}>Comentario (opcional)
+            <textarea className="inp" rows={3} value={texto} onChange={e => setTexto(e.target.value)} autoFocus />
+          </label>
+        </Modal>
+      )}
+      {modal === 'regresar' && (
+        <Modal titulo="Regresar un paso" sub={`De «${NOMBRE[d.estatus]}» a «${NOMBRE[ATRAS[d.estatus]]}»`} onClose={cerrar}
+          footer={<><button className="btn-sec" onClick={cerrar}>Cancelar</button><button className="btn-principal" disabled={env || !largo} onClick={() => hacer(() => api.ovRegresar(d.id, texto.trim()), 'La OV regresó un paso')}>Regresar paso</button></>}>
+          <p className="an-nota" style={{ marginTop: 0 }}>Solo el administrador puede regresar pasos.{d.estatus === 'entregada_sap' ? ' Se anula la entrega en sistema registrada.' : ''}{d.estatus === 'facturada' ? ' Se anula la factura registrada.' : ''} Queda registrado con tu usuario y el motivo.</p>
+          <label className="an-campo" style={{ width: '100%' }}>Motivo
+            <textarea className="inp" rows={3} value={texto} onChange={e => setTexto(e.target.value)} autoFocus />
+          </label>
+        </Modal>
+      )}
+    </section>
+  )
+}
+
+function Bitacora({ d }) {
+  if (!(d.bitacora || []).length) return null
+  return (
+    <section className="ov-panel">
+      <h2 className="ov-h2">Historial de correcciones</h2>
+      <ul className="ov-bitacora">
+        {d.bitacora.map((x, i) => (
+          <li key={i}><b>{ETIQ_BIT[x.accion] ? ETIQ_BIT[x.accion](x) : x.accion}</b> <span className="an-nota">{fechaHora(x.en)} | {quien(d.nombres, x.por)}</span><div>{x.motivo}</div></li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -701,7 +822,7 @@ function PanelPreparacion({ d, rol, toast, recargar, setD, navigate }) {
 
       {d.cajas_detalle.some(c => c.estatus === 'cerrada') && (<>
         <h3 className="ov-h3">Cajas cerradas</h3>
-        <ListaCajas d={d} rol={rol} navigate={navigate} onReabrir={(c) => run(() => api.ovCajaReabrir(d.id, c.id), `Caja ${c.numero} reabierta`)} />
+        <ListaCajas d={d} rol={rol} navigate={navigate} toast={toast} recargar={recargar} />
         <div className="ov-acc"><button className="btn-sec" onClick={() => navigate(`/ov/${d.id}/etiquetas`)}>Etiquetas de todas las cajas</button></div>
       </>)}
 
@@ -787,7 +908,7 @@ function PanelEntrega({ d, rol, toast, recargar, navigate }) {
       <h2 className="ov-h2">Entrega en sistema pendiente</h2>
       <p>La mercancía está preparada en {d.cajas} caja(s). Para continuar, adjunta el PDF de la entrega ya generada en SAP: se valida contra lo preparado y, si corresponde, la OV pasa a espera de facturación.</p>
       <div className="ov-acc"><button className="btn-sec" onClick={() => navigate(`/ov/${d.id}/etiquetas`)}>Etiquetas de cajas</button></div>
-      <ListaCajas d={d} rol={rol} navigate={navigate} />
+      <ListaCajas d={d} rol={rol} navigate={navigate} toast={toast} recargar={recargar} />
       {sol && (
         <div className="ov-aviso ov-aviso--mal">
           <b>Solicitud en revisión.</b> {sol.por} envió la entrega {sol.folio || '(sin folio legible)'} el {fechaHora(sol.en)}{sol.nota ? `: «${sol.nota}»` : ''}.
@@ -917,6 +1038,38 @@ function PanelCerrada({ d }) {
 }
 
 // ───────────────────────── ETIQUETAS ─────────────────────────
+export function OVPacking({ toast }) {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const [datos, setDatos] = useState(null)
+  const volver = () => navigate(`/ov/${id}`)
+  const cargar = () => api.ovPacking(id).then(setDatos)
+  useEffect(() => { cargar().catch(e => { toast(e.message, 'error'); volver() }) }, [id])
+  if (!datos) return <div className="cargando">Generando lista de empaque...</div>
+  const yaImpresa = (datos.entrega.packing_impreso_veces || 0) > 0
+  const imprimir = async () => {
+    try {
+      await api.ovPackingImpresion(id)
+      await cargar()
+      setTimeout(() => window.print(), 150)
+    } catch (e) {
+      toast(/permiso/i.test(e.message) ? 'Para reimprimir pide autorización a un gerente.' : e.message, 'error')
+    }
+  }
+  return (
+    <div>
+      <div className="contenedor" style={{ marginBottom: 12 }}>
+        <div className="acciones" style={{ marginLeft: 0 }}>
+          <button className="btn-sec" onClick={volver}>Volver</button>
+          <button className="btn-principal" onClick={imprimir}>{yaImpresa ? 'Reimprimir' : 'Imprimir'}</button>
+        </div>
+        {datos.faltan_por_cerrar > 0 && <p className="an-nota">Hay {datos.faltan_por_cerrar} caja(s) sin cerrar: no aparecen en esta lista.</p>}
+      </div>
+      <ListaEmpaque datos={datos} />
+    </div>
+  )
+}
+
 export function OVEtiquetas({ toast }) {
   const { id } = useParams()
   const [sp] = useSearchParams()
