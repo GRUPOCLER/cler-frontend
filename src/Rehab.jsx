@@ -1,0 +1,391 @@
+// ============================================================
+//  EQUIPOS REHABILITADOS (Inventario y Operaciones)
+//  Servicio y Garantia manda equipos rehabilitados al almacen y aun no estan en Odoo.
+//  Se precarga la relacion en Excel; el almacen confirma la llegada, califica (AA, A, B, C, D) y ubica con escaneo.
+//  Registro propio de la plataforma: Odoo no se modifica.
+// ============================================================
+import React, { useEffect, useState, useCallback, useMemo } from 'react'
+import * as api from './api'
+import { Modal } from './compartido'
+import { fh } from './InvUI'
+import { nf } from './util'
+
+export const GRADOS = ['AA', 'A', 'B', 'C', 'D']
+export const GRADO_TXT = { AA: 'Técnicamente nuevo, caja en buen estado', A: 'Buen estado, posibles detalles estéticos', B: 'Detalles estéticos y rehabilitaciones menores', C: 'Rehabilitaciones mayores', D: 'No apto para venta' }
+const NOTA = ['C', 'D']
+const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const peor = (gs) => gs.filter(Boolean).sort((a, b) => GRADOS.indexOf(b) - GRADOS.indexOf(a))[0] || ''
+const ESTADO = { por_recibir: ['Por recibir', 'chip chip-warn'], ubicado: ['En almacén', 'chip chip-ok'], faltante: ['Faltante', 'chip chip-mal'], salido: ['Con salida', 'chip'] }
+const reh = api.reh
+
+export const Grado = ({ g }) => g ? <span className={'chip chip-grado chip-grado--' + g.toLowerCase()} title={GRADO_TXT[g]}>Grado {g}</span> : <span className="chip">Sin grado</span>
+const EstadoChip = ({ e }) => { const [t, c] = ESTADO[e] || [e, 'chip']; return <span className={c}>{t}</span> }
+const Err = ({ t }) => t ? <div className="ov-aviso ov-aviso--mal" role="alert">{t}</div> : null
+const Cargando = () => <div className="cargando">Cargando...</div>
+
+// ---------- elegir ubicacion: sugerida + escaneo + motivo ----------
+function Ubicar({ grado, espacios, valor, onChange }) {
+  const [s, setS] = useState(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    if (!grado) { setS(null); return }
+    let vivo = true
+    reh.get(`/sugerir?grado=${grado}&espacios_necesarios=${espacios || 1}&maximo=5`).then(x => { if (vivo) { setS(x); setErr('') } }).catch(e => vivo && setErr(e.message))
+    return () => { vivo = false }
+  }, [grado, espacios])
+  const top = s && s.opciones[0] ? s.opciones[0].codigo : ''
+  const distinta = valor.escaneada && top && norm(valor.escaneada) !== norm(top)
+  useEffect(() => { onChange({ ...valor, sugerida: top, distinta: !!distinta }) }, [top, distinta]) // eslint-disable-line
+  if (!grado) return <p className="sub-pag">Indica el grado para ver la ubicación sugerida.</p>
+  return (
+    <div className="reh-ubicar">
+      <div className="panel-titulo">Ubicación</div>
+      <Err t={err} />
+      {s && s.avisos.map(a => <div key={a} className="ov-aviso">{a}</div>)}
+      {s && s.opciones.length === 0 && <div className="ov-aviso ov-aviso--mal">No hay ubicaciones libres para el grado {grado}. Avisa al supervisor.</div>}
+      {s && s.opciones.map((o, i) => (
+        <button key={o.codigo} type="button" className={'reh-opcion' + (norm(valor.escaneada) === norm(o.codigo) ? ' reh-opcion--sel' : '')} onClick={() => onChange({ ...valor, escaneada: o.codigo })}>
+          <span><b className="an-folio">{o.codigo}</b> <span className="an-nota">{o.bodega}, zona {o.zona}, nivel {o.nivel}</span></span>
+          <span className="aco-chips">{i === 0 && <span className="chip chip-ok">Sugerida</span>}{o.razones.slice(0, 3).map(r => <span key={r} className="chip">{r}</span>)}</span>
+        </button>
+      ))}
+      <label className="an-campo">Escanea o escribe el código de la ubicación
+        <input className="inp" value={valor.escaneada} onChange={e => onChange({ ...valor, escaneada: e.target.value })} placeholder="Ej. ADIS3R1AC01N01" autoComplete="off" />
+      </label>
+      {distinta && (
+        <label className="an-campo">Motivo: no es la ubicación sugerida
+          <select className="inp" value={valor.motivo} onChange={e => onChange({ ...valor, motivo: e.target.value })}>
+            <option value="">Elige un motivo</option>
+            {['Ocupada', 'Dañada', 'Indicación del jefe de almacén', 'Otro'].map(m => <option key={m}>{m}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  )
+}
+const UB0 = { escaneada: '', motivo: '', sugerida: '', distinta: false }
+const ubListo = (u) => norm(u.escaneada).length >= 6 && (!u.distinta || u.motivo.length >= 3)
+
+// ---------- recibir una tarima (o un suelto) de un envio ----------
+function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [filas, setFilas] = useState({})
+  const [ub, setUb] = useState(UB0)
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => {
+    reh.get(`/tarima?envio_id=${envioId}&tarima=${encodeURIComponent(tarima || '')}&equipo_id=${equipoId || 0}`).then(x => {
+      setD(x)
+      const f = {}
+      x.equipos.filter(e => e.estado === 'por_recibir' || e.estado === 'faltante').forEach(e => { f[e.id] = { llego: true, grado: e.grado_servicio || '', condicion: '' } })
+      setFilas(f)
+    }).catch(e => setErr(e.message))
+  }, [envioId, tarima, equipoId])
+  const pend = useMemo(() => d ? d.equipos.filter(e => filas[e.id]) : [], [d, filas])
+  const llegan = pend.filter(e => filas[e.id].llego)
+  const gradoRef = peor(llegan.map(e => filas[e.id].grado))
+  const espacios = new Set(llegan.filter(e => e.tarima).map(e => e.tarima)).size + llegan.filter(e => !e.tarima).length || 1
+  if (err) return <><button className="btn-sec" onClick={onVolver}>Volver</button><Err t={err} /></>
+  if (!d) return <Cargando />
+  const set = (id, k, v) => setFilas(f => ({ ...f, [id]: { ...f[id], [k]: v } }))
+  const sinGrado = llegan.some(e => !filas[e.id].grado)
+  const sinNota = llegan.some(e => NOTA.includes(filas[e.id].grado) && filas[e.id].condicion.trim().length < 3)
+  const listo = llegan.length === 0 ? pend.length > 0 : (!sinGrado && !sinNota && ubListo(ub))
+  const ir = async () => {
+    setOcupado(true)
+    try {
+      const r = await reh.post('/recibir', { equipos: pend.map(e => ({ id: e.id, llego: filas[e.id].llego, grado: filas[e.id].grado, condicion: filas[e.id].condicion })), escaneada: ub.escaneada, motivo: ub.motivo })
+      toast(r.recibidos ? `${r.recibidos} equipo(s) ubicados en ${r.ubicacion}` + (r.faltantes ? `; ${r.faltantes} faltante(s)` : '') : `${r.faltantes} equipo(s) marcados como faltantes`, 'ok')
+      onListo()
+    } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  return (
+    <section className="panel">
+      <button className="btn-sec" onClick={onVolver}>Volver al envío</button>
+      <div className="panel-titulo" style={{ marginTop: 10 }}>{d.equipos[0].tarima_nombre ? 'Tarima ' + d.equipos[0].tarima_nombre : 'Equipo suelto'} <span className="an-nota">{d.equipos[0].envio}</span></div>
+      {d.avisos.map(a => <div key={a} className="ov-aviso">{a}</div>)}
+      <div className="sub-pag">Marca lo que llegó, confirma el grado y escribe la condición. Si un equipo no llegó, quítale la marca: queda como faltante.</div>
+      <div className="reh-equipos">
+        {d.equipos.map(e => {
+          const f = filas[e.id]
+          if (!f) return <div key={e.id} className="reh-equipo"><b className="an-folio">{e.folio}</b> {e.modelo} <EstadoChip e={e.estado} /> {e.ubicacion && <span className="an-nota">en {e.ubicacion}</span>}</div>
+          return (
+            <div key={e.id} className={'reh-equipo' + (f.llego ? '' : ' reh-equipo--falta')}>
+              <label className="reh-llego"><input type="checkbox" checked={f.llego} onChange={x => set(e.id, 'llego', x.target.checked)} /> Llegó</label>
+              <div className="reh-equipo-dato"><b>{e.modelo || e.descripcion}</b>{e.modelo && e.descripcion ? ' · ' + e.descripcion : ''}
+                <div className="an-nota">{e.folio}{e.serie ? ' · serie ' + e.serie : ' · sin serie'}{e.referencia ? ' · ' + e.referencia : ''}{e.obs_servicio ? ' · Servicio: ' + e.obs_servicio : ''}</div></div>
+              {f.llego && (
+                <div className="reh-equipo-campos">
+                  <label className="an-campo">Grado{e.grado_servicio ? ` (Servicio propone ${e.grado_servicio})` : ''}
+                    <select className="inp" value={f.grado} onChange={x => set(e.id, 'grado', x.target.value)}><option value="">Elige</option>{GRADOS.map(g => <option key={g} value={g}>{g}: {GRADO_TXT[g]}</option>)}</select></label>
+                  <label className="an-campo">Condición{NOTA.includes(f.grado) ? ' (obligatoria)' : ''}
+                    <input className="inp" value={f.condicion} onChange={x => set(e.id, 'condicion', x.target.value)} placeholder="Caja, accesorios, golpes, faltantes" /></label>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {llegan.length > 0 && <Ubicar grado={gradoRef} espacios={espacios} valor={ub} onChange={setUb} />}
+      <div className="aco-barra"><button className="btn-principal aco-grande" disabled={!listo || ocupado} onClick={ir}>
+        {ocupado ? 'Guardando...' : llegan.length ? `Confirmar y ubicar ${llegan.length} equipo(s)` : 'Marcar como faltantes'}</button></div>
+    </section>
+  )
+}
+
+// ---------- detalle de un envio ----------
+function Envio({ id, toast, onVolver }) {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [rec, setRec] = useState(null)
+  const cargar = useCallback(() => reh.get('/envios/' + id).then(setD).catch(e => setErr(e.message)), [id])
+  useEffect(() => { cargar() }, [cargar])
+  if (rec) return <Recibir envioId={id} tarima={rec.tarima} equipoId={rec.equipoId} toast={toast} onVolver={() => setRec(null)} onListo={() => { setRec(null); cargar() }} />
+  if (err) return <><button className="btn-sec" onClick={onVolver}>Volver</button><Err t={err} /></>
+  if (!d) return <Cargando />
+  const pend = d.tarimas.filter(t => t.pendiente)
+  return (
+    <section className="panel">
+      <button className="btn-sec" onClick={onVolver}>Volver a los envíos</button>
+      <div className="panel-titulo" style={{ marginTop: 10 }}>{d.envio.folio} <span className="an-nota">{d.envio.archivo}{d.envio.entrega ? ' · entrega ' + d.envio.entrega : ''} · {fh(d.envio.creado_en)}</span></div>
+      <div className="aco-chips"><span className="chip chip-warn">Por recibir {pend.length}</span><span className="chip chip-ok">Recibidas {d.tarimas.length - pend.length}</span></div>
+      <div className="aco-lista">
+        {d.tarimas.map((t, i) => (
+          <button key={i} type="button" className={'aco-recibo' + (t.pendiente ? '' : ' aco-recibo--hecha')} onClick={() => t.pendiente && setRec({ tarima: t.tarima, equipoId: t.tarima ? 0 : t.equipos[0].id })} disabled={!t.pendiente}>
+            <span className="aco-recibo-cab"><b className="an-folio">{t.bulto === 'tarima' ? 'Tarima ' + t.nombre : 'Equipo suelto'}</b>
+              {t.pendiente ? <span className="chip chip-warn">Por recibir</span> : <span className="chip chip-ok">En {t.ubicacion || 'almacén'}</span>}</span>
+            <span>{t.equipos.length} equipo(s): {[...new Set(t.equipos.map(e => e.modelo || e.descripcion))].join(', ')}</span>
+            <span className="aco-chips">{t.equipos.some(e => e.estado === 'faltante') && <span className="chip chip-mal">Faltante</span>}{[...new Set(t.equipos.map(e => e.grado || e.grado_servicio))].filter(Boolean).map(g => <Grado key={g} g={g} />)}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+// ---------- alta sin relacion (suelto, sobrante) ----------
+function AltaManual({ toast, onListo, onVolver }) {
+  const vacio = () => ({ modelo: '', descripcion: '', serie: '', grado: '', condicion: '', cantidad: 1 })
+  const [bulto, setBulto] = useState('suelto')
+  const [tarima, setTarima] = useState('')
+  const [entrega, setEntrega] = useState('')
+  const [filas, setFilas] = useState([vacio()])
+  const [ub, setUb] = useState(UB0)
+  const [ocupado, setOcupado] = useState(false)
+  const set = (i, k, v) => setFilas(f => f.map((x, j) => j === i ? { ...x, [k]: v } : x))
+  const gradoRef = peor(filas.map(f => f.grado))
+  const esp = bulto === 'tarima' ? 1 : filas.reduce((a, f) => a + (f.serie ? 1 : Math.max(1, Number(f.cantidad) || 1)), 0)
+  const okFilas = filas.every(f => (f.modelo.trim() || f.descripcion.trim()) && f.grado && (!NOTA.includes(f.grado) || f.condicion.trim().length >= 3))
+  const ir = async () => {
+    setOcupado(true)
+    try { const r = await reh.post('/equipos', { bulto, tarima, entrega, equipos: filas, escaneada: ub.escaneada, motivo: ub.motivo }); toast(`${r.creados} equipo(s) ubicados en ${r.ubicacion}`, 'ok'); onListo() }
+    catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  return (
+    <section className="panel">
+      <button className="btn-sec" onClick={onVolver}>Volver</button>
+      <div className="panel-titulo" style={{ marginTop: 10 }}>Recibir equipos sin relación</div>
+      <div className="sub-pag">Para equipos sueltos o que llegaron sin estar en el Excel de Servicio.</div>
+      <div className="reh-fila">
+        <div className="seg-ctl" role="group" aria-label="Tipo de bulto">{[['suelto', 'Sueltos'], ['tarima', 'En tarima']].map(([k, t]) => <button key={k} type="button" className={'seg-btn' + (bulto === k ? ' on' : '')} aria-pressed={bulto === k} onClick={() => setBulto(k)}>{t}</button>)}</div>
+        {bulto === 'tarima' && <label className="an-campo">Nombre de la tarima<input className="inp" value={tarima} onChange={e => setTarima(e.target.value)} placeholder="T1" /></label>}
+        <label className="an-campo">Quién entrega<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
+      </div>
+      {filas.map((f, i) => (
+        <div key={i} className="reh-equipo">
+          <div className="reh-equipo-campos">
+            <label className="an-campo">Modelo<input className="inp" value={f.modelo} onChange={e => set(i, 'modelo', e.target.value)} /></label>
+            <label className="an-campo">Descripción<input className="inp" value={f.descripcion} onChange={e => set(i, 'descripcion', e.target.value)} /></label>
+            <label className="an-campo">Serie<input className="inp" value={f.serie} onChange={e => set(i, 'serie', e.target.value)} /></label>
+            {!f.serie && <label className="an-campo">Cantidad<input className="inp" type="number" min="1" max="200" value={f.cantidad} onChange={e => set(i, 'cantidad', e.target.value)} /></label>}
+            <label className="an-campo">Grado<select className="inp" value={f.grado} onChange={e => set(i, 'grado', e.target.value)}><option value="">Elige</option>{GRADOS.map(g => <option key={g} value={g}>{g}: {GRADO_TXT[g]}</option>)}</select></label>
+            <label className="an-campo">Condición{NOTA.includes(f.grado) ? ' (obligatoria)' : ''}<input className="inp" value={f.condicion} onChange={e => set(i, 'condicion', e.target.value)} /></label>
+          </div>
+          {filas.length > 1 && <button type="button" className="btn-mini" onClick={() => setFilas(x => x.filter((_, j) => j !== i))}>Quitar equipo</button>}
+        </div>
+      ))}
+      <button type="button" className="btn-sec" onClick={() => setFilas(f => [...f, vacio()])}>Agregar otro equipo</button>
+      <Ubicar grado={gradoRef} espacios={esp} valor={ub} onChange={setUb} />
+      <div className="aco-barra"><button className="btn-principal aco-grande" disabled={!okFilas || !ubListo(ub) || ocupado} onClick={ir}>{ocupado ? 'Guardando...' : 'Guardar y ubicar'}</button></div>
+    </section>
+  )
+}
+
+// ---------- por recibir ----------
+function PorRecibir({ toast, gestor }) {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [id, setId] = useState(null)
+  const [manual, setManual] = useState(false)
+  const cargar = useCallback(() => reh.get('/envios').then(setD).catch(e => setErr(e.message)), [])
+  useEffect(() => { cargar() }, [cargar])
+  if (manual) return <AltaManual toast={toast} onVolver={() => setManual(false)} onListo={() => { setManual(false); cargar() }} />
+  if (id) return <Envio id={id} toast={toast} onVolver={() => { setId(null); cargar() }} />
+  if (err) return <Err t={err} />
+  if (!d) return <Cargando />
+  const abiertos = d.envios.filter(e => e.abierto)
+  return (
+    <section className="panel">
+      <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Envíos de Servicio y Garantía</div><button className="btn-sec" onClick={() => setManual(true)}>Recibir equipos sin relación</button></div>
+      <div className="aco-chips"><span className="chip chip-warn">Con equipos por recibir {abiertos.length}</span><span className="chip">Envíos {d.envios.length}</span></div>
+      {d.envios.length === 0 && <p className="sub-pag">Todavía no hay envíos. {gestor ? 'Carga la relación de Servicio en la pestaña Cargar relación.' : 'Pide al supervisor que cargue la relación.'}</p>}
+      <div className="aco-lista">
+        {d.envios.map(e => (
+          <button key={e.id} type="button" className={'aco-recibo' + (e.abierto ? '' : ' aco-recibo--hecha')} onClick={() => setId(e.id)}>
+            <span className="aco-recibo-cab"><b className="an-folio">{e.folio}</b>{e.abierto ? <span className="chip chip-warn">Por recibir {e.por_recibir + e.faltantes}</span> : <span className="chip chip-ok">Completo</span>}</span>
+            <span>{e.total} equipo(s): {e.ubicados} en almacén{e.faltantes ? `, ${e.faltantes} faltante(s)` : ''}{e.salidos ? `, ${e.salidos} con salida` : ''}</span>
+            <span className="an-nota">{e.archivo}{e.entrega ? ' · entrega ' + e.entrega : ''} · {fh(e.creado_en)}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+// ---------- detalle de un equipo (historial y acciones del supervisor) ----------
+function DetalleEquipo({ eq, gestor, toast, onClose, onCambio }) {
+  const [h, setH] = useState(null)
+  const [modo, setModo] = useState('')
+  const [f, setF] = useState({ grado: '', motivo: '', escaneada: '', referencia: '' })
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { reh.get(`/equipos/${eq.id}/historial`).then(setH).catch(() => setH({ historial: [] })) }, [eq.id])
+  const cambia = (k, v) => setF(x => ({ ...x, [k]: v }))
+  const ir = async () => {
+    setOcupado(true)
+    try {
+      if (modo === 'grado') await reh.put(`/equipos/${eq.id}/grado`, { grado: f.grado, motivo: f.motivo })
+      else if (modo === 'ubicacion') await reh.put(`/equipos/${eq.id}/ubicacion`, { escaneada: f.escaneada, motivo: f.motivo })
+      else await reh.post(`/equipos/${eq.id}/salida`, { motivo: f.motivo, referencia: f.referencia })
+      toast('Listo', 'ok'); onCambio(); onClose()
+    } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  const listo = f.motivo.trim().length >= 3 && (modo !== 'grado' || f.grado) && (modo !== 'ubicacion' || norm(f.escaneada).length >= 6)
+  const activo = eq.estado === 'ubicado' || eq.estado === 'por_recibir' || eq.estado === 'faltante'
+  return (
+    <Modal titulo={`${eq.folio} · ${eq.modelo || eq.descripcion}`} sub={eq.serie ? 'Serie ' + eq.serie : 'Sin serie'} onClose={onClose}
+      footer={modo ? <><button className="btn-sec" onClick={() => setModo('')}>Volver</button><button className="btn-principal" disabled={!listo || ocupado} onClick={ir}>{modo === 'salida' ? 'Registrar salida' : 'Guardar'}</button></> : <button className="btn-sec" onClick={onClose}>Cerrar</button>}>
+      <div className="aco-chips"><Grado g={eq.grado} /><EstadoChip e={eq.estado} />{eq.ubicacion && <span className="chip">{eq.ubicacion}</span>}{eq.tarima_nombre && <span className="chip">Tarima {eq.tarima_nombre}</span>}</div>
+      {eq.condicion && <p>Condición: {eq.condicion}</p>}
+      {eq.grado_servicio && eq.grado_servicio !== eq.grado && <p className="an-nota">Servicio propuso grado {eq.grado_servicio}.</p>}
+      {modo === 'grado' && <><label className="an-campo">Nuevo grado<select className="inp" value={f.grado} onChange={e => cambia('grado', e.target.value)}><option value="">Elige</option>{GRADOS.filter(g => g !== eq.grado).map(g => <option key={g} value={g}>{g}: {GRADO_TXT[g]}</option>)}</select></label>
+        <label className="an-campo">Motivo<input className="inp" value={f.motivo} onChange={e => cambia('motivo', e.target.value)} autoFocus /></label></>}
+      {modo === 'ubicacion' && <><label className="an-campo">Nueva ubicación (escanea o escribe)<input className="inp" value={f.escaneada} onChange={e => cambia('escaneada', e.target.value)} autoFocus /></label>
+        <label className="an-campo">Motivo<input className="inp" value={f.motivo} onChange={e => cambia('motivo', e.target.value)} /></label></>}
+      {modo === 'salida' && <><label className="an-campo">Motivo de la salida (venta, regreso a Servicio, baja, traslado)<input className="inp" value={f.motivo} onChange={e => cambia('motivo', e.target.value)} autoFocus /></label>
+        <label className="an-campo">Documento de referencia<input className="inp" value={f.referencia} onChange={e => cambia('referencia', e.target.value)} /></label></>}
+      {!modo && gestor && activo && <div className="ov-acc">
+        {eq.estado === 'ubicado' && <button className="btn-sec" onClick={() => setModo('grado')}>Cambiar grado</button>}
+        {eq.estado === 'ubicado' && <button className="btn-sec" onClick={() => setModo('ubicacion')}>Cambiar ubicación</button>}
+        <button className="btn-sec" onClick={() => setModo('salida')}>Dar salida</button></div>}
+      {!modo && <><div className="panel-titulo" style={{ marginTop: 14 }}>Historial</div>
+        {!h ? <Cargando /> : <div className="reh-historial">{h.historial.map((x, i) => <div key={i}><b>{x.accion}</b> <span className="an-nota">{fh(x.fecha)} · {x.usuario}</span><div>{x.detalle}</div></div>)}</div>}</>}
+    </Modal>
+  )
+}
+
+// ---------- inventario ----------
+function Inventario({ toast, gestor }) {
+  const [res, setRes] = useState(null)
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [q, setQ] = useState('')
+  const [grado, setGrado] = useState('')
+  const [estado, setEstado] = useState('ubicado')
+  const [bodega, setBodega] = useState('')
+  const [sel, setSel] = useState(null)
+  const cargar = useCallback(() => {
+    const p = new URLSearchParams({ q, grado, estado, bodega })
+    reh.get('/equipos?' + p).then(setD).catch(e => setErr(e.message))
+    reh.get('/resumen').then(setRes).catch(() => {})
+  }, [q, grado, estado, bodega])
+  useEffect(() => { const t = setTimeout(cargar, 250); return () => clearTimeout(t) }, [cargar])
+  if (err) return <Err t={err} />
+  return (
+    <section className="panel">
+      <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Equipos rehabilitados en almacén</div><button className="btn-sec" onClick={() => reh.csv('/exportar').catch(e => toast(e.message, 'error'))}>Descargar CSV</button></div>
+      {res && (
+        <div className="aco-kpis">
+          <div className="aco-kpi"><span className="an-nota">En almacén</span><b>{nf(res.ubicados)}</b><span className="an-nota">{res.dias_promedio != null ? res.dias_promedio + ' días en promedio' : 'sin equipos'}</span></div>
+          <div className={'aco-kpi' + (res.por_recibir ? ' sem-borde--amarillo' : '')}><span className="an-nota">Por recibir</span><b>{nf(res.por_recibir)}</b>{res.por_recibir > 0 && <span className="chip chip-warn" style={{ alignSelf: 'flex-start' }}>Atención</span>}</div>
+          <div className={'aco-kpi' + (res.faltantes ? ' sem-borde--rojo' : '')}><span className="an-nota">Faltantes</span><b>{nf(res.faltantes)}</b>{res.faltantes > 0 && <span className="chip chip-mal" style={{ alignSelf: 'flex-start' }}>Urgente</span>}</div>
+          <div className={'aco-kpi' + (res.mas_de_30_dias ? ' sem-borde--amarillo' : '')}><span className="an-nota">Más de 30 días</span><b>{nf(res.mas_de_30_dias)}</b></div>
+        </div>
+      )}
+      {res && <div className="aco-chips">{GRADOS.map(g => <Grado key={g} g={g} />).map((c, i) => <span key={i} className="reh-gcont">{c} <b>{res.por_grado[GRADOS[i]] || 0}</b></span>)}</div>}
+      <div className="reh-fila">
+        <input className="inp" placeholder="Buscar por modelo, serie, folio o ubicación" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" />
+        <select className="inp" value={grado} onChange={e => setGrado(e.target.value)} aria-label="Grado"><option value="">Todos los grados</option>{GRADOS.map(g => <option key={g} value={g}>Grado {g}</option>)}</select>
+        <select className="inp" value={estado} onChange={e => setEstado(e.target.value)} aria-label="Estado"><option value="ubicado">En almacén</option><option value="por_recibir">Por recibir</option><option value="faltante">Faltantes</option><option value="salido">Con salida</option></select>
+        {res && Object.keys(res.por_bodega).length > 1 && <select className="inp" value={bodega} onChange={e => setBodega(e.target.value)} aria-label="Bodega"><option value="">Todas las bodegas</option>{Object.keys(res.por_bodega).map(b => <option key={b}>{b}</option>)}</select>}
+      </div>
+      {!d ? <Cargando /> : (
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Folio</th><th>Modelo</th><th>Serie</th><th>Grado</th><th>Estado</th><th>Ubicación</th><th>Días</th><th /></tr></thead>
+          <tbody>
+            {d.equipos.map(e => (
+              <tr key={e.id}><td className="an-folio">{e.folio}</td><td>{e.modelo || e.descripcion}</td><td>{e.serie || '-'}</td><td><Grado g={e.grado} /></td><td><EstadoChip e={e.estado} /></td>
+                <td>{e.ubicacion || '-'}{e.bodega ? <span className="an-nota"> {e.bodega}</span> : ''}</td><td>{e.dias != null ? e.dias : '-'}</td><td><button className="btn-mini" onClick={() => setSel(e)}>Ver</button></td></tr>
+            ))}
+            {d.equipos.length === 0 && <tr><td colSpan="8" className="an-nota">No hay equipos con esos filtros.</td></tr>}
+          </tbody></table></div>
+      )}
+      {sel && <DetalleEquipo eq={sel} gestor={gestor} toast={toast} onClose={() => setSel(null)} onCambio={cargar} />}
+    </section>
+  )
+}
+
+// ---------- cargar la relacion de Servicio (Excel) ----------
+function Cargar({ toast }) {
+  const [archivo, setArchivo] = useState(null)
+  const [entrega, setEntrega] = useState('')
+  const [vista, setVista] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [hecho, setHecho] = useState(null)
+  const q = (c) => `/envios/importar?confirmar=${c}&entrega=${encodeURIComponent(entrega)}`
+  const elegir = async (e) => {
+    const a = e.target.files[0]; e.target.value = ''
+    if (!a) return
+    setArchivo(a); setVista(null); setHecho(null); setOcupado(true)
+    try { setVista(await reh.archivo(q(false), a)) } catch (er) { toast(er.message, 'error'); setArchivo(null) } finally { setOcupado(false) }
+  }
+  const importar = async () => {
+    setOcupado(true)
+    try { const r = await reh.archivo(q(true), archivo); setHecho(r); setVista(null); setArchivo(null); toast(`Envío ${r.folio} cargado con ${r.equipos} equipos`, 'ok') } catch (er) { toast(er.message, 'error') } finally { setOcupado(false) }
+  }
+  return (
+    <section className="panel">
+      <div className="panel-titulo">Cargar la relación de Servicio y Garantía</div>
+      <div className="sub-pag">Servicio manda un Excel con los equipos de cada tarima. Al cargarlo, el almacén ya no captura modelo ni serie: solo confirma, califica y ubica. Acepto .xlsx y .csv; los encabezados pueden variar (Pallet, SKU, No. de serie, Clasificación...).</div>
+      <div className="reh-fila">
+        <button className="btn-sec" onClick={() => reh.plantilla().catch(e => toast(e.message, 'error'))}>Descargar plantilla</button>
+        <label className="an-campo">Quién entrega (opcional)<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
+        <label className={'btn-sec inv-archivo'}>{ocupado && !vista ? 'Leyendo...' : 'Elegir Excel de la relación'}<input type="file" accept=".xlsx,.xlsm,.csv" onChange={elegir} hidden /></label>
+      </div>
+      {vista && (
+        <div className="reh-vista">
+          <div className="panel-titulo">Vista previa de {archivo && archivo.name}</div>
+          <div className="aco-chips"><span className="chip chip-ok">{nf(vista.equipos)} equipos</span><span className="chip">{vista.tarimas} tarimas</span><span className="chip">{vista.sueltos} sueltos</span>
+            {vista.total_errores > 0 ? <span className="chip chip-mal">{vista.total_errores} fila(s) con error</span> : <span className="chip chip-ok">Sin errores</span>}</div>
+          {vista.sin_columna.includes('serie') && <div className="ov-aviso">El archivo no trae columna de serie: los equipos se registrarán sin serie.</div>}
+          {vista.total_errores > 0 && <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fila</th><th>Problema</th></tr></thead><tbody>{vista.errores.map(e => <tr key={e.fila}><td>{e.fila}</td><td>{e.motivo}</td></tr>)}</tbody></table>
+            <p className="sub-pag">Corrige esas filas en el Excel y vuelve a elegirlo. No se carga nada hasta que no haya errores.</p></div>}
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Serie</th><th>Referencia</th><th>Grado propuesto</th><th>Cant.</th></tr></thead>
+            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.serie || '-'}</td><td>{m.referencia}</td><td>{m.grado || '-'}</td><td>{m.cantidad}</td></tr>)}</tbody></table></div>
+          <div className="aco-barra"><button className="btn-principal aco-grande" disabled={vista.total_errores > 0 || ocupado} onClick={importar}>{ocupado ? 'Cargando...' : `Cargar ${vista.equipos} equipos`}</button></div>
+        </div>
+      )}
+      {hecho && <div className="ov-aviso" role="status">Se creó el envío {hecho.folio}. Ya aparece en Por recibir.</div>}
+    </section>
+  )
+}
+
+// ---------- contenedor ----------
+export default function Rehab({ toast, gestor }) {
+  const [t, setT] = useState('recibir')
+  const tabs = [['recibir', 'Por recibir'], ['inventario', 'Inventario'], ...(gestor ? [['cargar', 'Cargar relación']] : [])]
+  return (
+    <div>
+      <div className="seg-ctl reh-tabs" role="tablist">{tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={t === k} className={'seg-btn' + (t === k ? ' on' : '')} onClick={() => setT(k)}>{x}</button>)}</div>
+      {t === 'recibir' ? <PorRecibir toast={toast} gestor={gestor} /> : t === 'inventario' ? <Inventario toast={toast} gestor={gestor} /> : <Cargar toast={toast} />}
+    </div>
+  )
+}

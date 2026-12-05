@@ -502,6 +502,15 @@ export const inv = {
   archivo: (p, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(INV + p, fd) },
   csv: async (p) => { const r = await req(INV + p); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) },
 }
+const REH = '/api/rehab'
+export const reh = {
+  get: (p) => req(REH + p),
+  post: (p, body) => req(REH + p, { method: 'POST', body: JSON.stringify(body || {}) }),
+  put: (p, body) => req(REH + p, { method: 'PUT', body: JSON.stringify(body || {}) }),
+  archivo: (p, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(REH + p, fd) },
+  csv: async (p) => { const r = await req(REH + p); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) },
+  plantilla: async () => { const r = await reqRaw(REH + '/plantilla'); descargar('plantilla_relacion_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
+}
 export const rolInv = () => rolEn('inventario')
 export const nivelInv = () => ({ admin: 3, gerente: 3, auditor: 2, operador: 1 }[rolEn('inventario')] || 0)
 
