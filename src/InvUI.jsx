@@ -179,6 +179,37 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
     return out
   }, [vb, dib])
 
+  // Agrupacion por bodega y rack para rotulos de nivel medio (zoom semantico)
+  const grupos = useMemo(() => {
+    const bod = new Map(), rk = new Map()
+    const ext = (m, k, i) => { const g = m.get(k); if (!g) m.set(k, { x0: i.x, y0: i.y, x1: i.x + i.w, y1: i.y + i.h }); else { g.x0 = Math.min(g.x0, i.x); g.y0 = Math.min(g.y0, i.y); g.x1 = Math.max(g.x1, i.x + i.w); g.y1 = Math.max(g.y1, i.y + i.h) } }
+    for (const i of dib) {
+      if (!esAlm(i) || !i.b) continue
+      ext(bod, i.b, i)
+      const m = String(i.c).match(/^(?:EMBR|ADIS\d?R)(\d+)[AB]/)
+      if (m) ext(rk, i.b + '|' + parseInt(m[1], 10), i)
+    }
+    return { bod: [...bod].map(([k, g]) => ({ k, ...g })), rk: [...rk].map(([k, g]) => ({ k, n: k.split('|')[1], ...g })) }
+  }, [dib])
+  const rotulos = useMemo(() => {
+    if (!vb) return null
+    const t = tamano(); const px = t.w / vb.w
+    const out = []
+    const dentro = (g) => !(g.x1 < vb.x || g.x0 > vb.x + vb.w || g.y1 < vb.y || g.y0 > vb.y + vb.h)
+    if (px < 7) for (const g of grupos.bod) { if (!dentro(g)) continue
+      out.push(<text key={'b' + g.k} x={(g.x0 + g.x1) / 2} y={(g.y0 + g.y1) / 2} fontSize={Math.min(26 / px, (g.x1 - g.x0) / 6)} className="inv-bod-etq" textAnchor="middle" dominantBaseline="central">{g.k.toUpperCase()}</text>) }
+    if (px >= 7 && px < 14) for (const g of grupos.rk) { if (!dentro(g)) continue
+      out.push(<text key={'r' + g.k} x={(g.x0 + g.x1) / 2} y={g.y0 - 7 / px} fontSize={12 / px} strokeWidth={3 / px} className="inv-rk-etq" textAnchor="middle" dominantBaseline="central">{'R' + String(g.n).padStart(2, '0')}</text>) }
+    return out
+  }, [vb, grupos])
+  const barra = useMemo(() => {
+    if (!vb) return null
+    const t = tamano(); const px = t.w / vb.w
+    const objetivo = 110 / px; const pasos = [1, 2, 5, 10, 20, 50, 100]
+    const m = pasos.reduce((a, b) => (Math.abs(b - objetivo) < Math.abs(a - objetivo) ? b : a), 1)
+    return { m, w: m * px }
+  }, [vb])
+
   const escala = vb ? Math.round(caja.w / vb.w * 100) : 100
   const limpia = bod || zona || q || Object.values(ocultos).some(Boolean)
   return (
@@ -199,6 +230,12 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
           ))}
         </div>
       )}
+      <div className="inv-leyenda inv-leyenda-areas" aria-hidden="true">
+        <span className="inv-ley"><span className="inv-sw inv-sw-pasillo" />Pasillo</span>
+        <span className="inv-ley"><span className="inv-sw inv-sw-piso" />Piso</span>
+        <span className="inv-ley"><span className="inv-sw inv-sw-patio" />Patio</span>
+        <span className="inv-ley"><span className="inv-sw inv-sw-muro" />Muro</span>
+      </div>
       <div className="inv-mapa-wrap">
         <div className="inv-mapa-ctl">
           <button type="button" className="inv-mapa-b" onClick={() => botonZoom(1.4)} aria-label="Acercar">+</button>
@@ -211,8 +248,10 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} onKeyDown={teclas}>
           {rects}
           {areas}
+          {rotulos}
           {etiquetas}
         </svg>
+        {barra && <div className="inv-mapa-escala" aria-hidden="true"><span style={{ width: barra.w }} />{barra.m} m</div>}
         <div className="inv-mapa-ayuda">Rueda o pellizco para acercar. Arrastra para moverte.</div>
       </div>
     </div>

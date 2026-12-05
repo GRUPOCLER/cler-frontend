@@ -1038,12 +1038,26 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .inv-ub--sel{stroke:var(--ink);stroke-width:.5;}
 .inv-ub--mia{stroke:var(--ink);stroke-width:.35;}
 .inv-mapa{background:#f7f9fb;}
-.inv-mapa .inv-ub--muro,.inv-mapa .inv-ub--pared{fill:#6b7f94;stroke:none;pointer-events:none;}
-.inv-mapa .inv-ub--pasillo{fill:#eceff3;stroke:#c3ccd7;stroke-width:.12;stroke-dasharray:.6 .4;cursor:default;}
-.inv-mapa .inv-ub--piso{fill:#f6ecc9;stroke:#cdb26a;stroke-width:.14;stroke-dasharray:.5 .3;}
-.inv-mapa .inv-ub--patio{fill:#e3eee6;stroke:#a9c4b0;stroke-width:.12;stroke-dasharray:.6 .4;cursor:default;}
+/* Jerarquia de linea (convencion de planos): muro > ubicacion > area. Grosor en pantalla, no en metros. */
+.inv-mapa .inv-ub{vector-effect:non-scaling-stroke;stroke:#ffffff;stroke-width:.6px;}
+.inv-mapa .inv-ub:hover{stroke:var(--ink);stroke-width:1.5px;}
+.inv-mapa .inv-ub--sel{stroke:var(--ink);stroke-width:2px;}
+.inv-mapa .inv-ub--hit{stroke:#b3261e;stroke-width:2px;}
+.inv-mapa .inv-ub--muro,.inv-mapa .inv-ub--pared{fill:#3f5368;stroke:#3f5368;stroke-width:1.2px;pointer-events:none;}
+.inv-mapa .inv-ub--pasillo{fill:#eef1f5;stroke:#c3ccd7;stroke-width:1px;stroke-dasharray:5 4;cursor:default;}
+.inv-mapa .inv-ub--piso{fill:#f7edcd;stroke:#c9ad5f;stroke-width:1.2px;stroke-dasharray:5 3;}
+.inv-mapa .inv-ub--patio{fill:#e4efe7;stroke:#a5c2ad;stroke-width:1px;stroke-dasharray:5 4;cursor:default;}
 .inv-mapa .inv-ub--piso:hover{fill:#f1e0a6;stroke:var(--ink);stroke-dasharray:none;}
 .inv-area-etq{fill:#6b7a8a;font-family:inherit;font-weight:600;letter-spacing:.02em;pointer-events:none;}
+.inv-bod-etq{fill:#1f4e79;opacity:.16;font-family:inherit;font-weight:800;letter-spacing:.08em;pointer-events:none;}
+.inv-rk-etq{fill:#1f4e79;font-family:inherit;font-weight:700;pointer-events:none;paint-order:stroke;stroke:#f7f9fb;stroke-linejoin:round;}
+.inv-mapa-escala{position:absolute;right:10px;bottom:8px;font-size:11px;color:var(--ink-soft,#5b6b7c);display:flex;align-items:center;gap:6px;pointer-events:none;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;}
+.inv-mapa-escala span{display:inline-block;height:6px;border:1.5px solid #3f5368;border-top:none;}
+.inv-sw-pasillo{background:#eef1f5;border:1px dashed #9fb0c2;}
+.inv-sw-piso{background:#f7edcd;border:1px dashed #c9ad5f;}
+.inv-sw-patio{background:#e4efe7;border:1px dashed #a5c2ad;}
+.inv-sw-muro{background:#3f5368;border-color:#3f5368;}
+.inv-leyenda-areas{margin-bottom:0;}
 .inv-leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:8px 0;}
 .inv-ley{display:inline-flex;align-items:center;}
 .inv-sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;border:1px solid var(--border-strong);}
