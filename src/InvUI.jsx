@@ -150,11 +150,11 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
       if (i.x + i.w < vb.x || i.x > vb.x + vb.w || i.y + i.h < vb.y || i.y > vb.y + vb.h) continue
       const vert = i.h > i.w * 1.8
       const largo = vert ? i.h : i.w, corto = vert ? i.w : i.h
-      if (largo * px < 28 || corto * px < 10) continue
-      const tx = String(i.c).slice(-7)
-      const fs = Math.min(corto * 0.6, (largo * 0.9) / (tx.length * 0.58))
+            const tx = String(i.c).slice(-7)
+      if (largo * px < 48 || corto * px < 13) continue
+      const fs = 11 / px
       const cx = i.x + i.w / 2, cy = i.y + i.h / 2
-      out.push(<text key={'t' + i.c} x={cx} y={cy} fontSize={fs} className="inv-etq" textAnchor="middle" dominantBaseline="central" transform={vert ? `rotate(-90 ${cx} ${cy})` : undefined}>{tx}</text>)
+      out.push(<text key={'t' + i.c} x={cx} y={cy} fontSize={fs} strokeWidth={1.8 / px} className="inv-etq" textAnchor="middle" dominantBaseline="central" transform={vert ? `rotate(-90 ${cx} ${cy})` : undefined}>{tx}</text>)
     }
     return out
   }, [vb, filtrados])
@@ -169,10 +169,10 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
       if (i.x + i.w < vb.x || i.x > vb.x + vb.w || i.y + i.h < vb.y || i.y > vb.y + vb.h) continue
       const vert = i.h > i.w * 1.8
       const largo = vert ? i.h : i.w, corto = vert ? i.w : i.h
-      if (largo * px < 60 || corto * px < 14) continue
+      if (largo * px < 70 || corto * px < 16) continue
       const n = String(i.c).match(/(?:P|TA|C)(\d+)N\d+$/); const nom = { pasillo: 'Pasillo', piso: 'Piso', patio: 'Patio' }[i.t] || i.t
       const tx = n ? `${nom} ${parseInt(n[1], 10)}` : nom
-      const fs = Math.min(corto * 0.55, (largo * 0.8) / (tx.length * 0.58), 1.6)
+      const fs = 12 / px
       const cx = i.x + i.w / 2, cy = i.y + i.h / 2
       out.push(<text key={'a' + i.c} x={cx} y={cy} fontSize={fs} className="inv-area-etq" textAnchor="middle" dominantBaseline="central" transform={vert ? `rotate(-90 ${cx} ${cy})` : undefined}>{tx}</text>)
     }
@@ -197,7 +197,7 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
     const out = []
     const dentro = (g) => !(g.x1 < vb.x || g.x0 > vb.x + vb.w || g.y1 < vb.y || g.y0 > vb.y + vb.h)
     if (px < 7) for (const g of grupos.bod) { if (!dentro(g)) continue
-      out.push(<text key={'b' + g.k} x={(g.x0 + g.x1) / 2} y={(g.y0 + g.y1) / 2} fontSize={Math.min(26 / px, (g.x1 - g.x0) / 6)} className="inv-bod-etq" textAnchor="middle" dominantBaseline="central">{g.k.toUpperCase()}</text>) }
+      out.push(<text key={'b' + g.k} x={(g.x0 + g.x1) / 2} y={(g.y0 + g.y1) / 2} fontSize={24 / px} className="inv-bod-etq" textAnchor="middle" dominantBaseline="central">{g.k.toUpperCase()}</text>) }
     if (px >= 7 && px < 14) for (const g of grupos.rk) { if (!dentro(g)) continue
       out.push(<text key={'r' + g.k} x={(g.x0 + g.x1) / 2} y={g.y0 - 7 / px} fontSize={12 / px} strokeWidth={3 / px} className="inv-rk-etq" textAnchor="middle" dominantBaseline="central">{'R' + String(g.n).padStart(2, '0')}</text>) }
     return out

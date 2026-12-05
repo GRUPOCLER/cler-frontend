@@ -1027,7 +1027,7 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .inv-mapa-ayuda{position:absolute;left:8px;bottom:6px;font-size:11px;color:var(--ink-soft,#5b6b7c);pointer-events:none;background:rgba(255,255,255,.8);padding:1px 6px;border-radius:4px;}
 .inv-ub--off{opacity:.1;pointer-events:none;}
 .inv-ub--hit{stroke:#b3261e;stroke-width:.5;}
-.inv-etq{fill:#10263b;stroke:#ffffff;stroke-width:.12;paint-order:stroke;pointer-events:none;font-family:inherit;font-weight:600;}
+.inv-etq{fill:#10263b;stroke:#ffffff;paint-order:stroke;pointer-events:none;font-family:inherit;font-weight:600;}
 .inv-ley-btn{min-height:36px;padding:2px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-family:inherit;font-size:13px;color:var(--ink);cursor:pointer;}
 .inv-ley-off{opacity:.45;text-decoration:line-through;}
 .inv-mapa-full{position:fixed;inset:0;z-index:60;background:var(--bg);padding:10px;display:flex;flex-direction:column;overflow:auto;}
