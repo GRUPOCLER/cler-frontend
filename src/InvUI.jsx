@@ -124,7 +124,10 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
   const hitSet = useMemo(() => new Set(aciertos.map(i => i.c)), [aciertos])
   const hayHit = hitSet.size > 0
 
-  const rects = useMemo(() => dib.map(i => {
+  // Areas (patio, pasillo, piso) al fondo, racks encima y muros al frente
+  const ORDEN = { patio: 0, pasillo: 1, piso: 2, rack: 3, muro: 4, pared: 4 }
+  const dibOrd = useMemo(() => [...dib].sort((a, b) => (ORDEN[a.t || 'rack'] ?? 3) - (ORDEN[b.t || 'rack'] ?? 3)), [dib]) // eslint-disable-line
+  const rects = useMemo(() => dibOrd.map(i => {
     const vis = visible(i)
     const hit = hayRes ? resaltar.has(i.c) : hitSet.has(i.c)
     const apagada = esAlm(i) && (!vis || ((hayRes || hayHit) && !hit))
@@ -135,7 +138,7 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
         <title>{tituloDe ? tituloDe(i) : i.c}</title>
       </rect>
     )
-  }), [dib, visible, claseDe, sel, hitSet, hayHit, hayRes, resaltar, onClick, tituloDe])
+  }), [dibOrd, visible, claseDe, sel, hitSet, hayHit, hayRes, resaltar, onClick, tituloDe])
 
   // Etiquetas: solo al acercarse y solo lo que cae en pantalla
   const etiquetas = useMemo(() => {
@@ -155,6 +158,26 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
     }
     return out
   }, [vb, filtrados])
+
+  // Nombre de cada area (Pasillo 1, Piso 3, Patio) cuando es lo bastante grande en pantalla
+  const areas = useMemo(() => {
+    if (!vb) return null
+    const t = tamano(); const px = t.w / vb.w
+    const out = []
+    for (const i of dib) {
+      if (!i.t || i.t === 'rack' || i.t === 'muro' || i.t === 'pared') continue
+      if (i.x + i.w < vb.x || i.x > vb.x + vb.w || i.y + i.h < vb.y || i.y > vb.y + vb.h) continue
+      const vert = i.h > i.w * 1.8
+      const largo = vert ? i.h : i.w, corto = vert ? i.w : i.h
+      if (largo * px < 60 || corto * px < 14) continue
+      const n = String(i.c).match(/(?:P|TA|C)(\d+)N\d+$/); const nom = { pasillo: 'Pasillo', piso: 'Piso', patio: 'Patio' }[i.t] || i.t
+      const tx = n ? `${nom} ${parseInt(n[1], 10)}` : nom
+      const fs = Math.min(corto * 0.55, (largo * 0.8) / (tx.length * 0.58), 1.6)
+      const cx = i.x + i.w / 2, cy = i.y + i.h / 2
+      out.push(<text key={'a' + i.c} x={cx} y={cy} fontSize={fs} className="inv-area-etq" textAnchor="middle" dominantBaseline="central" transform={vert ? `rotate(-90 ${cx} ${cy})` : undefined}>{tx}</text>)
+    }
+    return out
+  }, [vb, dib])
 
   const escala = vb ? Math.round(caja.w / vb.w * 100) : 100
   const limpia = bod || zona || q || Object.values(ocultos).some(Boolean)
@@ -187,6 +210,7 @@ export function MapaSvg({ items, claseDe, estadoDe, leyenda, onClick, sel, resal
         <svg ref={ref} className="inv-mapa" tabIndex={0} viewBox={vb ? `${vb.x} ${vb.y} ${vb.w} ${vb.h}` : `${caja.x} ${caja.y} ${caja.w} ${caja.h}`} role="application" aria-label="Mapa del almacen. Flechas para moverse, mas y menos para acercar."
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} onKeyDown={teclas}>
           {rects}
+          {areas}
           {etiquetas}
         </svg>
         <div className="inv-mapa-ayuda">Rueda o pellizco para acercar. Arrastra para moverte.</div>
