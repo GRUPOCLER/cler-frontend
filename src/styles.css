@@ -1267,3 +1267,44 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .alerta-item-cab{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .ov-ligadas-tabla td,.ov-ligadas-tabla th{white-space:nowrap;}
 .ov-ligadas-esta{background:var(--primary-soft,#eef3fa);}
+
+/* ---- Portal de consulta de OV e incidencias ---- */
+.portal-pag{max-width:960px;}
+.portal-busca{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:6px 0 14px;}
+.portal-busca-c{flex:1;min-width:220px;}
+.portal-busca-c .inp{width:100%;}
+.portal-error{color:var(--danger,#b3261e);font-size:13px;margin:8px 0;}
+.portal-res{margin-top:6px;}
+.portal-raiker{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+.portal-check-cab{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;}
+.portal-num{font-size:22px;font-weight:700;margin:2px 0;}
+.portal-acciones{margin:8px 0;}
+.portal-lista{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px;}
+.portal-partida{border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--bg2,#fff);}
+.portal-partida--dif{border-color:var(--warning,#b26a00);}
+.portal-p-info{display:flex;flex-direction:column;gap:2px;font-size:13px;}
+.portal-cod{font-size:14px;}
+.portal-p-ctl{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;}
+.portal-cant{width:90px;}
+.portal-nota{width:100%;}
+.portal-on{border-color:var(--success,#0f6e4d);background:var(--success-soft,#ddf3ea);color:var(--success,#0f6e4d);font-weight:600;}
+.portal-on--mal{border-color:var(--danger,#b3261e);background:var(--danger-soft,#fbe4e2);color:var(--danger,#b3261e);}
+.portal-resumen{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;font-size:13px;}
+.portal-ok{color:var(--success,#0f6e4d);font-weight:600;}
+.portal-dif{color:var(--warning,#b26a00);font-weight:600;}
+.portal-h3{font-size:15px;font-weight:700;margin:16px 0 8px;}
+.portal-subir{display:inline-flex;align-items:center;cursor:pointer;}
+.portal-fotos{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;}
+.portal-foto{display:flex;flex-direction:column;gap:4px;align-items:flex-start;}
+.portal-foto img,.portal-foto-v{width:110px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--border);}
+.portal-filas{display:flex;flex-direction:column;gap:6px;}
+.portal-fila{display:flex;gap:12px;align-items:center;flex-wrap:wrap;text-align:left;border:1px solid var(--border);border-radius:8px;padding:10px 12px;min-height:44px;background:var(--bg2,#fff);cursor:pointer;font:inherit;color:inherit;}
+.portal-fila:hover{border-color:var(--border2);}
+.inc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 14px;}
+.inc-kpi{border:1px solid var(--border);border-radius:8px;padding:10px 12px;}
+.inc-kpi b{display:block;font-size:22px;}
+.inc-fotos{display:flex;gap:10px;flex-wrap:wrap;}
+.inc-fotos img{width:140px;height:140px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:pointer;}
+.inc-com{border-left:3px solid var(--border);padding:4px 10px;margin:6px 0;font-size:13px;}
+.inc-dif-mal{color:var(--danger,#b3261e);font-weight:600;}
+.ov-rk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;}

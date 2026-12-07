@@ -44,7 +44,7 @@ export function SubNav({ activa }) {
   const navigate = useNavigate()
   const rol = api.rolEn('refacciones')
   // Reportes lo ve todo el que tiene acceso (cada quien lo suyo); Asignacion solo el jefe
-  const items = [['lista', 'Lista', '/ov'], ...(ES_JEFE(rol) ? [['asignacion', 'Asignación', '/ov/asignacion'], ['cuadrillas', 'Cuadrillas', '/ov/cuadrillas']] : []), ['reportes', 'Reportes', '/ov/reportes']]
+  const items = [['lista', 'Lista', '/ov'], ...(ES_JEFE(rol) ? [['asignacion', 'Asignación', '/ov/asignacion'], ['cuadrillas', 'Cuadrillas', '/ov/cuadrillas']] : []), ['incidencias', 'Incidencias', '/ov/incidencias'], ['reportes', 'Reportes', '/ov/reportes']]
   return (
     <div className="sub-tabs" role="tablist" aria-label="Secciones de Control de OV">
       {items.map(([id, n, ruta]) => (
@@ -274,6 +274,30 @@ function Bloqueo({ op, children }) {
 }
 
 // ───────────────────────── DETALLE ─────────────────────────
+// Envio a Raiker: estado de la recepcion en sucursal y su incidencia (el jefe puede activar o quitar la marca a mano)
+function ChipRecepcion({ num, toast }) {
+  const navigate = useNavigate()
+  const jefe = ES_JEFE(api.rolEn('refacciones'))
+  const [x, setX] = useState(null)
+  const cargar = () => api.incDeOv(num).then(setX).catch(() => {})
+  useEffect(() => { cargar() }, [num])
+  if (!x) return null
+  const marcar = async (v) => { try { await api.incMarcarRaiker(num, v); await cargar() } catch (e) { toast(e.message, 'error') } }
+  const r = x.recepcion
+  return (
+    <div className="ov-rk">
+      {x.raiker && <span className="chip chip-raiker">Envío a Raiker</span>}
+      {x.raiker && (r
+        ? <span className={'chip ' + (r.estado === 'completa' ? 'chip-ok' : 'chip-warn')}>{r.estado === 'completa' ? 'Sucursal: recibida completa' : 'Sucursal: con diferencias'}</span>
+        : <span className="an-nota">Sin confirmar por la sucursal</span>)}
+      {r && r.incidencia && <button type="button" className="btn-mini" onClick={() => navigate('/ov/incidencias')}>{r.incidencia.folio} ({r.incidencia.estado.replace('_', ' ')})</button>}
+      {jefe && (x.raiker
+        ? <button type="button" className="btn-mini" onClick={() => marcar(x.manual ? null : false)}>{x.manual ? 'Volver a detección automática' : 'No es Raiker'}</button>
+        : <button type="button" className="btn-mini" onClick={() => marcar(true)}>Marcar como envío a Raiker</button>)}
+    </div>
+  )
+}
+
 export function OVDetalle({ toast }) {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -329,6 +353,7 @@ export function OVDetalle({ toast }) {
         <div className="ov-encab-est">
           <Chip estatus={d.estatus} />
           <div><Tiempo ov={d} ahora={ahora} /></div>
+          <ChipRecepcion num={d.num_ov} toast={toast} />
           <div className="an-nota">En el sistema desde {fechaHora(d.creado_en)} ({dur(segDesde(d.creado_en, ahora))})</div>
         </div>
       </section>

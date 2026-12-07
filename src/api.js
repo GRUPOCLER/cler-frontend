@@ -554,3 +554,37 @@ export const recAvisar = (id) => req(`/api/recepcion/registros/${id}/avisar`, { 
 export const recCancelar = (id, motivo) => req(`/api/recepcion/registros/${id}/cancelar`, { method: 'POST', body: JSON.stringify({ motivo }) })
 export const recTablero = () => req('/api/recepcion/tablero')
 export const acoAlcance = () => req('/api/acomodo/alcance')
+
+// -- portal de consulta de OV (vendedor / sucursal Raiker) e incidencias --
+const put = (path, body) => req(path, { method: 'PUT', body: JSON.stringify(body || {}) })
+export const portalConsultar = (num) => req(`/api/portal/ov/${encodeURIComponent(num)}`)
+export const portalPendientes = () => req('/api/portal/recepciones')
+export const portalChecklist = (num) => req(`/api/portal/recepciones/${encodeURIComponent(num)}`)
+export const portalConfirmar = (num, lineas, observaciones) => post(`/api/portal/recepciones/${encodeURIComponent(num)}`, { lineas, observaciones })
+export const portalFotoSubir = (num, archivo, lineaId, nota) => {
+  const fd = new FormData(); fd.append('archivo', archivo)
+  if (lineaId) fd.append('linea_id', String(lineaId))
+  if (nota) fd.append('nota', nota)
+  return reqForm(`/api/portal/recepciones/${encodeURIComponent(num)}/fotos`, fd)
+}
+export const portalFotoBorrar = (num, id) => req(`/api/portal/recepciones/${encodeURIComponent(num)}/fotos/${id}`, { method: 'DELETE' })
+const _cacheF2 = new Map()
+const _blob = async (clave, ruta) => {
+  if (_cacheF2.has(clave)) return _cacheF2.get(clave)
+  const res = await reqRaw(ruta)
+  if (!res) return ''
+  const u = URL.createObjectURL(await res.blob())
+  _cacheF2.set(clave, u)
+  return u
+}
+export const portalFotoUrl = (num, id, mini = true) => _blob('p' + id + mini, `/api/portal/recepciones/${encodeURIComponent(num)}/fotos/${id}${mini ? '?mini=true' : ''}`)
+export const incFotoUrl = (incId, id, mini = true) => _blob('i' + id + mini, `/api/incidencias/${incId}/fotos/${id}${mini ? '?mini=true' : ''}`)
+export const incListar = (estado) => req('/api/incidencias' + (estado ? `?estado=${estado}` : ''))
+export const incResumen = () => req('/api/incidencias/resumen')
+export const incDetalle = (id) => req(`/api/incidencias/${id}`)
+export const incComentar = (id, texto) => post(`/api/incidencias/${id}/comentarios`, { texto })
+export const incCambiar = (id, estado, causa, resolucion) => put(`/api/incidencias/${id}`, { estado, causa: causa || null, resolucion })
+export const incConfig = () => req('/api/incidencias/config')
+export const incConfigGuardar = (patrones, sucursales) => put('/api/incidencias/config', { patrones, sucursales })
+export const incDeOv = (num) => req(`/api/incidencias/de-ov/${encodeURIComponent(num)}`)
+export const incMarcarRaiker = (num, raiker) => put(`/api/incidencias/raiker/${encodeURIComponent(num)}`, { raiker })

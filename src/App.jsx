@@ -25,6 +25,8 @@ import Cargas from './Cargas.jsx'
 import Acomodo from './Acomodo.jsx'
 import Cuadrillas from './Cuadrillas.jsx'
 import AlertasOV from './AlertasOV.jsx'
+import Portal from './Portal.jsx'
+import Incidencias from './Incidencias.jsx'
 
 // ── MIGAJA DE CONTEXTO — siempre visible, incluso al imprimir ──
 function Migaja() {
@@ -308,6 +310,9 @@ export default function App() {
           <Route path="/acomodo" element={<SoloConAcceso modulo="inventario"><Acomodo toast={toast} /></SoloConAcceso>} />
           <Route path="/ov" element={<SoloConAcceso modulo="refacciones"><ControlOV toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/cuadrillas" element={<SoloConAcceso modulo="refacciones"><Cuadrillas toast={toast} /></SoloConAcceso>} />
+          <Route path="/ov/incidencias" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
+          <Route path="/ov/incidencias/:id" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
+          <Route path="/portal" element={<SoloConAcceso modulo="portal_ov"><Portal toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/asignacion" element={<SoloConAcceso modulo="refacciones"><Asignacion toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/reportes" element={<SoloConAcceso modulo="refacciones"><Reportes toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/tiempos" element={<SoloConAcceso modulo="refacciones"><Tiempos toast={toast} /></SoloConAcceso>} />

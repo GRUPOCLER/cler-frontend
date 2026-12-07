@@ -16,26 +16,10 @@ function Avance({ etiqueta, texto, pct }) {
   )
 }
 
-export default function Seguimiento() {
-  const { token } = useParams()
-  const [d, setD] = useState(null)
-  const [err, setErr] = useState('')
-  useEffect(() => {
-    let vivo = true
-    const cargar = () => seguimientoPublico(token).then(r => { if (vivo) { setD(r); setErr('') } }).catch(e => { if (vivo) setErr(e.message) })
-    cargar()
-    const t = setInterval(cargar, 60000)
-    return () => { vivo = false; clearInterval(t) }
-  }, [token])
-  useEffect(() => { document.title = 'Seguimiento de pedido'; const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex,nofollow'; document.head.appendChild(m); return () => m.remove() }, [])
-
-  if (err && !d) return <div className="seg-pag"><div className="seg-caja"><h1 className="seg-h1">Seguimiento de pedido</h1><p className="seg-error">{err}</p></div></div>
-  if (!d) return <div className="seg-pag"><div className="seg-caja">Cargando...</div></div>
+export function VistaSeguimiento({ d }) {
   const a = d.avance
   return (
-    <div className="seg-pag">
-      <header className="seg-cab"><div className="seg-marca">Grupo CLER</div><div className="seg-cab-sub">Seguimiento de pedido</div></header>
-      <main className="seg-caja">
+    <>
         <section className="seg-enc">
           <div>
             <div className="seg-nota">Orden de venta</div>
@@ -89,6 +73,30 @@ export default function Seguimiento() {
           </div>
         </section>
         <footer className="seg-pie">Actualizado {fechaHora(d.actualizado)} (hora de Ciudad de México). Esta página se actualiza sola cada minuto.</footer>
+    </>
+  )
+}
+
+export default function Seguimiento() {
+  const { token } = useParams()
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    let vivo = true
+    const cargar = () => seguimientoPublico(token).then(r => { if (vivo) { setD(r); setErr('') } }).catch(e => { if (vivo) setErr(e.message) })
+    cargar()
+    const t = setInterval(cargar, 60000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [token])
+  useEffect(() => { document.title = 'Seguimiento de pedido'; const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex,nofollow'; document.head.appendChild(m); return () => m.remove() }, [])
+
+  if (err && !d) return <div className="seg-pag"><div className="seg-caja"><h1 className="seg-h1">Seguimiento de pedido</h1><p className="seg-error">{err}</p></div></div>
+  if (!d) return <div className="seg-pag"><div className="seg-caja">Cargando...</div></div>
+  return (
+    <div className="seg-pag">
+      <header className="seg-cab"><div className="seg-marca">Grupo CLER</div><div className="seg-cab-sub">Seguimiento de pedido</div></header>
+      <main className="seg-caja">
+        <VistaSeguimiento d={d} />
         <PieCLER />
       </main>
     </div>

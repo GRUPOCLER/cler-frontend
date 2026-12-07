@@ -11,6 +11,9 @@ export const MODULOS = [
   { id: 'refacciones', nombre: 'Refacciones',              ruta: '/ov', disponible: true,
     desc: 'Control de OV: surtido, preparación, entrega SAP, factura y etiquetas.',
     roles: ['operador', 'gerente', 'sap', 'facturacion'] },
+  { id: 'portal_ov',   nombre: 'Consulta de OV',           ruta: '/portal', disponible: true,
+    desc: 'Vendedores: busca tu OV y sigue su avance. Sucursal Raiker: confirma lo recibido y reporta diferencias.',
+    roles: ['vendedor', 'sucursal'] },
 ]
 
 export const ROLES = {
@@ -18,6 +21,8 @@ export const ROLES = {
   auditor:     { nombre: 'Auditor',       desc: 'Cuenta las ubicaciones asignadas y reporta incidencias' },
   gerente:     { nombre: 'Gerente',       desc: 'Jefatura del módulo: autoriza, reabre, reimprime y registra operadores' },
   sap:         { nombre: 'Encargado SAP', desc: 'Carga las OV y registra la entrega en SAP' },
+  vendedor:    { nombre: 'Vendedor',      desc: 'Consulta el avance de una OV por su número' },
+  sucursal:    { nombre: 'Sucursal Raiker', desc: 'Confirma lo recibido de sus OV y reporta diferencias con evidencia' },
   facturacion: { nombre: 'Facturación',   desc: 'Registra la factura' },
   admin:       { nombre: 'Administrador', desc: 'Acceso total a todos los módulos y a la administración' },
 }
@@ -29,6 +34,7 @@ export const moduloPorId = (id) => MODULOS.find(m => m.id === id)
 export function moduloDeRuta(pathname) {
   if (pathname === '/' ) return 'hub'
   if (pathname.startsWith('/ov')) return 'refacciones'
+  if (pathname.startsWith('/portal')) return 'portal_ov'
   if (pathname.startsWith('/catalogo')) {
     // El catalogo es compartido: quien solo tiene Refacciones lo ve dentro de ese modulo
     const refac = tieneModulo('refacciones') && (!tieneModulo('embarques') || /linea=refacciones/.test(window.location.search))
