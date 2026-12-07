@@ -133,7 +133,7 @@ export default function ControlOV({ toast }) {
             <tbody>
               {ovs.map(o => (
                 <tr key={o.id} tabIndex={0} onClick={() => navigate(`/ov/${o.id}`)} onKeyDown={e => e.key === 'Enter' && navigate(`/ov/${o.id}`)}>
-                  <td className="an-folio">{o.num_ov}{o.referencia && <div className="an-nota">{o.referencia}</div>}</td>
+                  <td className="an-folio">{o.num_ov}{o.referencia && <div className="an-nota">{o.referencia}</div>}{o.complemento_de && <div className="an-nota">Complemento de {o.complemento_de}</div>}</td>
                   <td data-label="Cliente">{o.cliente}<div className="an-nota">{o.destino_ciudad}</div></td>
                   <td data-label="Estatus"><Chip estatus={o.estatus} />{o.entrega_en_revision && <> <span className="ov-chip ov-chip--alerta">En revisión</span></>}<div><Tiempo ov={o} ahora={ahora} /></div></td>
                   <td data-label="Responsable">{responsableDe(o, datos.nombres) || <span className="an-nota">-</span>}</td>
@@ -274,6 +274,8 @@ export function OVDetalle({ toast }) {
   const [error, setError] = useState(null)
   const [modalCancelar, setModalCancelar] = useState(false)
   const [modalLiga, setModalLiga] = useState(false)
+  const [modalLigar, setModalLigar] = useState(false)
+  const [modalDesligar, setModalDesligar] = useState(false)
   const [verPdf, setVerPdf] = useState(null)
   const abrirPdf = async () => {
     try {
@@ -319,6 +321,20 @@ export function OVDetalle({ toast }) {
           <div className="an-nota">En el sistema desde {fechaHora(d.creado_en)} ({dur(segDesde(d.creado_en, ahora))})</div>
         </div>
       </section>
+
+      {(d.complemento_de || d.complementos?.length > 0 || (ES_JEFE(rol) && d.estatus !== 'cancelada' && !d.complementos?.length)) && (
+        <section className="ov-ligadas">
+          {d.complemento_de && <div>Esta OV es <b>complemento</b> de la OV <button className="btn-link" onClick={() => navigate('/ov/' + d.complemento_de)}>{d.complemento_de}</button>.
+            {ES_JEFE(rol) && <button className="btn-mini" style={{ marginLeft: 8 }} onClick={() => setModalDesligar(true)}>Desligar</button>}</div>}
+          {d.complementos?.length > 0 && <div>Complementos de esta OV: {d.complementos.map(c => (
+            <button key={c.num_ov} className="btn-link" onClick={() => navigate('/ov/' + c.num_ov)}>{c.num_ov} ({c.piezas} pzas, {NOMBRE[c.estatus] || c.estatus})</button>))}</div>}
+          {ES_JEFE(rol) && d.estatus !== 'cancelada' && !d.complemento_de && !d.complementos?.length && <button className="btn-sec" onClick={() => setModalLigar(true)}>Ligar como complemento de otra OV</button>}
+        </section>
+      )}
+
+      {modalLigar && <ModalLigar d={d} onClose={() => setModalLigar(false)} onListo={() => { setModalLigar(false); toast('OV ligada como complemento', 'ok'); cargar() }} toast={toast} />}
+      {modalDesligar && <ModalMotivo titulo="Desligar complemento" texto={`La OV ${d.num_ov} dejará de ser complemento de ${d.complemento_de}.`} boton="Desligar" onClose={() => setModalDesligar(false)}
+        onOk={async (m) => { try { await api.ovDesligarComplemento(id, m); setModalDesligar(false); toast('OV desligada', 'ok'); cargar() } catch (e) { toast(e.message, 'error') } }} />}
 
       {(d.guias?.length > 0 || ['preparada', 'entregada_sap', 'facturada'].includes(d.estatus)) && <BloqueGuias guias={d.guias} />}
 
@@ -407,6 +423,26 @@ function ModalLiga({ d, toast, onClose }) {
           <div className="an-nota">Si generas una liga nueva o la desactivas, la anterior deja de funcionar.</div>
         </div>
       )}
+    </Modal>
+  )
+}
+
+function ModalLigar({ d, onClose, onListo, toast }) {
+  const [ppal, setPpal] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [env, setEnv] = useState(false)
+  const ir = async (forzar) => {
+    setEnv(true)
+    try { await api.ovLigarComplemento(d.id, ppal.trim(), forzar); onListo() }
+    catch (e) { if (/no coinciden/.test(e.message)) setAviso(e.message); else toast(e.message, 'error') }
+    finally { setEnv(false) }
+  }
+  return (
+    <Modal titulo="Ligar como complemento" sub={`La OV ${d.num_ov} será complemento de otra OV. Cada una conserva sus partidas y su flujo.`} onClose={onClose}
+      footer={<><button className="btn-sec" onClick={onClose} disabled={env}>Cancelar</button>
+        <button className="btn-principal" disabled={!ppal.trim() || env} onClick={() => ir(!!aviso)}>{aviso ? 'Ligar de todos modos' : 'Ligar'}</button></>}>
+      <label className="an-campo">Número de la OV principal<input className="inp" value={ppal} onChange={e => { setPpal(e.target.value); setAviso('') }} autoFocus placeholder="Ej. 100061510" /></label>
+      {aviso && <div className="ov-aviso ov-aviso--mal" role="alert">{aviso}</div>}
     </Modal>
   )
 }
@@ -608,6 +644,8 @@ function ListaCajas({ d, rol, navigate, toast, recargar }) {
 }
 
 const ETIQ_BIT = {
+  ligar_complemento: (x) => x.motivo || 'OV ligada como complemento',
+  desligar_complemento: (x) => x.motivo || 'OV desligada',
   reabrir_caja: (x) => `Reapertura de la caja ${x.caja}`,
   solicitar_correccion: () => 'Corrección de preparación solicitada',
   autorizar_correccion: () => 'Corrección de preparación autorizada',

@@ -276,6 +276,8 @@ export function descargar(nombre, mime, bytes) {
   a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
+export const ovLigarComplemento = (id, principal, forzar = false, motivo = '') => post(`/api/ov/${id}/complemento`, { principal, forzar, motivo })
+export const ovDesligarComplemento = (id, motivo = '') => req(`/api/ov/${id}/complemento?motivo=${encodeURIComponent(motivo)}`, { method: 'DELETE' })
 export const ovCancelar = (id, motivo) => post(`/api/ov/${id}/cancelar`, { cantidad: 0, motivo })
 export const ovCatalogoEstado = () => req('/api/ov/catalogo/estado')
 export const ovCatalogoImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/ov/catalogo/importar', fd) }

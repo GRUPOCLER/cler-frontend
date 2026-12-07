@@ -1231,3 +1231,14 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .reh-gcont{display:inline-flex;gap:6px;align-items:center;}
 .reh-vista{margin-top:14px;display:flex;flex-direction:column;gap:10px;}
 .reh-historial{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto;}
+
+/* etiqueta de caja de OV: resumen en lugar de la lista de productos */
+.et-resumen{display:grid;grid-template-columns:1fr 1fr;border:2px solid #000;margin-bottom:5px;flex:1;min-height:0;}
+.et-resumen-caja{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4px;}
+.et-resumen-caja + .et-resumen-caja{border-left:2px solid #000;}
+.et-resumen-val{font-size:38px;font-weight:900;line-height:1.05;white-space:nowrap;}
+.et-resumen-sub{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+.et-complemento{font-size:10px;font-weight:800;border:1.5px dashed #000;padding:2px 6px;margin-bottom:5px;text-align:center;}
+
+.ov-ligadas{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:12px 0;}
+.ov-ligadas .btn-link{background:none;border:none;color:var(--primary);font:inherit;font-weight:700;cursor:pointer;min-height:36px;padding:0 6px;text-decoration:underline;}

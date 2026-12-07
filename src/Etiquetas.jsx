@@ -83,12 +83,12 @@ function PaginaEtiqueta({ d, chunkProds, sub, subTotal }) {
             <div className="et-mono-bold">{d.referencia || '-'}</div>
           </div>
           <div>
-            <div className="et-label-sm">Fecha</div>
-            <div className="et-fecha">{(d.fecha_entrega || '').substring(0, 10) || '-'}</div>
+            <div className="et-label-sm">Fecha de la OV</div>
+            <div className="et-fecha">{(d.fecha_ov || '').substring(0, 10) || '-'}</div>
           </div>
           <div>
-            <div className="et-label-sm">Peso</div>
-            <div className="et-fecha">{d.peso_neto_kg > 0 ? fmtKg(d.peso_neto_kg) : '-'}</div>
+            <div className="et-label-sm">Fecha de entrega</div>
+            <div className="et-fecha">{(d.fecha_entrega || '').substring(0, 10) || '-'}</div>
           </div>
         </div>
       ) : (
@@ -143,7 +143,24 @@ function PaginaEtiqueta({ d, chunkProds, sub, subTotal }) {
         </div>
       )}
 
-      <div className="et-contenido">
+      {esOV && d.resumen_caja ? (
+        <div className="et-resumen">
+          <div className="et-resumen-caja">
+            <div className="et-label-sm">Piezas en la caja</div>
+            <div className="et-resumen-val">{d.resumen_caja.piezas}</div>
+            <div className="et-resumen-sub">{d.resumen_caja.partidas} {d.resumen_caja.partidas === 1 ? 'partida' : 'partidas'}</div>
+          </div>
+          <div className="et-resumen-caja">
+            <div className="et-label-sm">Peso</div>
+            <div className="et-resumen-val">{d.peso_neto_kg > 0 ? fmtKg(d.peso_neto_kg) : '-'}</div>
+            <div className="et-resumen-sub">{d.peso_neto_kg > 0 ? 'bruto de la caja' : 'sin pesar'}</div>
+          </div>
+        </div>
+      ) : null}
+      {esOV && (d.complemento_de || (d.complementos || []).length > 0) && (
+        <div className="et-complemento">{d.complemento_de ? `Complemento de la OV ${d.complemento_de}` : `Con complemento: OV ${d.complementos.join(', ')}`}</div>
+      )}
+      {!(esOV && d.resumen_caja) && <div className="et-contenido">
         <div className="et-label-sm" style={{ marginBottom: 2 }}>Contenido</div>
         <table className="et-tabla">
           <thead>
@@ -166,7 +183,7 @@ function PaginaEtiqueta({ d, chunkProds, sub, subTotal }) {
           </tbody>
         </table>
         {subTotal > 1 && <div className="et-parte">Parte {sub} de {subTotal}</div>}
-      </div>
+      </div>}
 
       <div className={"et-footer" + (d.sin_palet ? " et-footer-2c" : "")}>
         <div className="et-bc-block">
@@ -193,7 +210,7 @@ export default function Etiquetas({ datos }) {
   // datos: array de objetos etiqueta (uno o varias tarimas)
   const paginas = []
   datos.forEach(d => {
-    const grupos = chunk(unirPorClave(d.productos, 'cantidad_total'), MAX_PRODS_POR_PAGINA)
+    const grupos = d.doc_principal === 'OV' && d.resumen_caja ? [[]] : chunk(unirPorClave(d.productos, 'cantidad_total'), MAX_PRODS_POR_PAGINA)
     grupos.forEach((g, i) => {
       paginas.push(
         <PaginaEtiqueta
