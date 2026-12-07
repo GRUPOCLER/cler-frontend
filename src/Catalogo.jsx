@@ -22,6 +22,63 @@ const med = (a, b, c) => (a && b && c ? `${nf(a)} x ${nf(b)} x ${nf(c)}` : '-')
 const fmt = (v) => (v === null || v === undefined || v === '' ? '-' : String(v))
 
 // ───────────────────────── LISTA ─────────────────────────
+function ModalEditores({ onClose, toast }) {
+  const [l, setL] = useState(null)
+  const cargar = () => api.catEditores().then(setL).catch(e => toast(e.message, 'error'))
+  useEffect(() => { cargar() }, [])
+  const cambiar = async (u, permisos) => { try { await api.catEditorCambiar(u, permisos); await cargar() } catch (e) { toast(e.message, 'error') } }
+  return (
+    <Modal titulo="Permisos extra del catálogo" sub="Gerentes y administradores siempre pueden. Editor: modifica cajas master, pesos y medidas. Revisor: ve los cambios y comenta por qué se hicieron." onClose={onClose}
+      footer={<button className="btn-sec" onClick={onClose}>Cerrar</button>}>
+      {!l ? <p className="an-nota">Cargando...</p> : l.length === 0 ? <p className="an-nota">No hay operadores con acceso a Embarques o Refacciones.</p> : (
+        <div className="portal-filas">
+          {l.map(u => (
+            <div key={u.usuario} className="portal-fila" style={{ cursor: 'default', justifyContent: 'space-between' }}>
+              <span><b>{u.nombre}</b> <span className="an-nota">{u.usuario}</span></span>
+              <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button className={'btn-sec' + (u.editor ? ' portal-on' : '')} onClick={() => cambiar(u.usuario, { editor: !u.editor })}>{u.editor ? 'Editor: sí' : 'Editor: no'}</button>
+                <button className={'btn-sec' + (u.revisor ? ' portal-on' : '')} onClick={() => cambiar(u.usuario, { revisor: !u.revisor })}>{u.revisor ? 'Revisor: sí' : 'Revisor: no'}</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+// Cambios del catalogo: quien modifico que y por que; el revisor designado comenta el motivo real.
+function ModalCambios({ onClose, toast }) {
+  const [d, setD] = useState(null)
+  const [pend, setPend] = useState(true)
+  const [txt, setTxt] = useState({})
+  const cargar = useCallback(() => api.catCambios(pend).then(setD).catch(e => toast(e.message, 'error')), [pend])
+  useEffect(() => { cargar() }, [cargar])
+  const enviar = async (id) => { try { await api.catCambioComentar(id, txt[id] || ''); setTxt(t => ({ ...t, [id]: '' })); await cargar() } catch (e) { toast(e.message, 'error') } }
+  return (
+    <Modal titulo="Revisión de cambios del catálogo" sub="Cada cambio guarda quién lo hizo y el motivo que escribió. Aquí se anota la explicación de la revisión." onClose={onClose} ancho="lg"
+      footer={<button className="btn-sec" onClick={onClose}>Cerrar</button>}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <button className={'btn-sec' + (pend ? ' portal-on' : '')} onClick={() => setPend(true)}>Sin comentar</button>
+        <button className={'btn-sec' + (!pend ? ' portal-on' : '')} onClick={() => setPend(false)}>Todos</button>
+      </div>
+      {!d ? <p className="an-nota">Cargando...</p> : d.items.length === 0 ? <p className="an-nota">No hay cambios {pend ? 'pendientes de comentar' : 'registrados'}.</p> : d.items.map(h => (
+        <div key={h.id} className="inc-com" style={{ marginBottom: 12 }}>
+          <div><b>{h.sku}</b> | {h.campo_nombre || h.campo}: <span className="an-nota">{h.anterior ?? '-'}</span> a <b>{h.nuevo ?? '-'}</b></div>
+          <div className="an-nota">{h.usuario} | {fechaHora(h.creado_en)} | {h.origen}{h.motivo ? ' | Motivo: ' + h.motivo : ''}</div>
+          {h.comentarios.map((c, i) => <div key={i} className="inc-com"><b>{c.por}</b> <span className="an-nota">{fechaHora(c.en)}</span><div>{c.texto}</div></div>)}
+          {d.puede_comentar && (
+            <div className="portal-busca" style={{ margin: '6px 0 0' }}>
+              <label className="an-campo portal-busca-c">Comentario<input className="inp" value={txt[h.id] || ''} maxLength={1000} onChange={e => setTxt(t => ({ ...t, [h.id]: e.target.value }))} placeholder="Por qué se hizo este cambio" /></label>
+              <button className="btn-sec" disabled={(txt[h.id] || '').trim().length < 3} onClick={() => enviar(h.id)}>Comentar</button>
+            </div>
+          )}
+        </div>
+      ))}
+    </Modal>
+  )
+}
+
 export default function Catalogo({ toast }) {
   const navigate = useNavigate()
   const [d, setD] = useState(null)
@@ -36,6 +93,8 @@ export default function Catalogo({ toast }) {
   const [pagina, setPagina] = useState(0)
   const [nuevo, setNuevo] = useState(false)
   const [importar, setImportar] = useState(false)
+  const [editores, setEditores] = useState(false)
+  const [cambios, setCambios] = useState(false)
 
   const cargar = useCallback(() => {
     api.catGestionListar({ buscar: q, filtro, linea, pagina })
@@ -55,7 +114,9 @@ export default function Catalogo({ toast }) {
           <div className="sub-pag">Pesos, medidas, caja master y empaques adicionales. Los cambios se guardan aquí y no se envían a Odoo.</div>
         </div>
         <div className="cg-acciones">
-          {puede && <button className="btn-sec" onClick={() => setImportar(true)}>Importar pesos de refacciones</button>}
+          {d?.es_jefe && <button className="btn-sec" onClick={() => setImportar(true)}>Importar pesos de refacciones</button>}
+          {d?.es_jefe && <button className="btn-sec" onClick={() => setEditores(true)}>Permisos extra</button>}
+          {d?.puede_revisar && <button className="btn-sec" onClick={() => setCambios(true)}>Revisión de cambios</button>}
           <button className="btn-sec" onClick={() => navigate('/catalogo/odoo')}>Odoo contra hoja</button>
           {puede && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo producto</button>}
         </div>
@@ -113,6 +174,8 @@ export default function Catalogo({ toast }) {
           </div>
         )}
       </div>
+      {cambios && <ModalCambios toast={toast} onClose={() => setCambios(false)} />}
+      {editores && <ModalEditores toast={toast} onClose={() => setEditores(false)} />}
       {importar && <ModalImportar toast={toast} onClose={() => setImportar(false)} onListo={() => { setLinea('refacciones'); cargar() }} />}
       {nuevo && <ModalNuevo toast={toast} onClose={() => setNuevo(false)} onCreado={(sku) => navigate('/catalogo/' + encodeURIComponent(sku))} />}
     </div>
