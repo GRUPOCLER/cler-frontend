@@ -1251,3 +1251,19 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .cuad-alms,.cuad-equipo{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px;}
 .cuad-fila{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:36px;}
 .cuad-fila.en{background:var(--primary-soft,#eef3fa);border-radius:8px;padding:0 6px;}
+
+/* alertas de Refacciones */
+.alerta-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--border-strong,#c9d2de);background:#fff;color:inherit;font:inherit;font-weight:600;cursor:pointer;}
+.alerta-n{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--primary,#0b2540);color:#fff;font-size:12px;font-weight:700;}
+.alerta-btn--urgente{border-color:var(--danger,#b3261e);}
+.alerta-btn--urgente .alerta-n{background:var(--danger,#b3261e);}
+.alerta-btn--atencion{border-color:var(--warning,#9a6700);}
+.alerta-btn--atencion .alerta-n{background:var(--warning,#9a6700);}
+.alerta-lista{display:flex;flex-direction:column;gap:8px;}
+.alerta-item{display:flex;flex-direction:column;gap:4px;text-align:left;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-left-width:4px;border-radius:10px;background:#fff;font:inherit;cursor:pointer;}
+.alerta-item--urgente{border-left-color:var(--danger,#b3261e);}
+.alerta-item--atencion{border-left-color:var(--warning,#9a6700);}
+.alerta-item--aviso{border-left-color:var(--border-strong,#c9d2de);}
+.alerta-item-cab{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.ov-ligadas-tabla td,.ov-ligadas-tabla th{white-space:nowrap;}
+.ov-ligadas-esta{background:var(--primary-soft,#eef3fa);}

@@ -251,6 +251,8 @@ export const leerCFDI = async (archivo) => (await import('./cfdi')).parsearCFDI(
 
 // -- asignacion de responsables y tiempos --
 export const ovAsignar = (id, etapa, usuario) => post(`/api/ov/${id}/asignar`, { etapa, usuario: usuario || '' })
+export const ovAlertas = () => req('/api/ov-alertas')
+export const ovLugarPreparacion = (ovId, cuadrilla_id, conComplementos = false, motivo = '') => req(`/api/ov-cuadrillas/ov/${ovId}/preparacion`, { method: 'PUT', body: JSON.stringify({ cuadrilla_id: cuadrilla_id || null, con_complementos: conComplementos, motivo }) })
 export const cuadrillasListar = () => req('/api/ov-cuadrillas')
 export const cuadrillaGuardar = (id, b) => req(id ? `/api/ov-cuadrillas/${id}` : '/api/ov-cuadrillas', { method: id ? 'PUT' : 'POST', body: JSON.stringify(b) })
 export const cuadrillaBorrar = (id) => req(`/api/ov-cuadrillas/${id}`, { method: 'DELETE' })

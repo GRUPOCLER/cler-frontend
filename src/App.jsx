@@ -24,6 +24,7 @@ import { useToast } from './compartido.jsx'
 import Cargas from './Cargas.jsx'
 import Acomodo from './Acomodo.jsx'
 import Cuadrillas from './Cuadrillas.jsx'
+import AlertasOV from './AlertasOV.jsx'
 
 // ── MIGAJA DE CONTEXTO — siempre visible, incluso al imprimir ──
 function Migaja() {
@@ -277,6 +278,7 @@ export default function App() {
             )}
           </nav>
           <div className="topbar-user">
+            {api.rolEn('refacciones') && <AlertasOV toast={toast} />}
             <span>{user?.nombre || user?.usuario}</span>
             <button className="btn-salir" onClick={() => { api.logout(); setLogueado(false) }}>
               Salir

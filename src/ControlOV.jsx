@@ -285,6 +285,7 @@ export function OVDetalle({ toast }) {
   const [modalLiga, setModalLiga] = useState(false)
   const [modalLigar, setModalLigar] = useState(false)
   const [modalCuad, setModalCuad] = useState(false)
+  const [modalPrep, setModalPrep] = useState(false)
   const [modalDesligar, setModalDesligar] = useState(false)
   const [verPdf, setVerPdf] = useState(null)
   const abrirPdf = async () => {
@@ -332,20 +333,47 @@ export function OVDetalle({ toast }) {
         </div>
       </section>
 
-      {(d.complemento_de || d.complementos?.length > 0 || (ES_JEFE(rol) && d.estatus !== 'cancelada' && !d.complementos?.length)) && (
+      {(d.complemento_de || d.complementos?.length > 0 || (ES_JEFE(rol) && d.estatus !== 'cancelada')) && (
         <section className="ov-ligadas">
-          {d.complemento_de && <div>Esta OV es <b>complemento</b> de la OV <button className="btn-link" onClick={() => navigate('/ov/' + d.complemento_de)}>{d.complemento_de}</button>.
-            {ES_JEFE(rol) && <button className="btn-mini" style={{ marginLeft: 8 }} onClick={() => setModalDesligar(true)}>Desligar</button>}</div>}
-          {d.complementos?.length > 0 && <div>Complementos de esta OV: {d.complementos.map(c => (
-            <button key={c.num_ov} className="btn-link" onClick={() => navigate('/ov/' + c.num_ov)}>{c.num_ov} ({c.piezas} pzas, {NOMBRE[c.estatus] || c.estatus})</button>))}</div>}
+          {(d.principal || d.complementos?.length > 0) && (() => {
+            const fila = (o, esta) => ({ ...o, esta })
+            const filas = [
+              ...(d.principal ? [fila(d.principal, false)] : []),
+              fila({ num_ov: d.num_ov, estatus: d.estatus, piezas: d.progreso.piezas, cuadrilla: d.cuadrilla, prep_cuadrilla: d.prep_cuadrilla,
+                asig_surtido: d.asig_surtido ? quien(d.nombres, d.asig_surtido) : '', asig_prep: d.asig_prep ? quien(d.nombres, d.asig_prep) : '' }, true),
+              ...(d.complementos || []).map(c => fila(c, false)),
+            ]
+            return (
+              <div>
+                <div className="panel-titulo" style={{ margin: '0 0 6px' }}>OV ligadas</div>
+                <div className="an-tabla-wrap"><table className="an-tabla ov-ligadas-tabla">
+                  <thead><tr><th>OV</th><th>Rol</th><th>Estatus</th><th className="num">Piezas</th><th>Surte</th><th>Surtido por</th><th>Se prepara en</th><th>Prepara</th></tr></thead>
+                  <tbody>{filas.map(o => (
+                    <tr key={o.num_ov} className={o.esta ? 'ov-ligadas-esta' : ''}>
+                      <td>{o.esta ? <b>{o.num_ov}</b> : <button className="btn-link" onClick={() => navigate('/ov/' + o.num_ov)}>{o.num_ov}</button>}</td>
+                      <td>{o.esta ? 'Esta OV' : (d.principal && o.num_ov === d.principal.num_ov ? 'Principal' : 'Complemento')}</td>
+                      <td>{NOMBRE[o.estatus] || o.estatus}</td>
+                      <td className="num">{o.piezas}</td>
+                      <td>{o.cuadrilla || '-'}</td>
+                      <td>{o.asig_surtido || <span className="an-nota">sin asignar</span>}</td>
+                      <td>{o.prep_cuadrilla || '-'}</td>
+                      <td>{o.asig_prep || <span className="an-nota">sin asignar</span>}</td>
+                    </tr>))}</tbody></table></div>
+              </div>
+            )
+          })()}
+          {d.complemento_de && ES_JEFE(rol) && <div><button className="btn-mini" onClick={() => setModalDesligar(true)}>Desligar de la OV {d.complemento_de}</button></div>}
           {ES_JEFE(rol) && d.estatus !== 'cancelada' && !d.complemento_de && !d.complementos?.length && <button className="btn-sec" onClick={() => setModalLigar(true)}>Ligar como complemento de otra OV</button>}
         </section>
       )}
 
-      {(d.cuadrilla || ES_JEFE(rol)) && d.estatus !== 'cancelada' && (
-        <div className="an-nota" style={{ margin: '4px 0 10px' }}>Cuadrilla: <b>{d.cuadrilla || 'sin cuadrilla'}</b>
-          {ES_JEFE(rol) && <button className="btn-mini" style={{ marginLeft: 8 }} onClick={() => setModalCuad(true)}>Cambiar cuadrilla</button>}</div>
+      {(d.cuadrilla || d.prep_cuadrilla || ES_JEFE(rol)) && d.estatus !== 'cancelada' && (
+        <div className="an-nota" style={{ margin: '4px 0 10px' }}>Surte: <b>{d.cuadrilla || 'sin cuadrilla'}</b> | Se prepara en: <b>{d.prep_cuadrilla || 'sin cuadrilla'}</b>{d.prep_en_otra ? ' (distinto de donde se surte)' : ''}
+          {ES_JEFE(rol) && <>
+            <button className="btn-mini" style={{ marginLeft: 8 }} onClick={() => setModalCuad(true)}>Cambiar cuadrilla</button>
+            <button className="btn-mini" style={{ marginLeft: 6 }} onClick={() => setModalPrep(true)}>Cambiar dónde se prepara</button></>}</div>
       )}
+      {modalPrep && <ModalPreparacion d={d} onClose={() => setModalPrep(false)} onListo={() => { setModalPrep(false); toast('Lugar de preparación actualizado', 'ok'); cargar() }} toast={toast} />}
       {modalCuad && <ModalCuadrilla d={d} onClose={() => setModalCuad(false)} onListo={() => { setModalCuad(false); toast('Cuadrilla actualizada', 'ok'); cargar() }} toast={toast} />}
       {modalLigar && <ModalLigar d={d} onClose={() => setModalLigar(false)} onListo={() => { setModalLigar(false); toast('OV ligada como complemento', 'ok'); cargar() }} toast={toast} />}
       {modalDesligar && <ModalMotivo titulo="Desligar complemento" texto={`La OV ${d.num_ov} dejará de ser complemento de ${d.complemento_de}.`} boton="Desligar" onClose={() => setModalDesligar(false)}
@@ -437,6 +465,41 @@ function ModalLiga({ d, toast, onClose }) {
           </div>
           <div className="an-nota">Si generas una liga nueva o la desactivas, la anterior deja de funcionar.</div>
         </div>
+      )}
+    </Modal>
+  )
+}
+
+function ModalPreparacion({ d, onClose, onListo, toast }) {
+  const [lista, setLista] = useState(null)
+  const [sel, setSel] = useState(d.prep_cuadrilla_id ? String(d.prep_cuadrilla_id) : (d.cuadrilla_id ? String(d.cuadrilla_id) : ''))
+  const [conPares, setConPares] = useState(!!(d.principal || d.complementos?.length))
+  const [env, setEnv] = useState(false)
+  const hayPares = !!(d.principal || d.complementos?.length)
+  useEffect(() => { api.cuadrillasListar().then(x => setLista(x.cuadrillas.filter(c => c.activa))).catch(e => toast(e.message, 'error')) }, [])
+  const ir = async () => {
+    setEnv(true)
+    try {
+      const r = await api.ovLugarPreparacion(d.id, sel ? Number(sel) : null, conPares)
+      if (r.asignaciones_quitadas?.length) toast('Se quitó la asignación de preparación de: ' + r.asignaciones_quitadas.join(', '), 'ok')
+      onListo()
+    } catch (e) { toast(e.message, 'error') } finally { setEnv(false) }
+  }
+  const actual = d.prep_cuadrilla_id || d.cuadrilla_id || null
+  return (
+    <Modal titulo="Dónde se prepara y embala" sub={`OV ${d.num_ov}. Puede ser distinto de donde se surte, por ejemplo todo en Mezzanine.`} onClose={onClose}
+      footer={<><button className="btn-sec" onClick={onClose} disabled={env}>Cancelar</button><button className="btn-principal" disabled={!sel || (String(actual) === sel && !conPares) || env} onClick={ir}>Guardar</button></>}>
+      {!lista ? <div className="cargando">Cargando...</div> : (
+        <>
+          <label className="an-campo">Cuadrilla que prepara
+            <select className="inp" value={sel} onChange={e => setSel(e.target.value)}>
+              <option value="">Elige una cuadrilla</option>
+              {lista.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          </label>
+          {hayPares && <label className="ov-check" style={{ marginTop: 8 }}><input type="checkbox" checked={conPares} onChange={e => setConPares(e.target.checked)} /> Aplicar también a las OV ligadas (se preparan juntas)</label>}
+          <p className="an-nota">Si quien tenía asignada la preparación no es de esa cuadrilla, se le quita la asignación y se avisa al nuevo equipo.</p>
+        </>
       )}
     </Modal>
   )
