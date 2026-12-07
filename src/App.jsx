@@ -23,6 +23,7 @@ import { VistaEtiquetas, VistaEtiquetasSueltas, VistaPacking } from './VistasImp
 import { useToast } from './compartido.jsx'
 import Cargas from './Cargas.jsx'
 import Acomodo from './Acomodo.jsx'
+import Cuadrillas from './Cuadrillas.jsx'
 
 // ── MIGAJA DE CONTEXTO — siempre visible, incluso al imprimir ──
 function Migaja() {
@@ -304,6 +305,7 @@ export default function App() {
           <Route path="/cargas" element={(user?.es_admin || api.esGerenteAlguno()) ? <Cargas toast={toast} /> : <Navigate to="/" replace />} />
           <Route path="/acomodo" element={<SoloConAcceso modulo="inventario"><Acomodo toast={toast} /></SoloConAcceso>} />
           <Route path="/ov" element={<SoloConAcceso modulo="refacciones"><ControlOV toast={toast} /></SoloConAcceso>} />
+          <Route path="/ov/cuadrillas" element={<SoloConAcceso modulo="refacciones"><Cuadrillas toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/asignacion" element={<SoloConAcceso modulo="refacciones"><Asignacion toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/reportes" element={<SoloConAcceso modulo="refacciones"><Reportes toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/tiempos" element={<SoloConAcceso modulo="refacciones"><Tiempos toast={toast} /></SoloConAcceso>} />

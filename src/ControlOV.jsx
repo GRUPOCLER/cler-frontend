@@ -44,7 +44,7 @@ export function SubNav({ activa }) {
   const navigate = useNavigate()
   const rol = api.rolEn('refacciones')
   // Reportes lo ve todo el que tiene acceso (cada quien lo suyo); Asignacion solo el jefe
-  const items = [['lista', 'Lista', '/ov'], ...(ES_JEFE(rol) ? [['asignacion', 'Asignación', '/ov/asignacion']] : []), ['reportes', 'Reportes', '/ov/reportes']]
+  const items = [['lista', 'Lista', '/ov'], ...(ES_JEFE(rol) ? [['asignacion', 'Asignación', '/ov/asignacion'], ['cuadrillas', 'Cuadrillas', '/ov/cuadrillas']] : []), ['reportes', 'Reportes', '/ov/reportes']]
   return (
     <div className="sub-tabs" role="tablist" aria-label="Secciones de Control de OV">
       {items.map(([id, n, ruta]) => (
@@ -69,6 +69,7 @@ export default function ControlOV({ toast }) {
   const [datos, setDatos] = useState(null)
   const [ver, setVer] = useState('activas')
   const [q, setQ] = useState('')
+  const [cuad, setCuad] = useState('')
   const [error, setError] = useState(null)
   const [cargarOV, setCargarOV] = useState(false)
   const [modalCat, setModalCat] = useState(false)
@@ -79,8 +80,8 @@ export default function ControlOV({ toast }) {
     [datos, soloMias, rol, yo])
 
   const cargar = useCallback(() => {
-    api.ovListar(ver, q).then(d => { setDatos(d); setError(null) }).catch(e => setError(e.message))
-  }, [ver, q])
+    api.ovListar(ver, q, cuad).then(d => { setDatos(d); setError(null) }).catch(e => setError(e.message))
+  }, [ver, q, cuad])
   useEffect(() => { const t = setTimeout(cargar, q ? 250 : 0); return () => clearTimeout(t) }, [cargar])
   useSondeo(cargar, 30000)
 
@@ -115,6 +116,14 @@ export default function ControlOV({ toast }) {
             {ORDEN.concat(['cancelada']).map(e => <option key={e} value={e}>{NOMBRE[e]}</option>)}
           </select>
         </label>
+        {ES_JEFE(rol) && datos?.cuadrillas?.length > 0 && (
+          <label className="an-campo">Cuadrilla
+            <select className="inp" value={cuad} onChange={e => setCuad(e.target.value)}>
+              <option value="">Todas</option>
+              {datos.cuadrillas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          </label>
+        )}
         {rol === 'operador' && (
           <label className="ov-check ov-mias"><input type="checkbox" checked={soloMias} onChange={e => setSoloMias(e.target.checked)} /> Solo mis OV</label>
         )}
@@ -133,7 +142,7 @@ export default function ControlOV({ toast }) {
             <tbody>
               {ovs.map(o => (
                 <tr key={o.id} tabIndex={0} onClick={() => navigate(`/ov/${o.id}`)} onKeyDown={e => e.key === 'Enter' && navigate(`/ov/${o.id}`)}>
-                  <td className="an-folio">{o.num_ov}{o.referencia && <div className="an-nota">{o.referencia}</div>}{o.complemento_de && <div className="an-nota">Complemento de {o.complemento_de}</div>}</td>
+                  <td className="an-folio">{o.num_ov}{o.referencia && <div className="an-nota">{o.referencia}</div>}{o.complemento_de && <div className="an-nota">Complemento de {o.complemento_de}</div>}{o.cuadrilla_id && datos.cuadrillas?.length > 0 && <div className="an-nota">{datos.cuadrillas.find(c => c.id === o.cuadrilla_id)?.nombre}</div>}</td>
                   <td data-label="Cliente">{o.cliente}<div className="an-nota">{o.destino_ciudad}</div></td>
                   <td data-label="Estatus"><Chip estatus={o.estatus} />{o.entrega_en_revision && <> <span className="ov-chip ov-chip--alerta">En revisión</span></>}<div><Tiempo ov={o} ahora={ahora} /></div></td>
                   <td data-label="Responsable">{responsableDe(o, datos.nombres) || <span className="an-nota">-</span>}</td>
@@ -275,6 +284,7 @@ export function OVDetalle({ toast }) {
   const [modalCancelar, setModalCancelar] = useState(false)
   const [modalLiga, setModalLiga] = useState(false)
   const [modalLigar, setModalLigar] = useState(false)
+  const [modalCuad, setModalCuad] = useState(false)
   const [modalDesligar, setModalDesligar] = useState(false)
   const [verPdf, setVerPdf] = useState(null)
   const abrirPdf = async () => {
@@ -332,6 +342,11 @@ export function OVDetalle({ toast }) {
         </section>
       )}
 
+      {(d.cuadrilla || ES_JEFE(rol)) && d.estatus !== 'cancelada' && (
+        <div className="an-nota" style={{ margin: '4px 0 10px' }}>Cuadrilla: <b>{d.cuadrilla || 'sin cuadrilla'}</b>
+          {ES_JEFE(rol) && <button className="btn-mini" style={{ marginLeft: 8 }} onClick={() => setModalCuad(true)}>Cambiar cuadrilla</button>}</div>
+      )}
+      {modalCuad && <ModalCuadrilla d={d} onClose={() => setModalCuad(false)} onListo={() => { setModalCuad(false); toast('Cuadrilla actualizada', 'ok'); cargar() }} toast={toast} />}
       {modalLigar && <ModalLigar d={d} onClose={() => setModalLigar(false)} onListo={() => { setModalLigar(false); toast('OV ligada como complemento', 'ok'); cargar() }} toast={toast} />}
       {modalDesligar && <ModalMotivo titulo="Desligar complemento" texto={`La OV ${d.num_ov} dejará de ser complemento de ${d.complemento_de}.`} boton="Desligar" onClose={() => setModalDesligar(false)}
         onOk={async (m) => { try { await api.ovDesligarComplemento(id, m); setModalDesligar(false); toast('OV desligada', 'ok'); cargar() } catch (e) { toast(e.message, 'error') } }} />}
@@ -422,6 +437,36 @@ function ModalLiga({ d, toast, onClose }) {
           </div>
           <div className="an-nota">Si generas una liga nueva o la desactivas, la anterior deja de funcionar.</div>
         </div>
+      )}
+    </Modal>
+  )
+}
+
+function ModalCuadrilla({ d, onClose, onListo, toast }) {
+  const [lista, setLista] = useState(null)
+  const [sel, setSel] = useState(d.cuadrilla_id ? String(d.cuadrilla_id) : '')
+  const [motivo, setMotivo] = useState('')
+  const [env, setEnv] = useState(false)
+  useEffect(() => { api.cuadrillasListar().then(x => setLista(x.cuadrillas.filter(c => c.activa))).catch(e => toast(e.message, 'error')) }, [])
+  const ir = async () => {
+    setEnv(true)
+    try { const r = await api.ovMoverCuadrilla(d.id, sel ? Number(sel) : null, motivo.trim()); if (r.asignaciones_quitadas?.length) toast('Se quitó la asignación de: ' + r.asignaciones_quitadas.join(', '), 'ok'); onListo() }
+    catch (e) { toast(e.message, 'error') } finally { setEnv(false) }
+  }
+  const cambio = (sel || '') !== (d.cuadrilla_id ? String(d.cuadrilla_id) : '')
+  return (
+    <Modal titulo="Cambiar de cuadrilla" sub={`OV ${d.num_ov}. Si sus responsables no son del nuevo equipo, se les quita la asignación.`} onClose={onClose}
+      footer={<><button className="btn-sec" onClick={onClose} disabled={env}>Cancelar</button><button className="btn-principal" disabled={!cambio || env} onClick={ir}>Guardar</button></>}>
+      {!lista ? <div className="cargando">Cargando...</div> : (
+        <>
+          <label className="an-campo">Cuadrilla
+            <select className="inp" value={sel} onChange={e => setSel(e.target.value)}>
+              <option value="">Sin cuadrilla</option>
+              {lista.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          </label>
+          <label className="an-campo">Motivo (opcional)<input className="inp" value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+        </>
       )}
     </Modal>
   )
@@ -644,6 +689,7 @@ function ListaCajas({ d, rol, navigate, toast, recargar }) {
 }
 
 const ETIQ_BIT = {
+  cuadrilla: (x) => 'Cuadrilla: ' + (x.motivo || ''),
   ligar_complemento: (x) => x.motivo || 'OV ligada como complemento',
   desligar_complemento: (x) => x.motivo || 'OV desligada',
   reabrir_caja: (x) => `Reapertura de la caja ${x.caja}`,

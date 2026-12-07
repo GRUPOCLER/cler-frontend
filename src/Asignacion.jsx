@@ -24,6 +24,7 @@ export default function Asignacion({ toast }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [etapa, setEtapa] = useState('surtido')
+  const [cuad, setCuad] = useState('')
   const [arrastrando, setArrastrando] = useState(null)
   const [sobre, setSobre] = useState(null)
 
@@ -36,15 +37,19 @@ export default function Asignacion({ toast }) {
 
   const et = ETAPAS.find(e => e.id === etapa)
   const campo = 'asig_' + etapa
-  const ovs = useMemo(() => (d ? d.ovs.filter(o => et.estatus.includes(o.estatus)) : []), [d, etapa])
+  const ovs = useMemo(() => (d ? d.ovs.filter(o => et.estatus.includes(o.estatus) && (!cuad || String(o.cuadrilla_id) === cuad)) : []), [d, etapa, cuad])
+  const nomCuad = (id) => d?.cuadrillas?.find(c => c.id === id)?.nombre || ''
+  // operadores que puede recibir una OV: los de su cuadrilla (si la tiene y esa cuadrilla tiene equipo); si no, todos
+  const equipoDe = (o) => { if (!d || !o.cuadrilla_id) return d?.operadores || []; const eq = d.operadores.filter(p => p.cuadrillas.includes(o.cuadrilla_id)); return eq.length ? eq : d.operadores }
 
   const columnas = useMemo(() => {
     if (!d) return []
-    const cols = [{ key: '', nombre: 'Sin asignar' }, ...d.operadores.map(o => ({ key: o.email, nombre: o.nombre }))]
+    const ops = cuad ? d.operadores.filter(o => o.cuadrillas.includes(Number(cuad))) : d.operadores
+    const cols = [{ key: '', nombre: 'Sin asignar' }, ...ops.map(o => ({ key: o.email, nombre: o.nombre }))]
     const conocidos = new Set(cols.map(c => c.key))
     ovs.forEach(o => { const a = o[campo]; if (a && !conocidos.has(a)) { conocidos.add(a); cols.push({ key: a, nombre: quien(d.nombres, a) }) } })
     return cols
-  }, [d, ovs, campo])
+  }, [d, ovs, campo, cuad])
 
   const asignar = async (ovId, email) => {
     const previo = d
@@ -57,7 +62,10 @@ export default function Asignacion({ toast }) {
     const id = e.dataTransfer.getData('text/plain') || arrastrando
     setSobre(null); setArrastrando(null)
     const o = d.ovs.find(x => x.id === id)
-    if (o && (o[campo] || '') !== key) asignar(id, key)
+    if (o && (o[campo] || '') !== key) {
+      if (key && !equipoDe(o).some(p => p.email === key)) { toast('Ese operador no es de la cuadrilla de esta OV.', 'error'); return }
+      asignar(id, key)
+    }
   }
   const cambiarExigir = async (v) => {
     try { await api.asigConfig(v); setD(x => ({ ...x, exigir: v })); toast(v ? 'Ahora solo trabajan las OV que se les asignen' : 'Los operadores pueden tomar OV sin asignar', 'ok') }
@@ -76,6 +84,14 @@ export default function Asignacion({ toast }) {
             <button key={e.id} role="tab" aria-selected={etapa === e.id} className={'seg-btn' + (etapa === e.id ? ' on' : '')} onClick={() => setEtapa(e.id)}>{e.nombre}</button>
           ))}
         </div>
+        {d?.cuadrillas?.length > 0 && (
+          <label className="an-campo">Cuadrilla
+            <select className="inp" value={cuad} onChange={e => setCuad(e.target.value)}>
+              <option value="">Todas</option>
+              {d.cuadrillas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          </label>
+        )}
         {user && user.es_admin && d && (
           <label className="ov-check">
             <input type="checkbox" checked={!!d.exigir} onChange={e => cambiarExigir(e.target.checked)} />
@@ -115,6 +131,7 @@ export default function Asignacion({ toast }) {
                           <Chip estatus={o.estatus} />
                         </div>
                         <div className="asig-cliente">{o.cliente}</div>
+                        {o.cuadrilla_id && <div className="an-nota"><span className="chip">{nomCuad(o.cuadrilla_id)}</span></div>}
                         <div className="an-nota">{o.destino_ciudad}{o.fecha_entrega ? ' | Entrega ' + fechaCorta(o.fecha_entrega) : ''}</div>
                         <div className="an-nota">{nf(o.progreso.piezas)} pzas | {o.progreso.lineas} partidas</div>
                         <Barra pct={etapa === 'surtido' ? o.progreso.pct_surtido : o.progreso.pct_preparado} etiqueta="Avance" />
@@ -122,8 +139,8 @@ export default function Asignacion({ toast }) {
                         <label className="an-campo asig-sel">Asignar a
                           <select className="inp" value={o[campo] || ''} onChange={e => asignar(o.id, e.target.value)}>
                             <option value="">Sin asignar</option>
-                            {d.operadores.map(p => <option key={p.email} value={p.email}>{p.nombre}</option>)}
-                            {o[campo] && !d.operadores.some(p => p.email === o[campo]) && <option value={o[campo]}>{quien(d.nombres, o[campo])}</option>}
+                            {equipoDe(o).map(p => <option key={p.email} value={p.email}>{p.nombre}</option>)}
+                            {o[campo] && !equipoDe(o).some(p => p.email === o[campo]) && <option value={o[campo]}>{quien(d.nombres, o[campo])}</option>}
                           </select>
                         </label>
                       </article>

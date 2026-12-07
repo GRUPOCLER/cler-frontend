@@ -178,7 +178,7 @@ async function reqForm(path, fd) {
   return res.json()
 }
 const post = (path, body) => req(path, { method: 'POST', body: JSON.stringify(body || {}) })
-export const ovListar = (ver = 'activas', q = '') => req(`/api/ov?ver=${encodeURIComponent(ver)}&q=${encodeURIComponent(q)}`)
+export const ovListar = (ver = 'activas', q = '', cuadrilla = '') => req(`/api/ov?ver=${encodeURIComponent(ver)}&q=${encodeURIComponent(q)}${cuadrilla ? '&cuadrilla=' + cuadrilla : ''}`)
 export const ovReportes = (desde, hasta) => req(`/api/ov-reportes/resumen?desde=${desde}&hasta=${hasta}`)
 export const ovReportesCsv = async (reporte, desde, hasta) => { const r = await req(`/api/ov-reportes/csv?reporte=${reporte}&desde=${desde}&hasta=${hasta}`); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) }
 export const ovDetalle = (id) => req(`/api/ov/${id}`)
@@ -251,6 +251,11 @@ export const leerCFDI = async (archivo) => (await import('./cfdi')).parsearCFDI(
 
 // -- asignacion de responsables y tiempos --
 export const ovAsignar = (id, etapa, usuario) => post(`/api/ov/${id}/asignar`, { etapa, usuario: usuario || '' })
+export const cuadrillasListar = () => req('/api/ov-cuadrillas')
+export const cuadrillaGuardar = (id, b) => req(id ? `/api/ov-cuadrillas/${id}` : '/api/ov-cuadrillas', { method: id ? 'PUT' : 'POST', body: JSON.stringify(b) })
+export const cuadrillaBorrar = (id) => req(`/api/ov-cuadrillas/${id}`, { method: 'DELETE' })
+export const cuadrillasAplicar = () => req('/api/ov-cuadrillas/aplicar', { method: 'POST', body: '{}' })
+export const ovMoverCuadrilla = (ovId, cuadrilla_id, motivo = '') => req(`/api/ov-cuadrillas/ov/${ovId}`, { method: 'PUT', body: JSON.stringify({ cuadrilla_id: cuadrilla_id || null, motivo }) })
 export const asigTablero = () => req('/api/ov/asignacion/tablero')
 export const asigConfig = (exigir) => post('/api/ov/asignacion/config', { exigir: !!exigir })
 export const kpiTiempos = (desde, hasta) => req(`/api/ov/kpi/tiempos?desde=${encodeURIComponent(desde || '')}&hasta=${encodeURIComponent(hasta || '')}`)
