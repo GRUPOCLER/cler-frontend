@@ -389,7 +389,7 @@ function DetalleEquipo({ eq, puedeAlm, toast, onClose, onCambio }) {
 }
 
 // ---------- lista de precios (Comercial): codigo, descripcion de Odoo, cantidad, clasificacion y precio de venta ----------
-function Precios({ toast, puedeEditar }) {
+function PreciosCodigo({ toast, puedeEditar }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [grado, setGrado] = useState('')
@@ -437,6 +437,162 @@ function Precios({ toast, puedeEditar }) {
           {d.filas.length === 0 && <tr><td colSpan="5" className="an-nota">No hay equipos con código de modelo en almacén.</td></tr>}
         </tbody></table></div>
     </section>
+  )
+}
+
+const mx = (n) => '$ ' + new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0)
+const pct = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : Math.min(100, Math.max(0, n)) }
+
+// valor de cada tarima a precio de lista y simulación del descuento (el % se captura a mano, no se guarda)
+function ValorTarimas() {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [q, setQ] = useState('')
+  const [g, setG] = useState('')                 // % general
+  const [ed, setEd] = useState({})               // % propio de una tarima
+  useEffect(() => { reh.get('/valor-tarimas').then(setD).catch(e => setErr(e.message)) }, [])
+  if (err) return <Err t={err} />
+  if (!d) return <Cargando />
+  const filas = d.filas.filter(t => !q || (t.tarima || 'sin tarima').toLowerCase().includes(q.toLowerCase()))
+  const dsc = (t) => ed[t.tarima] !== undefined && ed[t.tarima] !== '' ? pct(ed[t.tarima]) : pct(g)
+  const conDesc = (t) => t.valor * (1 - dsc(t) / 100)
+  const tot = filas.reduce((a, t) => a + t.valor, 0)
+  const totD = filas.reduce((a, t) => a + conDesc(t), 0)
+  return (
+    <>
+      <div className="sub-pag">Valor de cada tarima a precio de lista (suma de sus equipos en almacén). Escribe un % general o uno por tarima para ver con cuánto quedaría; es solo una simulación.</div>
+      <div className="reh-fila">
+        <input className="inp" placeholder="Buscar tarima" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar tarima" />
+        <label className="an-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>% de descuento general<input className="inp" inputMode="decimal" style={{ width: 80 }} placeholder="0" value={g} onChange={e => setG(e.target.value)} /></label>
+        <span className="an-nota">{filas.length} tarima(s) · lista {mx(tot)} · con descuento <b>{mx(totD)}</b></span>
+      </div>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Tarima</th><th>Equipos</th><th>Ubicación</th><th>Valor de lista</th><th>% desc.</th><th>Con descuento</th></tr></thead>
+        <tbody>
+          {filas.map(t => (
+            <tr key={t.tarima || '_'}><td className="an-folio">{t.tarima || 'Sin tarima'}</td><td>{nf(t.equipos)}</td><td>{t.ubicaciones.join(', ') || '-'}</td>
+              <td>{mx(t.valor)}{t.sin_precio > 0 && <span className="an-nota"> · {t.sin_precio} sin precio</span>}</td>
+              <td><input className="inp" inputMode="decimal" style={{ width: 80 }} placeholder={g || '0'} aria-label={'Descuento de ' + (t.tarima || 'sin tarima')} value={ed[t.tarima] ?? ''} onChange={e => setEd(x => ({ ...x, [t.tarima]: e.target.value }))} /></td>
+              <td><b>{mx(conDesc(t))}</b>{dsc(t) > 0 && <span className="an-nota"> (−{mx(t.valor - conDesc(t))})</span>}</td></tr>
+          ))}
+          {filas.length === 0 && <tr><td colSpan="6" className="an-nota">No hay tarimas validadas en almacén.</td></tr>}
+        </tbody></table></div>
+    </>
+  )
+}
+
+function Precios({ toast, puedeEditar }) {
+  const [v, setV] = useState('codigo')
+  return (
+    <>
+      <div className="seg-ctl reh-tabs" role="tablist">{[['codigo', 'Por código'], ['tarima', 'Valor por tarima']].map(([k, x]) => <button key={k} role="tab" aria-selected={v === k} className={'seg-btn' + (v === k ? ' on' : '')} onClick={() => setV(k)}>{x}</button>)}</div>
+      {v === 'codigo' ? <PreciosCodigo toast={toast} puedeEditar={puedeEditar} /> : <section className="panel"><div className="panel-titulo">Valor por tarima</div><ValorTarimas /></section>}
+    </>
+  )
+}
+
+// ---------- venta: equipos o tarimas completas, con precio de lista o descuento; la baja exige folio de factura/nota ----------
+function Venta({ toast }) {
+  const [d, setD] = useState(null)
+  const [hist, setHist] = useState([])
+  const [err, setErr] = useState('')
+  const [modo, setModo] = useState('tarima')
+  const [q, setQ] = useState('')
+  const [sel, setSel] = useState({})
+  const [f, setF] = useState({ descuento: '', tipo: 'factura', folio: '', cliente: '' })
+  const [arch, setArch] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const cargar = useCallback(() => {
+    setSel({})
+    reh.get('/venta/disponibles').then(r => setD(r.equipos)).catch(e => setErr(e.message))
+    reh.get('/ventas').then(r => setHist(r.ventas)).catch(() => {})
+  }, [])
+  useEffect(() => { cargar() }, [cargar])
+  const tarimas = useMemo(() => {
+    const m = new Map()
+    ;(d || []).forEach(e => { const k = e.tarima || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(e) })
+    return [...m.entries()].map(([tarima, eqs]) => ({ tarima, eqs, valor: eqs.reduce((a, e) => a + (e.precio_lista || 0), 0), sinPrecio: eqs.filter(e => e.precio_lista == null).length }))
+  }, [d])
+  if (err) return <Err t={err} />
+  if (!d) return <Cargando />
+  const ql = q.toLowerCase()
+  const lista = d.filter(e => !ql || [e.tarima, e.modelo, e.descripcion, e.folio, e.ubicacion].some(x => (x || '').toLowerCase().includes(ql)))
+  const tarFil = tarimas.filter(t => !ql || (t.tarima || 'sin tarima').toLowerCase().includes(ql) || t.eqs.some(e => [e.modelo, e.descripcion].some(x => (x || '').toLowerCase().includes(ql))))
+  const elegidos = d.filter(e => sel[e.id])
+  const lis = elegidos.reduce((a, e) => a + (e.precio_lista || 0), 0)
+  const dsc = pct(f.descuento)
+  const fin = lis * (1 - dsc / 100)
+  const sinPrecio = elegidos.filter(e => e.precio_lista == null)
+  const toggleTarima = (t) => { const todos = t.eqs.every(e => sel[e.id]); setSel(s => { const n = { ...s }; t.eqs.forEach(e => { if (todos) delete n[e.id]; else n[e.id] = true }); return n }) }
+  const toggleEq = (e) => setSel(s => { const n = { ...s }; if (n[e.id]) delete n[e.id]; else n[e.id] = true; return n })
+  const listo = elegidos.length > 0 && f.folio.trim().length >= 2 && sinPrecio.length === 0
+  const vender = async () => {
+    setOcupado(true)
+    try {
+      const r = await reh.venta(elegidos.map(e => e.id), f, arch)
+      toast(`Venta registrada: ${r.vendidos} equipo(s) por ${mx(r.total)}`, 'ok'); setF(x => ({ ...x, folio: '', cliente: '' })); setArch(null); cargar()
+    } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  const verDoc = async (id) => window.open(await reh.documentoUrl(id), '_blank')
+  return (
+    <>
+      <section className="panel">
+        <div className="panel-titulo">Registrar una venta</div>
+        <div className="sub-pag">Elige las tarimas completas o los equipos vendidos, captura el % de descuento si lo hubo y el folio de la factura o nota de venta. Al registrar, los equipos salen del inventario.</div>
+        <div className="reh-fila">
+          <div className="seg-ctl" role="tablist">{[['tarima', 'Por tarima'], ['equipo', 'Por equipo']].map(([k, x]) => <button key={k} role="tab" aria-selected={modo === k} className={'seg-btn' + (modo === k ? ' on' : '')} onClick={() => setModo(k)}>{x}</button>)}</div>
+          <input className="inp" placeholder="Buscar tarima, código o descripción" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" />
+          <span className="an-nota">{d.length} equipo(s) disponibles · {elegidos.length} elegidos</span>
+        </div>
+        <div className="lista-scroll" style={{ maxHeight: 360 }}>
+          {modo === 'tarima' ? (
+            <table className="tabla"><thead><tr><th></th><th>Tarima</th><th>Equipos</th><th>Valor de lista</th></tr></thead>
+              <tbody>
+                {tarFil.map(t => { const todos = t.eqs.every(e => sel[e.id]); return (
+                  <tr key={t.tarima || '_'}><td><input type="checkbox" checked={todos} onChange={() => toggleTarima(t)} aria-label={'Elegir ' + (t.tarima || 'sin tarima')} /></td>
+                    <td className="an-folio">{t.tarima || 'Sin tarima'}</td><td>{nf(t.eqs.length)}</td><td>{mx(t.valor)}{t.sinPrecio > 0 && <span className="an-nota"> · {t.sinPrecio} sin precio</span>}</td></tr>) })}
+                {tarFil.length === 0 && <tr><td colSpan="4" className="an-nota">No hay tarimas validadas disponibles.</td></tr>}
+              </tbody></table>
+          ) : (
+            <table className="tabla"><thead><tr><th></th><th>Folio</th><th>Tarima</th><th>Código</th><th>Descripción</th><th>Grado</th><th>Precio de lista</th></tr></thead>
+              <tbody>
+                {lista.map(e => (
+                  <tr key={e.id}><td><input type="checkbox" checked={!!sel[e.id]} onChange={() => toggleEq(e)} aria-label={'Elegir ' + e.folio} /></td>
+                    <td className="an-folio">{e.folio}</td><td>{e.tarima || '-'}</td><td>{e.modelo}</td><td>{e.descripcion}</td><td><Grado g={e.grado} /></td><td>{e.precio_lista != null ? mx(e.precio_lista) : <span className="an-nota">sin precio</span>}</td></tr>
+                ))}
+                {lista.length === 0 && <tr><td colSpan="7" className="an-nota">No hay equipos validados disponibles.</td></tr>}
+              </tbody></table>
+          )}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-titulo">Datos de la venta</div>
+        <div className="reh-fila">
+          <label className="an-campo">% de descuento (vacío = precio de lista)<input className="inp" inputMode="decimal" style={{ width: 110 }} placeholder="0" value={f.descuento} onChange={e => setF(x => ({ ...x, descuento: e.target.value }))} /></label>
+          <label className="an-campo">Respaldo<select className="inp" value={f.tipo} onChange={e => setF(x => ({ ...x, tipo: e.target.value }))}>{Object.entries(DOC_TIPOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+          <label className="an-campo">Folio de la {DOC_TIPOS[f.tipo].toLowerCase()} *<input className="inp" value={f.folio} onChange={e => setF(x => ({ ...x, folio: e.target.value }))} /></label>
+          <label className="an-campo">Cliente (opcional)<input className="inp" value={f.cliente} onChange={e => setF(x => ({ ...x, cliente: e.target.value }))} /></label>
+        </div>
+        <div className="reh-fila">
+          <label className="btn-sec inv-archivo" style={{ cursor: 'pointer' }}>{arch ? 'Archivo: ' + arch.name : 'Adjuntar PDF o foto (opcional)'}
+            <input type="file" accept="application/pdf,image/*" hidden onChange={e => setArch(e.target.files[0] || null)} /></label>
+          {arch && <button className="btn-sec" onClick={() => setArch(null)}>Quitar archivo</button>}
+        </div>
+        <div className="an-nota">{elegidos.length} equipo(s) · lista {mx(lis)}{dsc > 0 ? ` · descuento ${dsc}% (−${mx(lis - fin)})` : ''} · <b>total {mx(fin)}</b></div>
+        {sinPrecio.length > 0 && <div className="ov-aviso ov-aviso--mal">{sinPrecio.length} equipo(s) no tienen precio de lista; Comercial debe capturarlo en Lista de precios antes de venderlos.</div>}
+        <div className="reh-fila"><button className="btn-principal" disabled={!listo || ocupado} onClick={vender}>{ocupado ? 'Guardando...' : 'Registrar venta y dar de baja'}</button></div>
+      </section>
+      <section className="panel">
+        <div className="panel-titulo">Ventas registradas</div>
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fecha</th><th>Folio</th><th>Cliente</th><th>Equipos</th><th>Desc.</th><th>Total</th><th>Respaldo</th></tr></thead>
+          <tbody>
+            {hist.map(v => (
+              <tr key={v.folio + v.tipo}><td>{fh(v.fecha)}</td><td className="an-folio">{DOC_TIPOS[v.tipo] || v.tipo} {v.folio}</td><td>{v.cliente || '-'}</td><td>{nf(v.equipos)}</td><td>{v.descuento ? v.descuento + '%' : '-'}</td><td>{mx(v.total)}</td>
+                <td>{v.documento ? <button className="btn-sec" onClick={() => verDoc(v.documento)}>Ver archivo</button> : <span className="an-nota">solo folio</span>}</td></tr>
+            ))}
+            {hist.length === 0 && <tr><td colSpan="7" className="an-nota">Aún no hay ventas registradas.</td></tr>}
+          </tbody></table></div>
+      </section>
+    </>
   )
 }
 
@@ -597,7 +753,7 @@ export default function Rehab({ toast }) {
     ...(puedeAud || puedeAlm ? [['validacion', 'Validación' + (pend ? ` (${pend})` : '')]] : []),
     ...(rol === 'auditor' ? [] : [['recibir', puedeAlm ? 'Por recibir' : 'Envíos']]),
     ['inventario', puedeCom && !puedeAlm ? 'Stock' : 'Inventario'],
-    ...(puedeCom || puedeAlm ? [['precios', 'Lista de precios']] : []),
+    ...(puedeCom || puedeAlm ? [['precios', 'Lista de precios'], ['venta', 'Venta']] : []),
   ]
   const [t, setT] = useState(rol === 'auditor' ? 'validacion' : puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'recibir' : 'inventario')
   return (
@@ -607,6 +763,7 @@ export default function Rehab({ toast }) {
       {t === 'validacion' ? <Validacion toast={toast} puedeAud={puedeAud} onCambio={contar} />
         : t === 'recibir' ? <PorRecibir toast={toast} puedeRecibir={puedeAlm} />
         : t === 'inventario' ? <Inventario toast={toast} puedeAlm={puedeAlm} />
+        : t === 'venta' ? <Venta toast={toast} />
         : t === 'precios' ? <Precios toast={toast} puedeEditar={puedeCom} />
         : <Cargar toast={toast} />}
     </div>

@@ -475,6 +475,7 @@ export const reh = {
   fotos: (q) => req(REH + '/fotos?' + new URLSearchParams(q)),
   fotoSubir: (archivo, destino) => { const fd = new FormData(); fd.append('archivo', archivo); Object.entries(destino).forEach(([k, v]) => v && fd.append(k, v)); return reqForm(REH + '/fotos', fd) },
   salida: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('motivo', f.motivo); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('archivo', archivo); return reqForm(REH + '/salida', fd) },
+  venta: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('descuento_pct', f.descuento || '0'); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('cliente', f.cliente || ''); if (archivo) fd.append('archivo', archivo); return reqForm(REH + '/venta', fd) },
   documentoUrl: (id) => _blob('d' + id, `${REH}/documentos/${id}`),
   fotoBorrar: (id) => req(REH + '/fotos/' + id, { method: 'DELETE' }),
   fotoUrl: (id, mini = true) => _blob('r' + id + mini, `${REH}/fotos/${id}${mini ? '?mini=true' : ''}`),
