@@ -116,16 +116,9 @@ export const cerrarTarima = (idEntrega, idTarima, dims = {}) =>
     })
   })
 
-export const reabrirTarima = (idEntrega, idTarima) =>
-  req(`/api/entregas/${idEntrega}/tarimas/${idTarima}/reabrir`, { method: 'POST' })
 export const solicitarReaperturaTarima = (idEntrega, idTarima, motivo) =>
   req(`/api/entregas/${idEntrega}/tarimas/${idTarima}/solicitar-reapertura`, { method: 'POST', body: JSON.stringify({ motivo }) })
 
-export const actualizarDimensiones = (idEntrega, idTarima, dims) =>
-  req(`/api/entregas/${idEntrega}/tarimas/${idTarima}/dimensiones`, {
-    method: 'PATCH',
-    body: JSON.stringify(dims)
-  })
 
 export const agregarExtension = (idEntrega, idProducto, cantidad) =>
   req(`/api/entregas/${idEntrega}/productos/${idProducto}/extension`, {
@@ -186,7 +179,6 @@ export const ovLeer = (archivo) => { const fd = new FormData(); fd.append('archi
 export const ovCrear = (ov) => post('/api/ov', { ov })
 export const ovCrearConPdf = (ov, archivo) => { const fd = new FormData(); fd.append('ov', JSON.stringify(ov)); fd.append('archivo', archivo); return reqForm('/api/ov/con-pdf', fd) }
 export const ovSurtirSku = (id, codigo_norm, cantidad) => post(`/api/ov/${id}/surtido/sku`, { codigo_norm, cantidad })
-export const catUbicacion = (codigo, ubicacion) => req('/api/ov/catalogo/ubicacion', { method: 'PUT', body: JSON.stringify({ codigo, ubicacion }) })
 export const catUbicacionesImportar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/ov/catalogo/ubicaciones/importar', fd) }
 
 // -- fotos de evidencia (preparacion) --
@@ -213,7 +205,6 @@ export const fotosZip = async (ovId) => {
   return new Uint8Array(await res.arrayBuffer())
 }
 export const ovSurtirEscanear = (id, codigo, cantidad = 1) => post(`/api/ov/${id}/surtido/escanear`, { codigo, cantidad })
-export const ovSurtirLinea = (id, lid, cantidad) => post(`/api/ov/${id}/surtido/linea/${lid}`, { cantidad })
 export const ovSurtidoTerminar = (id, motivo) => post(`/api/ov/${id}/surtido/terminar`, { cantidad: 0, motivo })
 export const ovPrepIniciar = (id) => post(`/api/ov/${id}/preparacion/iniciar`)
 export const ovCajaNueva = (id) => post(`/api/ov/${id}/preparacion/cajas`)
@@ -255,7 +246,6 @@ export const ovAlertas = () => req('/api/ov-alertas')
 export const ovLugarPreparacion = (ovId, cuadrilla_id, conComplementos = false, motivo = '') => req(`/api/ov-cuadrillas/ov/${ovId}/preparacion`, { method: 'PUT', body: JSON.stringify({ cuadrilla_id: cuadrilla_id || null, con_complementos: conComplementos, motivo }) })
 export const cuadrillasListar = () => req('/api/ov-cuadrillas')
 export const cuadrillaGuardar = (id, b) => req(id ? `/api/ov-cuadrillas/${id}` : '/api/ov-cuadrillas', { method: id ? 'PUT' : 'POST', body: JSON.stringify(b) })
-export const cuadrillaBorrar = (id) => req(`/api/ov-cuadrillas/${id}`, { method: 'DELETE' })
 export const cuadrillasAplicar = () => req('/api/ov-cuadrillas/aplicar', { method: 'POST', body: '{}' })
 export const ovMoverCuadrilla = (ovId, cuadrilla_id, motivo = '') => req(`/api/ov-cuadrillas/ov/${ovId}`, { method: 'PUT', body: JSON.stringify({ cuadrilla_id: cuadrilla_id || null, motivo }) })
 export const asigTablero = () => req('/api/ov/asignacion/tablero')
@@ -378,7 +368,6 @@ export async function odooSesion() {
 }
 
 export const odooListarOVs = () => req('/api/odoo/ovs')
-export const odooBuscarOVs = (q) => req('/api/odoo/ovs/buscar?q=' + encodeURIComponent(q))
 
 export const odooCargarEntrega = (pickingIds) =>
   req('/api/odoo/entrega', { method: 'POST', body: JSON.stringify(pickingIds) })
@@ -436,45 +425,11 @@ export function formatearFecha(fechaStr, conHora = true) {
 }
 
 // ── ALMACEN (mapa de ubicaciones, surtido/inventario) ─────
-export const contarUbicaciones = () => req('/api/almacen/contar')
 
-export const listarUbicaciones = (params = {}) => {
-  const q = new URLSearchParams()
-  if (params.buscar) q.set('buscar', params.buscar)
-  if (params.bodega) q.set('bodega', params.bodega)
-  if (params.zona) q.set('zona', params.zona)
-  if (params.soloLibres) q.set('solo_libres', 'true')
-  if (params.soloOcupadas) q.set('solo_ocupadas', 'true')
-  if (params.soloConStock) q.set('solo_con_stock', 'true')
-  const qs = q.toString()
-  return req('/api/almacen/ubicaciones' + (qs ? `?${qs}` : ''))
-}
 
-export const mapaAlmacen = () => req('/api/almacen/mapa')
 
-export const buscarProductosOdoo = (buscar) =>
-  req('/api/almacen/productos-odoo?buscar=' + encodeURIComponent(buscar || ''))
 
-export const asignarProductoUbicacion = (codigo, body) =>
-  req(`/api/almacen/ubicaciones/${codigo}/asignar`, { method: 'POST', body: JSON.stringify(body) })
 
-export async function exportarUbicacionesCSV(params = {}) {
-  const q = new URLSearchParams()
-  if (params.bodega) q.set('bodega', params.bodega)
-  if (params.zona) q.set('zona', params.zona)
-  const qs = q.toString()
-  const res = await reqRaw('/api/almacen/exportar-csv' + (qs ? `?${qs}` : ''), {}, 'Error al exportar CSV')
-  if (!res) return
-  const blob = await res.blob()
-  const url = window.URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'ubicaciones_almacen.csv'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.URL.revokeObjectURL(url)
-}
 
 // -- gestion del catalogo de productos --
 export const catGestionListar = ({ buscar = '', filtro = 'todos', linea = '', pagina = 0 } = {}) =>
@@ -489,7 +444,6 @@ export const catAdicionalEditar = (id, body) => req(`/api/catalogo/gestion/adici
 // --- Catalogo: Odoo vs hoja, sincronizacion y exportacion ---
 export const catOdooComparar = ({ estado = 'diferencias', buscar = '', pagina = 0 } = {}) =>
   req(`/api/catalogo/gestion/odoo/comparar?estado=${estado}&buscar=${encodeURIComponent(buscar)}&pagina=${pagina}`)
-export const catOdooEstado = () => req('/api/catalogo/gestion/odoo/estado')
 export const catOdooSincronizar = () => req('/api/catalogo/gestion/odoo/sincronizar', { method: 'POST' })
 export const catOdooDiagnostico = (sku = '') => req(`/api/catalogo/gestion/odoo/diagnostico?sku=${encodeURIComponent(sku)}`)
 export const catExportar = async (tipo, incluir = 'faltantes') => {
@@ -520,7 +474,6 @@ export const reh = {
   csv: async (p) => { const r = await req(REH + p); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) },
   plantilla: async () => { const r = await reqRaw(REH + '/plantilla'); descargar('plantilla_relacion_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
 }
-export const rolInv = () => rolEn('inventario')
 export const nivelInv = () => ({ admin: 3, gerente: 3, auditor: 2, operador: 1 }[rolEn('inventario')] || 0)
 
 // ── Seguimiento para el cliente (liga publica por OV) ──
@@ -544,7 +497,6 @@ export const acoResumen = () => req('/api/acomodo/resumen')
 // -- recepcion y acomodo --
 export const acoSugerir = (sku, piezas, capas) => req(`/api/acomodo/sugerir?sku=${encodeURIComponent(sku)}&piezas=${piezas || 1}${capas ? '&capas=' + capas : ''}&maximo=8`)
 export const acoNivelGuardar = (b) => req('/api/acomodo/niveles', { method: 'PUT', body: JSON.stringify(b) })
-export const acoNivelQuitar = (b, r, n) => req(`/api/acomodo/niveles?bodega=${encodeURIComponent(b)}&rack=${encodeURIComponent(r)}&nivel=${encodeURIComponent(n)}`, { method: 'DELETE' })
 export const acoClasePoner = (sku, clase) => req(`/api/acomodo/clases/${encodeURIComponent(sku)}`, { method: 'PUT', body: JSON.stringify({ clase }) })
 export const recLista = (refrescar) => req('/api/recepcion/recibos' + (refrescar ? '?refrescar=true' : ''))
 export const recDetalle = (picking) => req('/api/recepcion/recibo?picking=' + encodeURIComponent(picking))
