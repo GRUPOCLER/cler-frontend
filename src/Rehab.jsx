@@ -306,7 +306,7 @@ function DetalleEquipo({ eq, gestor, toast, onClose, onCambio }) {
   const listo = f.motivo.trim().length >= 3 && (modo !== 'grado' || f.grado) && (modo !== 'ubicacion' || norm(f.escaneada).length >= 6)
   const activo = eq.estado === 'ubicado' || eq.estado === 'por_recibir' || eq.estado === 'faltante'
   return (
-    <Modal titulo={`${eq.folio} · ${eq.modelo || eq.descripcion}`} sub={eq.serie ? 'Serie ' + eq.serie : 'Sin serie'} onClose={onClose}
+    <Modal titulo={`${eq.folio} · ${eq.modelo || eq.descripcion}`} sub={(eq.serie ? 'Serie ' + eq.serie : 'Sin serie') + (eq.id_carga ? ' · ID ' + eq.id_carga : '')} onClose={onClose}
       footer={modo ? <><button className="btn-sec" onClick={() => setModo('')}>Volver</button><button className="btn-principal" disabled={!listo || ocupado} onClick={ir}>{modo === 'salida' ? 'Registrar salida' : 'Guardar'}</button></> : <button className="btn-sec" onClick={onClose}>Cerrar</button>}>
       <div className="aco-chips"><Grado g={eq.grado} /><EstadoChip e={eq.estado} />{eq.ubicacion && <span className="chip">{eq.ubicacion}</span>}{eq.tarima_nombre && <span className="chip">Tarima {eq.tarima_nombre}</span>}</div>
       {eq.condicion && <p>Condición: {eq.condicion}</p>}
@@ -446,12 +446,12 @@ function Cargar({ toast }) {
   }
   const importar = async () => {
     setOcupado(true)
-    try { const r = await reh.archivo(q(true), archivo); setHecho(r); setVista(null); setArchivo(null); toast(`Envío ${r.folio} cargado con ${r.equipos} equipos`, 'ok') } catch (er) { toast(er.message, 'error') } finally { setOcupado(false) }
+    try { const r = await reh.archivo(q(true), archivo); setHecho(r); setVista(null); setArchivo(null); toast(r.nuevos ? `Envío ${r.folio}: ${r.nuevos} nuevos` + (r.actualizados ? `, ${r.actualizados} actualizados` : '') : `${r.actualizados} equipo(s) actualizados, nada duplicado`, 'ok') } catch (er) { toast(er.message, 'error') } finally { setOcupado(false) }
   }
   return (
     <section className="panel">
       <div className="panel-titulo">Cargar la relación de Servicio y Garantía</div>
-      <div className="sub-pag">Servicio manda un Excel con los equipos de cada tarima. Al cargarlo, el almacén ya no captura modelo ni serie: solo confirma, califica y ubica. Acepto .xlsx y .csv; los encabezados pueden variar (Pallet, SKU, No. de serie, Clasificación...). Si la relación trae la columna Ubicación, al recibir la tarima ya aparece capturada y solo se confirma.</div>
+      <div className="sub-pag">Servicio manda un Excel con los equipos de cada tarima. Al cargarlo, el almacén ya no captura modelo ni serie: solo confirma, califica y ubica. Acepto .xlsx y .csv; los encabezados pueden variar (Pallet, SKU, No. de serie, Clasificación...). Si la relación trae la columna ID (recomendado), volver a cargar el archivo actualiza los equipos que aún no se reciben en lugar de duplicarlos; sin ID se usa la serie. Si la relación trae la columna Ubicación, al recibir la tarima ya aparece capturada y solo se confirma.</div>
       <div className="reh-fila">
         <button className="btn-sec" onClick={() => reh.plantilla().catch(e => toast(e.message, 'error'))}>Descargar plantilla</button>
         <label className="an-campo">Quién entrega (opcional)<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
@@ -460,17 +460,17 @@ function Cargar({ toast }) {
       {vista && (
         <div className="reh-vista">
           <div className="panel-titulo">Vista previa de {archivo && archivo.name}</div>
-          <div className="aco-chips"><span className="chip chip-ok">{nf(vista.equipos)} equipos</span><span className="chip">{vista.tarimas} tarimas</span><span className="chip">{vista.sueltos} sueltos</span>
+          <div className="aco-chips"><span className="chip chip-ok">{nf(vista.nuevos)} nuevos</span>{vista.actualizados > 0 && <span className="chip chip-warn">{nf(vista.actualizados)} se actualizan (mismo ID)</span>}{vista.ya_recibidos > 0 && <span className="chip">{nf(vista.ya_recibidos)} ya recibidos (no se tocan)</span>}<span className="chip">{vista.tarimas} tarimas</span><span className="chip">{vista.sueltos} sueltos</span>
             {vista.total_errores > 0 ? <span className="chip chip-mal">{vista.total_errores} fila(s) con error</span> : <span className="chip chip-ok">Sin errores</span>}</div>
           {vista.sin_columna.includes('serie') && <div className="ov-aviso">El archivo no trae columna de serie: los equipos se registrarán sin serie.</div>}
           {vista.total_errores > 0 && <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fila</th><th>Problema</th></tr></thead><tbody>{vista.errores.map(e => <tr key={e.fila}><td>{e.fila}</td><td>{e.motivo}</td></tr>)}</tbody></table>
             <p className="sub-pag">Corrige esas filas en el Excel y vuelve a elegirlo. No se carga nada hasta que no haya errores.</p></div>}
-          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Serie</th><th>Referencia</th><th>Grado propuesto</th><th>Ubicación</th><th>Cant.</th></tr></thead>
-            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.serie || '-'}</td><td>{m.referencia}</td><td>{m.grado || '-'}</td><td>{m.ubicacion || '-'}</td><td>{m.cantidad}</td></tr>)}</tbody></table></div>
-          <div className="aco-barra"><button className="btn-principal aco-grande" disabled={vista.total_errores > 0 || ocupado} onClick={importar}>{ocupado ? 'Cargando...' : `Cargar ${vista.equipos} equipos`}</button></div>
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Acción</th><th>ID</th><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Serie</th><th>Referencia</th><th>Grado propuesto</th><th>Ubicación</th><th>Cant.</th></tr></thead>
+            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.accion === 'nuevo' ? 'Nuevo' : m.accion === 'actualizar' ? 'Actualiza' : 'Ya recibido'}</td><td className="an-nota">{m.clave}</td><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.serie || '-'}</td><td>{m.referencia}</td><td>{m.grado || '-'}</td><td>{m.ubicacion || '-'}</td><td>{m.cantidad}</td></tr>)}</tbody></table></div>
+          <div className="aco-barra"><button className="btn-principal aco-grande" disabled={vista.total_errores > 0 || ocupado || (!vista.nuevos && !vista.actualizados)} onClick={importar}>{ocupado ? 'Cargando...' : (vista.nuevos || vista.actualizados) ? `Cargar ${vista.nuevos} nuevos` + (vista.actualizados ? ` y actualizar ${vista.actualizados}` : '') : 'Nada que cargar'}</button></div>
         </div>
       )}
-      {hecho && <div className="ov-aviso" role="status">Se creó el envío {hecho.folio}. Ya aparece en Por recibir.</div>}
+      {hecho && <div className="ov-aviso" role="status">{hecho.folio ? `Se creó el envío ${hecho.folio}` + (hecho.actualizados ? ` y se actualizaron ${hecho.actualizados} equipos` : '') + '. Ya aparece en Por recibir.' : `Se actualizaron ${hecho.actualizados} equipos que ya estaban cargados. No se duplicó nada.`}</div>}
     </section>
   )
 }
