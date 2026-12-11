@@ -243,7 +243,7 @@ function AltaManual({ toast, onListo, onVolver }) {
   const set = (i, k, v) => setFilas(f => f.map((x, j) => j === i ? { ...x, [k]: v } : x))
   const gradoRef = peor(filas.map(f => f.grado))
   const esp = bulto === 'tarima' ? 1 : filas.reduce((a, f) => a + (f.serie ? 1 : Math.max(1, Number(f.cantidad) || 1)), 0)
-  const okFilas = filas.every(f => (f.modelo.trim() || f.descripcion.trim()) && f.grado) 
+  const okFilas = filas.every(f => (f.modelo.trim() || f.descripcion.trim()) && f.grado) && !!orig.unidad_negocio 
   const ir = async () => {
     setOcupado(true)
     try { const r = await reh.post('/equipos', { bulto, tarima, entrega, ...orig, equipos: filas, escaneada: ub.escaneada, motivo: ub.motivo }); toast(`${r.creados} equipo(s) ubicados en ${r.ubicacion}`, 'ok'); onListo() }
@@ -260,7 +260,7 @@ function AltaManual({ toast, onListo, onVolver }) {
         <label className="an-campo">Quién entrega<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
       </div>
       <div className="reh-fila">
-        <label className="an-campo">Unidad de negocio dueña (opcional, se puede asignar después)<select className="inp" value={orig.unidad_negocio} onChange={e => setOrig(o => ({ ...o, unidad_negocio: e.target.value }))}><option value="">Sin asignar</option>{UNIDADES.map(u => <option key={u}>{u}</option>)}</select></label>
+        <label className="an-campo">Unidad de negocio dueña (sociedad)<select className="inp" value={orig.unidad_negocio} onChange={e => setOrig(o => ({ ...o, unidad_negocio: e.target.value }))}><option value="">Elige</option>{UNIDADES.map(u => <option key={u}>{u}</option>)}</select></label>
       </div>
       {filas.map((f, i) => (
         <div key={i} className="reh-equipo">
@@ -634,6 +634,85 @@ function Venta({ toast, puedeCancelar }) {
   )
 }
 
+
+// ---------- equipos cargados sin sociedad: Servicio y Garantía los completa (sin sociedad no se puede vender) ----------
+function SinSociedad({ toast, onCambio }) {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [sel, setSel] = useState({})
+  const [un, setUn] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const cargar = useCallback(() => { setSel({}); reh.get('/equipos?sin_sociedad=true&limite=1000').then(r => setD(r.equipos)).catch(e => setErr(e.message)) }, [])
+  useEffect(() => { cargar() }, [cargar])
+  const grupos = useMemo(() => {
+    const m = new Map()
+    ;(d || []).forEach(e => { const k = e.tarima || 'S' + e.id; if (!m.has(k)) m.set(k, { k, tarima: e.tarima_nombre, eqs: [] }); m.get(k).eqs.push(e) })
+    return [...m.values()]
+  }, [d])
+  if (err) return <Err t={err} />
+  if (!d) return <Cargando />
+  const ids = grupos.filter(g => sel[g.k]).flatMap(g => g.eqs.map(e => e.id))
+  const asignar = async () => {
+    setOcupado(true)
+    try { const r = await reh.put('/unidad', { ids, unidad: un }); toast(`Sociedad ${un} asignada a ${r.actualizados} equipo(s)`, 'ok'); cargar(); onCambio && onCambio() } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  return (
+    <section className="panel">
+      <div className="panel-titulo">Equipos sin sociedad</div>
+      <div className="sub-pag">Estos equipos se cargaron sin unidad de negocio. Servicio y Garantía debe asignarla: mientras no la tengan no se pueden vender. La sociedad se asigna a la tarima completa (una tarima no mezcla sociedades).</div>
+      {grupos.length === 0 ? <p className="sub-pag">No hay equipos pendientes: todo tiene sociedad.</p> : (
+        <>
+          <div className="reh-fila">
+            <select className="inp" value={un} onChange={e => setUn(e.target.value)} aria-label="Sociedad"><option value="">Elige la sociedad</option>{UNIDADES.map(u => <option key={u}>{u}</option>)}</select>
+            <button className="btn-principal" disabled={!un || !ids.length || ocupado} onClick={asignar}>{ocupado ? 'Guardando...' : `Asignar a ${ids.length} equipo(s)`}</button>
+            <button className="btn-sec" onClick={() => setSel(Object.fromEntries(grupos.map(g => [g.k, true])))}>Elegir todo</button>
+          </div>
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th></th><th>Tarima</th><th>Equipos</th><th>Contenido</th></tr></thead>
+            <tbody>{grupos.map(g => (
+              <tr key={g.k}><td><input type="checkbox" checked={!!sel[g.k]} onChange={() => setSel(x => ({ ...x, [g.k]: !x[g.k] }))} aria-label={'Elegir ' + (g.tarima || g.eqs[0].folio)} /></td>
+                <td className="an-folio">{g.tarima || 'Suelto ' + g.eqs[0].folio}</td><td>{nf(g.eqs.length)}</td>
+                <td>{[...new Set(g.eqs.map(e => e.modelo || e.descripcion))].slice(0, 5).join(', ')}{new Set(g.eqs.map(e => e.modelo || e.descripcion)).size > 5 ? '...' : ''}</td></tr>))}</tbody></table></div>
+        </>
+      )}
+    </section>
+  )
+}
+
+// ---------- bitácora: quién hizo qué, cuándo y sobre qué equipo ----------
+const ACCIONES_BIT = { '': 'Todo', PRECARGA: 'Carga de Servicio', RECARGA: 'Recarga', UBICADO: 'Recepción y ubicación', ALTA: 'Alta manual', FALTANTE: 'Faltante', GRADO: 'Cambio de grado', REUBICA: 'Cambio de ubicación',
+  VALIDADO: 'Validado', DIFERENCIA: 'Diferencia', REVALIDAR: 'Revalidar', SOCIEDAD: 'Sociedad', VENTA: 'Venta', CANCELAR_VENTA: 'Venta cancelada', SALIDA: 'Salida', PRECIOS: 'Precios', IMPORTA: 'Archivo cargado', FOTO: 'Fotos' }
+function Bitacora({ toast }) {
+  const [f, setF] = useState({ accion: '', usuario: '', q: '', desde: '', hasta: '' })
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const qs = () => new URLSearchParams(Object.fromEntries(Object.entries(f).filter(([, v]) => v))).toString()
+  useEffect(() => { const t = setTimeout(() => reh.get('/bitacora?' + qs()).then(r => { setD(r.registros); setErr('') }).catch(e => setErr(e.message)), 300); return () => clearTimeout(t) }, [f]) // eslint-disable-line
+  const set = (k, v) => setF(x => ({ ...x, [k]: v }))
+  if (err) return <Err t={err} />
+  return (
+    <section className="panel">
+      <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Bitácora de Rehabilitados</div>
+        <button className="btn-sec" onClick={() => reh.csv('/bitacora/exportar?' + qs()).catch(e => toast(e.message, 'error'))}>Descargar CSV</button></div>
+      <div className="sub-pag">Registro de cada movimiento: cargas, recepciones, cambios de grado, ubicación o sociedad, validaciones, precios, ventas, cancelaciones y salidas, con quién lo hizo y cuándo.</div>
+      <div className="reh-fila">
+        <select className="inp" value={f.accion} onChange={e => set('accion', e.target.value)} aria-label="Tipo de movimiento">{Object.entries(ACCIONES_BIT).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+        <input className="inp" placeholder="Usuario" value={f.usuario} onChange={e => set('usuario', e.target.value)} aria-label="Usuario" />
+        <input className="inp" placeholder="Buscar equipo, modelo, tarima, folio..." value={f.q} onChange={e => set('q', e.target.value)} aria-label="Buscar" />
+        <label className="an-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>Desde<input className="inp" type="date" value={f.desde} onChange={e => set('desde', e.target.value)} /></label>
+        <label className="an-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>Hasta<input className="inp" type="date" value={f.hasta} onChange={e => set('hasta', e.target.value)} /></label>
+      </div>
+      {!d ? <Cargando /> : (
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fecha</th><th>Usuario</th><th>Movimiento</th><th>Equipo</th><th>Tarima</th><th>Sociedad</th><th>Detalle</th></tr></thead>
+          <tbody>
+            {d.map((r, i) => <tr key={i}><td>{fh(r.fecha)}</td><td>{r.usuario}</td><td><span className="chip">{ACCIONES_BIT[r.accion] || r.accion}</span></td><td className="an-folio">{r.equipo}{r.modelo ? ' · ' + r.modelo : ''}</td><td>{r.tarima || '-'}</td><td>{r.sociedad || '-'}</td><td>{r.detalle}</td></tr>)}
+            {d.length === 0 && <tr><td colSpan="7" className="an-nota">No hay movimientos con esos filtros.</td></tr>}
+          </tbody></table></div>
+      )}
+      {d && d.length >= 500 && <div className="an-nota">Se muestran los 500 más recientes; afina los filtros o descarga el CSV (hasta 2000).</div>}
+    </section>
+  )
+}
+
 // ---------- inventario ----------
 function Inventario({ toast, puedeAlm, puedeSoc, esAdmin }) {
   const [res, setRes] = useState(null)
@@ -710,7 +789,7 @@ function Cargar({ toast }) {
   return (
     <section className="panel">
       <div className="panel-titulo">Cargar la relación de Servicio y Garantía</div>
-      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima) y, si ya la tienes, la unidad de negocio (opcional: se puede asignar después, pero sin ella no se puede vender; una tarima no puede mezclar sociedades). Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
+      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima) y la unidad de negocio (sociedad dueña, obligatoria: sin ella no se puede vender; una tarima no puede mezclar sociedades). Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
       <div className="reh-fila">
         <button className="btn-sec" onClick={() => reh.plantilla().catch(e => toast(e.message, 'error'))}>Descargar plantilla</button>
         <label className="an-campo">Quién entrega (opcional)<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
@@ -784,15 +863,18 @@ export default function Rehab({ toast }) {
   const puedeCom = admin || rol === 'comercial' || rol === 'gerente_comercial'
   const puedeAud = admin || rol === 'auditor'
   const [pend, setPend] = useState(null)
-  const contar = useCallback(() => { if (puedeAud || puedeAlm) reh.get('/resumen').then(r => setPend((r.por_validar || 0) + (r.con_diferencia || 0))).catch(() => {}) }, [puedeAud, puedeAlm])
+  const [sinSoc, setSinSoc] = useState(0)
+  const contar = useCallback(() => { if (puedeAud || puedeAlm || puedeSY) reh.get('/resumen').then(r => { setPend((r.por_validar || 0) + (r.con_diferencia || 0)); setSinSoc(r.sin_sociedad || 0) }).catch(() => {}) }, [puedeAud, puedeAlm, puedeSY])
   useEffect(() => { contar() }, [contar])
   const tabs = [
     ...(puedeSY ? [['cargar', 'Cargar relación']] : []),
+    ...(puedeSY && sinSoc > 0 ? [['sinsoc', `Sin sociedad (${sinSoc})`]] : []),
     ...(puedeAud || puedeAlm ? [['validacion', 'Validación' + (pend ? ` (${pend})` : '')]] : []),
     ...(rol === 'auditor' ? [] : [['recibir', puedeAlm ? 'Por recibir' : 'Envíos']]),
     ['inventario', puedeCom && !puedeAlm ? 'Stock' : 'Inventario'],
     ...(puedeCom || puedeAlm ? [['precios', 'Lista de precios']] : []),
     ...(puedeCom || puedeAlm || puedeSY ? [['venta', 'Venta']] : []),
+    ...(admin || rol === 'gerente_comercial' || rol === 'auditor' ? [['bitacora', 'Bitácora']] : []),
   ]
   const [t, setT] = useState(rol === 'auditor' ? 'validacion' : puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'recibir' : 'inventario')
   return (
@@ -801,7 +883,9 @@ export default function Rehab({ toast }) {
       <div className="seg-ctl reh-tabs" role="tablist">{tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={t === k} className={'seg-btn' + (t === k ? ' on' : '')} onClick={() => setT(k)}>{x}</button>)}</div>
       {t === 'validacion' ? <Validacion toast={toast} puedeAud={puedeAud} onCambio={contar} />
         : t === 'recibir' ? <PorRecibir toast={toast} puedeRecibir={puedeAlm} />
-        : t === 'inventario' ? <Inventario toast={toast} puedeAlm={puedeAlm} puedeSoc={admin || puedeSY || puedeAlm} esAdmin={admin} />
+        : t === 'inventario' ? <Inventario toast={toast} puedeAlm={puedeAlm} puedeSoc={admin || puedeSY} esAdmin={admin} />
+        : t === 'sinsoc' ? <SinSociedad toast={toast} onCambio={contar} />
+        : t === 'bitacora' ? <Bitacora toast={toast} />
         : t === 'venta' ? <Venta toast={toast} puedeCancelar={admin || rol === 'gerente_comercial'} />
         : t === 'precios' ? <Precios toast={toast} puedeEditar={puedeCom} />
         : <Cargar toast={toast} />}
