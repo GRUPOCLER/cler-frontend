@@ -328,6 +328,58 @@ function DetalleEquipo({ eq, gestor, toast, onClose, onCambio }) {
   )
 }
 
+// ---------- lista de precios (Comercial): codigo, descripcion de Odoo, cantidad, clasificacion y precio de venta ----------
+function Precios({ toast, gestor }) {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [grado, setGrado] = useState('')
+  const [ed, setEd] = useState({})        // cambios sin guardar: "codigo|grado" -> texto
+  const [ocupado, setOcupado] = useState(false)
+  const cargar = useCallback(() => reh.get('/lista-precios?grado=' + encodeURIComponent(grado)).then(x => { setD(x); setEd({}) }).catch(e => setErr(e.message)), [grado])
+  useEffect(() => { cargar() }, [cargar])
+  if (err) return <Err t={err} />
+  if (!d) return <Cargando />
+  const k = (f) => f.codigo + '|' + f.clasificacion
+  const cambios = Object.keys(ed).length
+  const guardar = async () => {
+    setOcupado(true)
+    try {
+      const items = d.filas.filter(f => ed[k(f)] !== undefined).map(f => ({ codigo: f.codigo, clasificacion: f.clasificacion, precio: ed[k(f)] }))
+      const r = await reh.put('/precios', { items }); toast(`${r.guardados} precio(s) guardados`, 'ok'); cargar()
+    } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  const importar = async (e) => {
+    const a = e.target.files[0]; e.target.value = ''
+    if (!a) return
+    try { const r = await reh.archivo('/precios/importar', a); toast(`${r.guardados} precio(s) cargados`, 'ok'); cargar() } catch (x) { toast(x.message, 'error') }
+  }
+  return (
+    <section className="panel">
+      <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Lista de precios de rehabilitados</div>
+        <span className="ov-acc">
+          <button className="btn-sec" onClick={() => reh.listaPrecios(grado).catch(e => toast(e.message, 'error'))}>Descargar Excel</button>
+          {gestor && <label className="btn-sec" style={{ cursor: 'pointer' }}>Cargar Excel con precios<input type="file" accept=".xlsx" hidden onChange={importar} /></label>}
+        </span></div>
+      <div className="sub-pag">Equipos que hay en almacén, por código y clasificación. Captura el precio de venta aquí o descarga el Excel, llénalo y cárgalo de nuevo.</div>
+      {!d.odoo_conectado && <div className="ov-aviso">Sin conexión a Odoo: las descripciones son las de la relación de Servicio.</div>}
+      {d.odoo_conectado && d.sin_odoo > 0 && <div className="ov-aviso">{d.sin_odoo} código(s) no se encontraron en Odoo (se muestra la descripción de Servicio, marcada con *). Revisa que el modelo coincida con la clave del producto en Odoo.</div>}
+      <div className="reh-fila">
+        <select className="inp" value={grado} onChange={e => setGrado(e.target.value)} aria-label="Clasificación"><option value="">Todas las clasificaciones</option>{GRADOS.map(g => <option key={g} value={g}>Grado {g}</option>)}</select>
+        <span className="an-nota">{d.filas.length} renglones · {d.sin_precio} sin precio</span>
+        {gestor && <button className="btn-principal" disabled={!cambios || ocupado} onClick={guardar}>{cambios ? `Guardar ${cambios} cambio(s)` : 'Sin cambios'}</button>}
+      </div>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Clasificación</th><th>Precio de venta</th></tr></thead>
+        <tbody>
+          {d.filas.map(f => (
+            <tr key={k(f)}><td className="an-folio">{f.codigo}</td><td>{f.descripcion}{!f.en_odoo && d.odoo_conectado ? ' *' : ''}</td><td>{nf(f.cantidad)}</td><td><Grado g={f.clasificacion} /></td>
+              <td>{gestor ? <input className="inp" inputMode="decimal" style={{ width: 130 }} placeholder="$ 0.00" aria-label={'Precio de ' + f.codigo} value={ed[k(f)] !== undefined ? ed[k(f)] : (f.precio ?? '')} onChange={e => setEd(x => ({ ...x, [k(f)]: e.target.value }))} /> : (f.precio != null ? '$ ' + nf(f.precio) : '-')}</td></tr>
+          ))}
+          {d.filas.length === 0 && <tr><td colSpan="5" className="an-nota">No hay equipos con código de modelo en almacén.</td></tr>}
+        </tbody></table></div>
+    </section>
+  )
+}
+
 // ---------- inventario ----------
 function Inventario({ toast, gestor }) {
   const [res, setRes] = useState(null)
@@ -347,7 +399,7 @@ function Inventario({ toast, gestor }) {
   if (err) return <Err t={err} />
   return (
     <section className="panel">
-      <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Equipos rehabilitados en almacén</div><span className="ov-acc"><button className="btn-sec" onClick={() => reh.listaComercial(grado).catch(e => toast(e.message, 'error'))} title="Excel con grado, condición, fecha, fotos y columna de precio vacía">Lista para Comercial</button><button className="btn-sec" onClick={() => reh.csv('/exportar').catch(e => toast(e.message, 'error'))}>Descargar CSV</button></span></div>
+      <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Equipos rehabilitados en almacén</div><button className="btn-sec" onClick={() => reh.csv('/exportar').catch(e => toast(e.message, 'error'))}>Descargar CSV</button></div>
       {res && (
         <div className="aco-kpis">
           <div className="aco-kpi"><span className="an-nota">En almacén</span><b>{nf(res.ubicados)}</b><span className="an-nota">{res.dias_promedio != null ? res.dias_promedio + ' días en promedio' : 'sin equipos'}</span></div>
@@ -426,11 +478,11 @@ function Cargar({ toast }) {
 // ---------- contenedor ----------
 export default function Rehab({ toast, gestor }) {
   const [t, setT] = useState('recibir')
-  const tabs = [['recibir', 'Por recibir'], ['inventario', 'Inventario'], ...(gestor ? [['cargar', 'Cargar relación']] : [])]
+  const tabs = [['recibir', 'Por recibir'], ['inventario', 'Inventario'], ['precios', 'Lista de precios'], ...(gestor ? [['cargar', 'Cargar relación']] : [])]
   return (
     <div>
       <div className="seg-ctl reh-tabs" role="tablist">{tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={t === k} className={'seg-btn' + (t === k ? ' on' : '')} onClick={() => setT(k)}>{x}</button>)}</div>
-      {t === 'recibir' ? <PorRecibir toast={toast} gestor={gestor} /> : t === 'inventario' ? <Inventario toast={toast} gestor={gestor} /> : <Cargar toast={toast} />}
+      {t === 'recibir' ? <PorRecibir toast={toast} gestor={gestor} /> : t === 'inventario' ? <Inventario toast={toast} gestor={gestor} /> : t === 'precios' ? <Precios toast={toast} gestor={gestor} /> : <Cargar toast={toast} />}
     </div>
   )
 }
