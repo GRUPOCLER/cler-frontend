@@ -494,6 +494,7 @@ function Precios({ toast, puedeEditar }) {
 function Venta({ toast, puedeCancelar }) {
   const [canc, setCanc] = useState(null)
   const [motivoC, setMotivoC] = useState('')
+  const [abiertas, setAbiertas] = useState({})
   const [d, setD] = useState(null)
   const [hist, setHist] = useState([])
   const [err, setErr] = useState('')
@@ -547,12 +548,25 @@ function Venta({ toast, puedeCancelar }) {
         </div>
         <div className="lista-scroll" style={{ maxHeight: 360 }}>
           {modo === 'tarima' ? (
-            <table className="tabla"><thead><tr><th></th><th>Tarima</th><th>Equipos</th><th>Valor de lista</th></tr></thead>
+            <table className="tabla"><thead><tr><th></th><th>Tarima</th><th>Equipos</th><th>Valor de lista</th><th>Descuento</th><th>Total</th></tr></thead>
               <tbody>
-                {tarFil.map(t => { const todos = t.eqs.every(e => sel[e.id]); return (
-                  <tr key={t.tarima || '_'}><td><input type="checkbox" checked={todos} onChange={() => toggleTarima(t)} aria-label={'Elegir ' + (t.tarima || 'sin tarima')} /></td>
-                    <td className="an-folio">{t.tarima || 'Sin tarima'}</td><td>{nf(t.eqs.length)}</td><td>{mx(t.valor)}{t.sinPrecio > 0 && <span className="an-nota"> · {t.sinPrecio} sin precio</span>}</td></tr>) })}
-                {tarFil.length === 0 && <tr><td colSpan="4" className="an-nota">No hay tarimas validadas disponibles.</td></tr>}
+                {tarFil.map(t => {
+                  const todos = t.eqs.every(e => sel[e.id]); const k = t.tarima || '_'; const ab = !!abiertas[k]
+                  const piezas = Object.values(t.eqs.reduce((m, e) => { const c = e.modelo + '|' + e.grado; (m[c] = m[c] || { modelo: e.modelo, descripcion: e.descripcion, grado: e.grado, precio: e.precio_lista, n: 0 }).n++; return m }, {}))
+                  const nombre = t.tarima || 'Sin tarima'
+                  return (
+                    <React.Fragment key={k}>
+                      <tr><td><input type="checkbox" checked={todos} onChange={() => toggleTarima(t)} aria-label={'Elegir ' + nombre} /></td>
+                        <td className="an-folio"><button className="btn-sec" aria-expanded={ab} onClick={() => setAbiertas(a => ({ ...a, [k]: !a[k] }))}>{ab ? '▾' : '▸'} {nombre}</button></td>
+                        <td>{nf(t.eqs.length)}</td><td>{mx(t.valor)}{t.sinPrecio > 0 && <span className="an-nota"> · {t.sinPrecio} sin precio</span>}</td>
+                        <td>{dsc > 0 ? `${dsc}% (−${mx(t.valor * dsc / 100)})` : '-'}</td><td><b>{mx(t.valor * (1 - dsc / 100))}</b></td></tr>
+                      {ab && <tr><td></td><td colSpan="5">
+                        <div className="an-nota"><b>{nombre}</b> conformada por {nf(t.eqs.length)} equipo(s), valor de lista {mx(t.valor)}{dsc > 0 ? `, con descuento de ${dsc}% queda en ${mx(t.valor * (1 - dsc / 100))}` : ''}</div>
+                        <table className="tabla"><thead><tr><th>Cant.</th><th>Código</th><th>Descripción</th><th>Grado</th><th>Precio unitario</th><th>Subtotal</th></tr></thead>
+                          <tbody>{piezas.map(c => <tr key={c.modelo + c.grado}><td>{c.n}</td><td className="an-folio">{c.modelo}</td><td>{c.descripcion}</td><td><Grado g={c.grado} /></td>
+                            <td>{c.precio != null ? mx(c.precio) : <span className="an-nota">sin precio</span>}</td><td>{c.precio != null ? mx(c.precio * c.n) : '-'}</td></tr>)}</tbody></table></td></tr>}
+                    </React.Fragment>) })}
+                {tarFil.length === 0 && <tr><td colSpan="6" className="an-nota">No hay tarimas validadas disponibles.</td></tr>}
               </tbody></table>
           ) : (
             <table className="tabla"><thead><tr><th></th><th>Folio</th><th>Tarima</th><th>Código</th><th>Descripción</th><th>Grado</th><th>Precio de lista</th></tr></thead>
