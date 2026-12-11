@@ -243,7 +243,7 @@ function AltaManual({ toast, onListo, onVolver }) {
   const set = (i, k, v) => setFilas(f => f.map((x, j) => j === i ? { ...x, [k]: v } : x))
   const gradoRef = peor(filas.map(f => f.grado))
   const esp = bulto === 'tarima' ? 1 : filas.reduce((a, f) => a + (f.serie ? 1 : Math.max(1, Number(f.cantidad) || 1)), 0)
-  const okFilas = filas.every(f => (f.modelo.trim() || f.descripcion.trim()) && f.grado) && orig.unidad_negocio
+  const okFilas = filas.every(f => (f.modelo.trim() || f.descripcion.trim()) && f.grado) 
   const ir = async () => {
     setOcupado(true)
     try { const r = await reh.post('/equipos', { bulto, tarima, entrega, ...orig, equipos: filas, escaneada: ub.escaneada, motivo: ub.motivo }); toast(`${r.creados} equipo(s) ubicados en ${r.ubicacion}`, 'ok'); onListo() }
@@ -260,7 +260,7 @@ function AltaManual({ toast, onListo, onVolver }) {
         <label className="an-campo">Quién entrega<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
       </div>
       <div className="reh-fila">
-        <label className="an-campo">Unidad de negocio dueña<select className="inp" value={orig.unidad_negocio} onChange={e => setOrig(o => ({ ...o, unidad_negocio: e.target.value }))}><option value="">Elige</option>{UNIDADES.map(u => <option key={u}>{u}</option>)}</select></label>
+        <label className="an-campo">Unidad de negocio dueña (opcional, se puede asignar después)<select className="inp" value={orig.unidad_negocio} onChange={e => setOrig(o => ({ ...o, unidad_negocio: e.target.value }))}><option value="">Sin asignar</option>{UNIDADES.map(u => <option key={u}>{u}</option>)}</select></label>
       </div>
       {filas.map((f, i) => (
         <div key={i} className="reh-equipo">
@@ -344,7 +344,8 @@ function SalidaModal({ equipos, toast, onClose, onListo }) {
 }
 
 // ---------- detalle de un equipo (datos de origen, historial y acciones del jefe de almacen) ----------
-function DetalleEquipo({ eq, puedeAlm, toast, onClose, onCambio }) {
+function DetalleEquipo({ eq, puedeAlm, puedeSoc, esAdmin, toast, onClose, onCambio }) {
+  const [soc, setSoc] = useState('')
   const [h, setH] = useState(null)
   const [modo, setModo] = useState('')
   const [salida, setSalida] = useState(false)
@@ -360,6 +361,10 @@ function DetalleEquipo({ eq, puedeAlm, toast, onClose, onCambio }) {
       toast('Listo', 'ok'); onCambio(); onClose()
     } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
   }
+  const asignarSoc = async () => {
+    setOcupado(true)
+    try { const r = await reh.put('/unidad', { ids: [eq.id], unidad: soc }); toast(`Sociedad ${soc} asignada a ${r.actualizados} equipo(s)${eq.tarima ? ' de la tarima' : ''}`, 'ok'); onCambio(); onClose() } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
   const verDoc = async () => window.open(await reh.documentoUrl(eq.salida_doc_id), '_blank')
   const listo = f.motivo.trim().length >= 3 && (modo !== 'grado' || f.grado) && (modo !== 'ubicacion' || norm(f.escaneada).length >= 6)
   const activo = eq.estado === 'ubicado' || eq.estado === 'por_recibir' || eq.estado === 'faltante'
@@ -368,6 +373,7 @@ function DetalleEquipo({ eq, puedeAlm, toast, onClose, onCambio }) {
     <Modal titulo={`${eq.folio} · ${eq.modelo || eq.descripcion}`} sub={(eq.serie ? 'Serie ' + eq.serie + ' · ' : '') + 'ID ' + eq.folio} onClose={onClose}
       footer={modo ? <><button className="btn-sec" onClick={() => setModo('')}>Volver</button><button className="btn-principal" disabled={!listo || ocupado} onClick={ir}>Guardar</button></> : <button className="btn-sec" onClick={onClose}>Cerrar</button>}>
       <div className="aco-chips"><Grado g={eq.grado} /><EstadoChip e={eq.estado} />{eq.ubicacion && <span className="chip">{eq.ubicacion}</span>}{eq.tarima_nombre && <span className="chip">Tarima {eq.tarima_nombre}</span>}{eq.unidad_negocio && <span className="chip chip-raiker">{eq.unidad_negocio}</span>}</div>
+      {!modo && puedeSoc && eq.estado !== 'salido' && (!eq.unidad_negocio || esAdmin) && <div className="reh-fila"><label className="an-campo">{eq.unidad_negocio ? 'Cambiar sociedad' : 'Asignar sociedad'}{eq.tarima ? ' (aplica a toda la tarima)' : ''}<select className="inp" value={soc} onChange={e => setSoc(e.target.value)}><option value="">Elige</option>{UNIDADES.filter(u => u !== eq.unidad_negocio).map(u => <option key={u}>{u}</option>)}</select></label><button className="btn-sec" disabled={!soc || ocupado} onClick={asignarSoc}>Guardar sociedad</button></div>}
       {eq.origen_tipo && <p className="an-nota">Origen: {eq.origen_tipo_txt} · folio {eq.origen_folio}</p>}
       {eq.condicion && <p>Observaciones: {eq.condicion}</p>}
       {eq.validacion && <p className="an-nota"><ValChip v={eq.validacion} /> {eq.validado_por ? `por ${eq.validado_por} · ${fh(eq.validado_en)}` : 'Aún no lo valida un auditor: no se puede vender ni dar salida.'}{eq.validacion_nota ? ' · ' + eq.validacion_nota : ''}</p>}
@@ -441,7 +447,7 @@ function PreciosCodigo({ toast, puedeEditar }) {
 }
 
 const socs = (arr) => [...new Set(arr.map(x => x.unidad_negocio || x.unidad).filter(Boolean))]
-const Soc = ({ arr }) => { const l = socs(arr); return l.length ? <span className="chip chip-raiker" title="Sociedad dueña">{l.join(' / ')}</span> : null }
+const Soc = ({ arr }) => { const l = socs(arr); return l.length ? <span className="chip chip-raiker" title="Sociedad dueña">{l.join(' / ')}</span> : arr.length ? <span className="chip chip-warn" title="Se asigna después; sin ella no se puede vender">Sin sociedad</span> : null }
 const mx = (n) => '$ ' + new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0)
 const pct = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : Math.min(100, Math.max(0, n)) }
 
@@ -530,7 +536,8 @@ function Venta({ toast, puedeCancelar }) {
   const toggleTarima = (t) => { const todos = t.eqs.every(e => sel[e.id]); setSel(s => { const n = { ...s }; t.eqs.forEach(e => { if (todos) delete n[e.id]; else n[e.id] = true }); return n }) }
   const toggleEq = (e) => setSel(s => { const n = { ...s }; if (n[e.id]) delete n[e.id]; else n[e.id] = true; return n })
   const sociedades = socs(elegidos)
-  const listo = elegidos.length > 0 && f.folio.trim().length >= 2 && sinPrecio.length === 0 && sociedades.length <= 1
+  const sinSoc = elegidos.filter(e => !e.unidad)
+  const listo = elegidos.length > 0 && f.folio.trim().length >= 2 && sinPrecio.length === 0 && sociedades.length <= 1 && sinSoc.length === 0
   const vender = async () => {
     setOcupado(true)
     try {
@@ -598,6 +605,7 @@ function Venta({ toast, puedeCancelar }) {
         </div>
         <div className="an-nota">{elegidos.length} equipo(s) · lista {mx(lis)}{dsc > 0 ? ` · descuento ${dsc}% (−${mx(lis - fin)})` : ''} · <b>total {mx(fin)}</b></div>
         {sociedades.length > 1 && <div className="ov-aviso ov-aviso--mal">Elegiste productos de {sociedades.join(' y ')}: una factura o nota es de una sola sociedad. Registra una venta por sociedad.</div>}
+        {sinSoc.length > 0 && <div className="ov-aviso ov-aviso--mal">{sinSoc.length} equipo(s) no tienen sociedad asignada. Asígnala en Inventario (detalle del equipo) antes de venderlos.</div>}
         {sociedades.length === 1 && <div className="an-nota">Sociedad de la venta: <b>{sociedades[0]}</b></div>}
         {sinPrecio.length > 0 && <div className="ov-aviso ov-aviso--mal">{sinPrecio.length} equipo(s) no tienen precio de lista; Comercial debe capturarlo en Lista de precios antes de venderlos.</div>}
         <div className="reh-fila"><button className="btn-principal" disabled={!listo || ocupado} onClick={vender}>{ocupado ? 'Guardando...' : 'Registrar venta y dar de baja'}</button></div>
@@ -627,7 +635,7 @@ function Venta({ toast, puedeCancelar }) {
 }
 
 // ---------- inventario ----------
-function Inventario({ toast, puedeAlm }) {
+function Inventario({ toast, puedeAlm, puedeSoc, esAdmin }) {
   const [res, setRes] = useState(null)
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
@@ -669,14 +677,14 @@ function Inventario({ toast, puedeAlm }) {
         <div className="lista-scroll"><table className="tabla"><thead><tr>{puedeAlm && estado === 'ubicado' && <th />}<th>Folio</th><th>Modelo</th><th>Unidad</th><th>Tarima</th><th>Fecha de carga</th><th>Grado</th><th>Estado</th><th>Ubicación</th><th>Días</th><th /></tr></thead>
           <tbody>
             {d.equipos.map(e => (
-              <tr key={e.id}>{puedeAlm && estado === 'ubicado' && <td><input type="checkbox" aria-label={'Elegir ' + e.folio} disabled={!['', 'validado'].includes(e.validacion || '')} title={['', 'validado'].includes(e.validacion || '') ? '' : 'Falta la validación de auditoría'} checked={!!marcados[e.id]} onChange={x => setMarcados(m => ({ ...m, [e.id]: x.target.checked }))} /></td>}<td className="an-folio">{e.folio}</td><td>{e.modelo || e.descripcion}</td><td>{e.unidad_negocio || '-'}</td><td>{e.tarima_nombre || 'Suelto'}</td><td>{e.fecha_carga ? fh(e.fecha_carga).split(' ')[0] : '-'}</td><td><Grado g={e.grado} /></td><td><EstadoChip e={e.estado} /> {e.estado === 'ubicado' && e.validacion && e.validacion !== 'validado' && <ValChip v={e.validacion} />}</td>
+              <tr key={e.id}>{puedeAlm && estado === 'ubicado' && <td><input type="checkbox" aria-label={'Elegir ' + e.folio} disabled={!['', 'validado'].includes(e.validacion || '')} title={['', 'validado'].includes(e.validacion || '') ? '' : 'Falta la validación de auditoría'} checked={!!marcados[e.id]} onChange={x => setMarcados(m => ({ ...m, [e.id]: x.target.checked }))} /></td>}<td className="an-folio">{e.folio}</td><td>{e.modelo || e.descripcion}</td><td>{e.unidad_negocio || <span className="chip chip-warn">Sin sociedad</span>}</td><td>{e.tarima_nombre || 'Suelto'}</td><td>{e.fecha_carga ? fh(e.fecha_carga).split(' ')[0] : '-'}</td><td><Grado g={e.grado} /></td><td><EstadoChip e={e.estado} /> {e.estado === 'ubicado' && e.validacion && e.validacion !== 'validado' && <ValChip v={e.validacion} />}</td>
                 <td>{e.ubicacion || '-'}{e.bodega ? <span className="an-nota"> {e.bodega}</span> : ''}</td><td>{e.dias != null ? e.dias : '-'}</td><td><button className="btn-mini" onClick={() => setSel(e)}>Ver</button></td></tr>
             ))}
             {d.equipos.length === 0 && <tr><td colSpan="11" className="an-nota">No hay equipos con esos filtros.</td></tr>}
           </tbody></table></div>
       )}
       {salida && <SalidaModal equipos={d.equipos.filter(e => marcados[e.id])} toast={toast} onClose={() => setSalida(false)} onListo={() => { setSalida(false); cargar() }} />}
-      {sel && <DetalleEquipo eq={sel} puedeAlm={puedeAlm} toast={toast} onClose={() => setSel(null)} onCambio={cargar} />}
+      {sel && <DetalleEquipo eq={sel} puedeAlm={puedeAlm} puedeSoc={puedeSoc} esAdmin={esAdmin} toast={toast} onClose={() => setSel(null)} onCambio={cargar} />}
     </section>
   )
 }
@@ -702,7 +710,7 @@ function Cargar({ toast }) {
   return (
     <section className="panel">
       <div className="panel-titulo">Cargar la relación de Servicio y Garantía</div>
-      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima) y unidad de negocio (una tarima no puede mezclar sociedades). Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
+      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima) y, si ya la tienes, la unidad de negocio (opcional: se puede asignar después, pero sin ella no se puede vender; una tarima no puede mezclar sociedades). Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
       <div className="reh-fila">
         <button className="btn-sec" onClick={() => reh.plantilla().catch(e => toast(e.message, 'error'))}>Descargar plantilla</button>
         <label className="an-campo">Quién entrega (opcional)<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
@@ -783,7 +791,8 @@ export default function Rehab({ toast }) {
     ...(puedeAud || puedeAlm ? [['validacion', 'Validación' + (pend ? ` (${pend})` : '')]] : []),
     ...(rol === 'auditor' ? [] : [['recibir', puedeAlm ? 'Por recibir' : 'Envíos']]),
     ['inventario', puedeCom && !puedeAlm ? 'Stock' : 'Inventario'],
-    ...(puedeCom || puedeAlm || puedeSY ? [['precios', 'Lista de precios'], ['venta', 'Venta']] : []),
+    ...(puedeCom || puedeAlm ? [['precios', 'Lista de precios']] : []),
+    ...(puedeCom || puedeAlm || puedeSY ? [['venta', 'Venta']] : []),
   ]
   const [t, setT] = useState(rol === 'auditor' ? 'validacion' : puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'recibir' : 'inventario')
   return (
@@ -792,7 +801,7 @@ export default function Rehab({ toast }) {
       <div className="seg-ctl reh-tabs" role="tablist">{tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={t === k} className={'seg-btn' + (t === k ? ' on' : '')} onClick={() => setT(k)}>{x}</button>)}</div>
       {t === 'validacion' ? <Validacion toast={toast} puedeAud={puedeAud} onCambio={contar} />
         : t === 'recibir' ? <PorRecibir toast={toast} puedeRecibir={puedeAlm} />
-        : t === 'inventario' ? <Inventario toast={toast} puedeAlm={puedeAlm} />
+        : t === 'inventario' ? <Inventario toast={toast} puedeAlm={puedeAlm} puedeSoc={admin || puedeSY || puedeAlm} esAdmin={admin} />
         : t === 'venta' ? <Venta toast={toast} puedeCancelar={admin || rol === 'gerente_comercial'} />
         : t === 'precios' ? <Precios toast={toast} puedeEditar={puedeCom} />
         : <Cargar toast={toast} />}
