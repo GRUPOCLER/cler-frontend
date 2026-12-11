@@ -23,6 +23,44 @@ const EstadoChip = ({ e }) => { const [t, c] = ESTADO[e] || [e, 'chip']; return 
 const Err = ({ t }) => t ? <div className="ov-aviso ov-aviso--mal" role="alert">{t}</div> : null
 const Cargando = () => <div className="cargando">Cargando...</div>
 
+// ---------- fotos de la tarima o del equipo (evidencia de como llego) ----------
+function FotosRehab({ tarima, equipoId, gestor, toast }) {
+  const [lista, setLista] = useState(null)
+  const [urls, setUrls] = useState({})
+  const [sube, setSube] = useState(false)
+  const q = tarima ? { tarima } : { equipo_id: equipoId }
+  const cargar = useCallback(() => reh.fotos(q).then(async r => {
+    setLista(r.fotos)
+    const u = {}; for (const f of r.fotos) u[f.id] = await reh.fotoUrl(f.id)
+    setUrls(u)
+  }).catch(() => setLista([])), [tarima, equipoId])
+  useEffect(() => { cargar() }, [cargar])
+  const subir = async (e) => {
+    const arch = [...e.target.files]; e.target.value = ''
+    if (!arch.length) return
+    setSube(true)
+    try { for (const a of arch) await reh.fotoSubir(a, tarima ? { tarima } : { equipo_id: equipoId }); await cargar() } catch (x) { toast(x.message, 'error') } finally { setSube(false) }
+  }
+  const ver = async (id) => { const u = await reh.fotoUrl(id, false); window.open(u, '_blank') }
+  const borrar = async (id) => { if (!window.confirm('¿Borrar esta foto?')) return; try { await reh.fotoBorrar(id); cargar() } catch (x) { toast(x.message, 'error') } }
+  return (
+    <div className="reh-fotos">
+      <div className="panel-titulo" style={{ marginTop: 10 }}>Fotos {lista ? `(${lista.length})` : ''}</div>
+      <div className="reh-fotos-fila">
+        {(lista || []).map(f => (
+          <div key={f.id} className="reh-foto">
+            <img src={urls[f.id]} alt={f.nota || 'Foto'} onClick={() => ver(f.id)} />
+            {gestor && <button className="btn-mini" onClick={() => borrar(f.id)} aria-label="Borrar foto">Quitar</button>}
+          </div>
+        ))}
+        <label className="btn-sec reh-foto-nueva">{sube ? 'Subiendo...' : '+ Tomar o subir foto'}
+          <input type="file" accept="image/*" capture="environment" multiple hidden disabled={sube} onChange={subir} /></label>
+      </div>
+      {lista && lista.length === 0 && <div className="an-nota">Sin fotos todavía. Toma una de cómo llegó la {tarima ? 'tarima' : 'caja o el equipo'}.</div>}
+    </div>
+  )
+}
+
 // ---------- elegir ubicacion: sugerida + escaneo + motivo ----------
 function Ubicar({ grado, espacios, valor, onChange }) {
   const [s, setS] = useState(null)
@@ -109,6 +147,7 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
       <div className="panel-titulo" style={{ marginTop: 10 }}>{d.equipos[0].tarima_nombre ? 'Tarima ' + d.equipos[0].tarima_nombre : 'Equipo suelto'} <span className="an-nota">{d.equipos[0].envio}</span></div>
       {d.avisos.map(a => <div key={a} className="ov-aviso">{a}</div>)}
       <div className="sub-pag">Marca lo que llegó, confirma el grado y escribe la condición. Si un equipo no llegó, quítale la marca: queda como faltante.</div>
+      <FotosRehab tarima={d.equipos[0].tarima} equipoId={d.equipos[0].id} toast={toast} />
       <div className="reh-equipos">
         {d.equipos.map(e => {
           const f = filas[e.id]
@@ -271,6 +310,7 @@ function DetalleEquipo({ eq, gestor, toast, onClose, onCambio }) {
       footer={modo ? <><button className="btn-sec" onClick={() => setModo('')}>Volver</button><button className="btn-principal" disabled={!listo || ocupado} onClick={ir}>{modo === 'salida' ? 'Registrar salida' : 'Guardar'}</button></> : <button className="btn-sec" onClick={onClose}>Cerrar</button>}>
       <div className="aco-chips"><Grado g={eq.grado} /><EstadoChip e={eq.estado} />{eq.ubicacion && <span className="chip">{eq.ubicacion}</span>}{eq.tarima_nombre && <span className="chip">Tarima {eq.tarima_nombre}</span>}</div>
       {eq.condicion && <p>Condición: {eq.condicion}</p>}
+      {!modo && <FotosRehab tarima={eq.tarima} equipoId={eq.id} gestor={gestor} toast={toast} />}
       {eq.grado_servicio && eq.grado_servicio !== eq.grado && <p className="an-nota">Servicio propuso grado {eq.grado_servicio}.</p>}
       {modo === 'grado' && <><label className="an-campo">Nuevo grado<select className="inp" value={f.grado} onChange={e => cambia('grado', e.target.value)}><option value="">Elige</option>{GRADOS.filter(g => g !== eq.grado).map(g => <option key={g} value={g}>{g}: {GRADO_TXT[g]}</option>)}</select></label>
         <label className="an-campo">Motivo<input className="inp" value={f.motivo} onChange={e => cambia('motivo', e.target.value)} autoFocus /></label></>}
@@ -307,7 +347,7 @@ function Inventario({ toast, gestor }) {
   if (err) return <Err t={err} />
   return (
     <section className="panel">
-      <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Equipos rehabilitados en almacén</div><button className="btn-sec" onClick={() => reh.csv('/exportar').catch(e => toast(e.message, 'error'))}>Descargar CSV</button></div>
+      <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Equipos rehabilitados en almacén</div><span className="ov-acc"><button className="btn-sec" onClick={() => reh.listaComercial(grado).catch(e => toast(e.message, 'error'))} title="Excel con grado, condición, fecha, fotos y columna de precio vacía">Lista para Comercial</button><button className="btn-sec" onClick={() => reh.csv('/exportar').catch(e => toast(e.message, 'error'))}>Descargar CSV</button></span></div>
       {res && (
         <div className="aco-kpis">
           <div className="aco-kpi"><span className="an-nota">En almacén</span><b>{nf(res.ubicados)}</b><span className="an-nota">{res.dias_promedio != null ? res.dias_promedio + ' días en promedio' : 'sin equipos'}</span></div>
@@ -324,13 +364,13 @@ function Inventario({ toast, gestor }) {
         {res && Object.keys(res.por_bodega).length > 1 && <select className="inp" value={bodega} onChange={e => setBodega(e.target.value)} aria-label="Bodega"><option value="">Todas las bodegas</option>{Object.keys(res.por_bodega).map(b => <option key={b}>{b}</option>)}</select>}
       </div>
       {!d ? <Cargando /> : (
-        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Folio</th><th>Modelo</th><th>Serie</th><th>Grado</th><th>Estado</th><th>Ubicación</th><th>Días</th><th /></tr></thead>
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Folio</th><th>Modelo</th><th>Tarima</th><th>Fecha de carga</th><th>Grado</th><th>Estado</th><th>Ubicación</th><th>Días</th><th /></tr></thead>
           <tbody>
             {d.equipos.map(e => (
-              <tr key={e.id}><td className="an-folio">{e.folio}</td><td>{e.modelo || e.descripcion}</td><td>{e.serie || '-'}</td><td><Grado g={e.grado} /></td><td><EstadoChip e={e.estado} /></td>
+              <tr key={e.id}><td className="an-folio">{e.folio}</td><td>{e.modelo || e.descripcion}</td><td>{e.tarima_nombre || 'Suelto'}</td><td>{e.fecha_carga ? fh(e.fecha_carga).split(' ')[0] : '-'}</td><td><Grado g={e.grado} /></td><td><EstadoChip e={e.estado} /></td>
                 <td>{e.ubicacion || '-'}{e.bodega ? <span className="an-nota"> {e.bodega}</span> : ''}</td><td>{e.dias != null ? e.dias : '-'}</td><td><button className="btn-mini" onClick={() => setSel(e)}>Ver</button></td></tr>
             ))}
-            {d.equipos.length === 0 && <tr><td colSpan="8" className="an-nota">No hay equipos con esos filtros.</td></tr>}
+            {d.equipos.length === 0 && <tr><td colSpan="9" className="an-nota">No hay equipos con esos filtros.</td></tr>}
           </tbody></table></div>
       )}
       {sel && <DetalleEquipo eq={sel} gestor={gestor} toast={toast} onClose={() => setSel(null)} onCambio={cargar} />}

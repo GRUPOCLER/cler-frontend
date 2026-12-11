@@ -472,6 +472,11 @@ export const reh = {
   put: (p, body) => req(REH + p, { method: 'PUT', body: JSON.stringify(body || {}) }),
   archivo: (p, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(REH + p, fd) },
   csv: async (p) => { const r = await req(REH + p); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) },
+  fotos: (q) => req(REH + '/fotos?' + new URLSearchParams(q)),
+  fotoSubir: (archivo, destino) => { const fd = new FormData(); fd.append('archivo', archivo); Object.entries(destino).forEach(([k, v]) => v && fd.append(k, v)); return reqForm(REH + '/fotos', fd) },
+  fotoBorrar: (id) => req(REH + '/fotos/' + id, { method: 'DELETE' }),
+  fotoUrl: (id, mini = true) => _blob('r' + id + mini, `${REH}/fotos/${id}${mini ? '?mini=true' : ''}`),
+  listaComercial: async (grado = '') => { const r = await reqRaw(REH + '/lista-comercial?grado=' + encodeURIComponent(grado)); descargar('lista_rehabilitados_comercial.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
   plantilla: async () => { const r = await reqRaw(REH + '/plantilla'); descargar('plantilla_relacion_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
 }
 export const nivelInv = () => ({ admin: 3, gerente: 3, auditor: 2, operador: 1 }[rolEn('inventario')] || 0)

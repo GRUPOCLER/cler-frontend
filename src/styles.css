@@ -1308,3 +1308,7 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .inc-com{border-left:3px solid var(--border);padding:4px 10px;margin:6px 0;font-size:13px;}
 .inc-dif-mal{color:var(--danger,#b3261e);font-weight:600;}
 .ov-rk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;}
+.reh-fotos-fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0;}
+.reh-foto{display:flex;flex-direction:column;gap:4px;align-items:center;}
+.reh-foto img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #d0d7e2;cursor:zoom-in;background:#eef1f6;}
+.reh-foto-nueva{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;}
