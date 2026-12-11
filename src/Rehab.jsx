@@ -22,12 +22,14 @@ const ESTADO = { por_recibir: ['Por recibir', 'chip chip-warn'], ubicado: ['En a
 const reh = api.reh
 
 export const Grado = ({ g }) => g ? <span className={'chip chip-grado chip-grado--' + g.toLowerCase()} title={GRADO_TXT[g]}>Grado {g}</span> : <span className="chip">Sin grado</span>
+const VAL = { pendiente: ['Pendiente de auditoría', 'chip chip-warn'], diferencia: ['Con diferencia', 'chip chip-mal'], validado: ['Validado', 'chip chip-ok'] }
+const ValChip = ({ v }) => VAL[v] ? <span className={VAL[v][1]}>{VAL[v][0]}</span> : null
 const EstadoChip = ({ e }) => { const [t, c] = ESTADO[e] || [e, 'chip']; return <span className={c}>{t}</span> }
 const Err = ({ t }) => t ? <div className="ov-aviso ov-aviso--mal" role="alert">{t}</div> : null
 const Cargando = () => <div className="cargando">Cargando...</div>
 
 // ---------- fotos de la tarima o del equipo (evidencia de como llego) ----------
-function FotosRehab({ tarima, equipoId, gestor, toast, onCount }) {
+function FotosRehab({ tarima, equipoId, gestor, toast, onCount, soloVer }) {
   const [lista, setLista] = useState(null)
   const [urls, setUrls] = useState({})
   const [sube, setSube] = useState(false)
@@ -56,10 +58,10 @@ function FotosRehab({ tarima, equipoId, gestor, toast, onCount }) {
             {gestor && <button className="btn-mini" onClick={() => borrar(f.id)} aria-label="Borrar foto">Quitar</button>}
           </div>
         ))}
-        <label className="btn-sec reh-foto-nueva">{sube ? 'Subiendo...' : '+ Tomar o subir foto'}
-          <input type="file" accept="image/*" capture="environment" multiple hidden disabled={sube} onChange={subir} /></label>
+        {!soloVer && <label className="btn-sec reh-foto-nueva">{sube ? 'Subiendo...' : '+ Tomar o subir foto'}
+          <input type="file" accept="image/*" capture="environment" multiple hidden disabled={sube} onChange={subir} /></label>}
       </div>
-      {lista && lista.length === 0 && <div className="an-nota">Sin fotos todavía. Toma una de cómo llegó la {tarima ? 'tarima' : 'caja o el equipo'}.</div>}
+      {lista && lista.length === 0 && !soloVer && <div className="an-nota">Sin fotos todavía. Toma una de cómo llegó la {tarima ? 'tarima' : 'caja o el equipo'}.</div>}
     </div>
   )
 }
@@ -370,6 +372,7 @@ function DetalleEquipo({ eq, puedeAlm, toast, onClose, onCambio }) {
       <div className="aco-chips"><Grado g={eq.grado} /><EstadoChip e={eq.estado} />{eq.ubicacion && <span className="chip">{eq.ubicacion}</span>}{eq.tarima_nombre && <span className="chip">Tarima {eq.tarima_nombre}</span>}{eq.unidad_negocio && <span className="chip chip-raiker">{eq.unidad_negocio}</span>}</div>
       {eq.origen_tipo && <p className="an-nota">Origen: {eq.origen_tipo_txt} · folio {eq.origen_folio}</p>}
       {eq.condicion && <p>Condición: {eq.condicion}</p>}
+      {eq.validacion && <p className="an-nota"><ValChip v={eq.validacion} /> {eq.validado_por ? `por ${eq.validado_por} · ${fh(eq.validado_en)}` : 'Aún no lo valida un auditor: no se puede vender ni dar salida.'}{eq.validacion_nota ? ' · ' + eq.validacion_nota : ''}</p>}
       {eq.estado === 'salido' && <p className="an-nota">Salida: {eq.salida_motivo} · {DOC_TIPOS[eq.salida_tipo] || 'Documento'} {eq.salida_ref} {eq.salida_doc_id && <button className="btn-mini" onClick={verDoc}>Ver documento</button>}</p>}
       {!modo && puedeAlm && eq.estado !== 'salido' && <FotosRehab tarima={eq.tarima} equipoId={eq.id} gestor={puedeAlm} toast={toast} />}
       {eq.grado_servicio && eq.grado_servicio !== eq.grado && <p className="an-nota">Servicio propuso grado {eq.grado_servicio}.</p>}
@@ -419,7 +422,7 @@ function Precios({ toast, puedeEditar }) {
           <button className="btn-sec" onClick={() => reh.listaPrecios(grado).catch(e => toast(e.message, 'error'))}>Descargar Excel</button>
           {puedeEditar && <label className="btn-sec" style={{ cursor: 'pointer' }}>Cargar Excel con precios<input type="file" accept=".xlsx" hidden onChange={importar} /></label>}
         </span></div>
-      <div className="sub-pag">Equipos que hay en almacén, por código y clasificación. Captura el precio de venta aquí o descarga el Excel, llénalo y cárgalo de nuevo.</div>
+      <div className="sub-pag">Equipos validados por auditoría que hay en almacén, por código y clasificación. Captura el precio de venta aquí o descarga el Excel, llénalo y cárgalo de nuevo.</div>
       {!d.odoo_conectado && <div className="ov-aviso">Sin conexión a Odoo: las descripciones son las de la relación de Servicio.</div>}
       {d.odoo_conectado && d.sin_odoo > 0 && <div className="ov-aviso">{d.sin_odoo} código(s) no se encontraron en Odoo (se muestra la descripción de Servicio, marcada con *). Revisa que el modelo coincida con la clave del producto en Odoo.</div>}
       <div className="reh-fila">
@@ -482,7 +485,7 @@ function Inventario({ toast, puedeAlm }) {
         <div className="lista-scroll"><table className="tabla"><thead><tr>{puedeAlm && estado === 'ubicado' && <th />}<th>Folio</th><th>Modelo</th><th>Unidad</th><th>Tarima</th><th>Fecha de carga</th><th>Grado</th><th>Estado</th><th>Ubicación</th><th>Días</th><th /></tr></thead>
           <tbody>
             {d.equipos.map(e => (
-              <tr key={e.id}>{puedeAlm && estado === 'ubicado' && <td><input type="checkbox" aria-label={'Elegir ' + e.folio} checked={!!marcados[e.id]} onChange={x => setMarcados(m => ({ ...m, [e.id]: x.target.checked }))} /></td>}<td className="an-folio">{e.folio}</td><td>{e.modelo || e.descripcion}</td><td>{e.unidad_negocio || '-'}</td><td>{e.tarima_nombre || 'Suelto'}</td><td>{e.fecha_carga ? fh(e.fecha_carga).split(' ')[0] : '-'}</td><td><Grado g={e.grado} /></td><td><EstadoChip e={e.estado} /></td>
+              <tr key={e.id}>{puedeAlm && estado === 'ubicado' && <td><input type="checkbox" aria-label={'Elegir ' + e.folio} disabled={!['', 'validado'].includes(e.validacion || '')} title={['', 'validado'].includes(e.validacion || '') ? '' : 'Falta la validación de auditoría'} checked={!!marcados[e.id]} onChange={x => setMarcados(m => ({ ...m, [e.id]: x.target.checked }))} /></td>}<td className="an-folio">{e.folio}</td><td>{e.modelo || e.descripcion}</td><td>{e.unidad_negocio || '-'}</td><td>{e.tarima_nombre || 'Suelto'}</td><td>{e.fecha_carga ? fh(e.fecha_carga).split(' ')[0] : '-'}</td><td><Grado g={e.grado} /></td><td><EstadoChip e={e.estado} /> {e.estado === 'ubicado' && e.validacion && e.validacion !== 'validado' && <ValChip v={e.validacion} />}</td>
                 <td>{e.ubicacion || '-'}{e.bodega ? <span className="an-nota"> {e.bodega}</span> : ''}</td><td>{e.dias != null ? e.dias : '-'}</td><td><button className="btn-mini" onClick={() => setSel(e)}>Ver</button></td></tr>
             ))}
             {d.equipos.length === 0 && <tr><td colSpan="11" className="an-nota">No hay equipos con esos filtros.</td></tr>}
@@ -539,6 +542,48 @@ function Cargar({ toast }) {
   )
 }
 
+// ---------- auditoria como testigo de la recepcion ----------
+function Validacion({ toast, puedeAud, onCambio }) {
+  const [est, setEst] = useState('pendiente')
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [dif, setDif] = useState(null)       // grupo al que se le reporta diferencia
+  const [nota, setNota] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const cargar = useCallback(() => reh.get('/validaciones?estado=' + est).then(setD).catch(e => setErr(e.message)), [est])
+  useEffect(() => { setD(null); cargar() }, [cargar])
+  const enviar = async (g, resultado) => {
+    setOcupado(true)
+    try { await reh.post('/validar', { ids: g.equipos.map(e => e.id), resultado, nota }); toast(resultado === 'ok' ? 'Validado: ya se puede vender' : 'Diferencia reportada al jefe de almacén', 'ok'); setDif(null); setNota(''); cargar(); onCambio && onCambio() }
+    catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  if (err) return <Err t={err} />
+  return (
+    <section className="panel">
+      <div className="panel-titulo">Validación de auditoría</div>
+      <div className="sub-pag">Auditoría es testigo de lo que recibe el almacén: ve a la ubicación, confirma que modelo, serie, grado y foto coinciden, y valida. Mientras no se valida, el equipo no se puede vender ni sale en la lista de precios. Quien recibió un equipo no puede validarlo.</div>
+      <div className="seg-ctl" role="group" aria-label="Estado">{[['pendiente', 'Por validar'], ['diferencia', 'Con diferencia']].map(([k, t]) => <button key={k} type="button" className={'seg-btn' + (est === k ? ' on' : '')} aria-pressed={est === k} onClick={() => setEst(k)}>{t}</button>)}</div>
+      {!d ? <Cargando /> : d.grupos.length === 0 ? <p className="sub-pag">{est === 'pendiente' ? 'No hay nada pendiente de validar.' : 'No hay diferencias abiertas.'}</p> : (
+        <div className="aco-lista">
+          {d.grupos.map((g, i) => (
+            <div key={i} className="aco-recibo">
+              <span className="aco-recibo-cab"><b className="an-folio">{g.ubicacion || 'Sin ubicación'}</b><span className="an-nota">{g.bodega}</span><b>{g.tarima ? 'Tarima ' + g.tarima_nombre : 'Equipo suelto'}</b></span>
+              <span className="an-nota">Recibió {g.recibido_por} · {fh(g.recibido_en)}</span>
+              {g.equipos.map(e => <span key={e.id}>{e.modelo || e.descripcion} · {e.serie ? 'serie ' + e.serie : 'sin serie'} · <Grado g={e.grado} />{e.validacion_nota ? <span className="an-nota"> · Diferencia: {e.validacion_nota}</span> : ''}</span>)}
+              <FotosRehab tarima={g.tarima} equipoId={g.equipos[0].id} soloVer toast={toast} />
+              {puedeAud && (g.propio ? <span className="chip">Lo recibiste tú: lo valida otra persona de auditoría</span>
+                : dif === g ? <>
+                  <label className="an-campo">¿Qué diferencia encontraste?<input className="inp" value={nota} onChange={e => setNota(e.target.value)} autoFocus placeholder="Serie distinta, falta un equipo, no está en esa ubicación..." /></label>
+                  <span className="ov-acc"><button className="btn-sec" onClick={() => setDif(null)}>Cancelar</button><button className="btn-principal" disabled={nota.trim().length < 3 || ocupado} onClick={() => enviar(g, 'diferencia')}>Reportar diferencia</button></span></>
+                : <span className="ov-acc"><button className="btn-principal" disabled={ocupado} onClick={() => enviar(g, 'ok')}>Todo coincide: validar</button><button className="btn-sec" onClick={() => { setDif(g); setNota('') }}>Hay una diferencia</button></span>)}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 // ---------- panel: cada rol ve lo suyo ----------
 export default function Rehab({ toast }) {
   const rol = api.rolEn('rehab')
@@ -546,18 +591,24 @@ export default function Rehab({ toast }) {
   const puedeSY = admin || rol === 'sy'
   const puedeAlm = admin || rol === 'almacen'
   const puedeCom = admin || rol === 'comercial'
+  const puedeAud = admin || rol === 'auditor'
+  const [pend, setPend] = useState(null)
+  const contar = useCallback(() => { if (puedeAud || puedeAlm) reh.get('/resumen').then(r => setPend((r.por_validar || 0) + (r.con_diferencia || 0))).catch(() => {}) }, [puedeAud, puedeAlm])
+  useEffect(() => { contar() }, [contar])
   const tabs = [
     ...(puedeSY ? [['cargar', 'Cargar relación']] : []),
-    ['recibir', puedeAlm ? 'Por recibir' : 'Envíos'],
+    ...(puedeAud || puedeAlm ? [['validacion', 'Validación' + (pend ? ` (${pend})` : '')]] : []),
+    ...(rol === 'auditor' ? [] : [['recibir', puedeAlm ? 'Por recibir' : 'Envíos']]),
     ['inventario', puedeCom && !puedeAlm ? 'Stock' : 'Inventario'],
     ...(puedeCom || puedeAlm ? [['precios', 'Lista de precios']] : []),
   ]
-  const [t, setT] = useState(puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'recibir' : 'inventario')
+  const [t, setT] = useState(rol === 'auditor' ? 'validacion' : puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'recibir' : 'inventario')
   return (
     <div className="contenedor inv-pag">
       <div className="titulo-pag">Rehabilitados <span className="chip chip-raiker">{admin ? 'Administrador' : nombreRol(rol)}</span></div>
       <div className="seg-ctl reh-tabs" role="tablist">{tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={t === k} className={'seg-btn' + (t === k ? ' on' : '')} onClick={() => setT(k)}>{x}</button>)}</div>
-      {t === 'recibir' ? <PorRecibir toast={toast} puedeRecibir={puedeAlm} />
+      {t === 'validacion' ? <Validacion toast={toast} puedeAud={puedeAud} onCambio={contar} />
+        : t === 'recibir' ? <PorRecibir toast={toast} puedeRecibir={puedeAlm} />
         : t === 'inventario' ? <Inventario toast={toast} puedeAlm={puedeAlm} />
         : t === 'precios' ? <Precios toast={toast} puedeEditar={puedeCom} />
         : <Cargar toast={toast} />}
