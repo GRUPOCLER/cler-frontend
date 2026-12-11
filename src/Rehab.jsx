@@ -166,7 +166,7 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
   return (
     <section className="panel">
       <button className="btn-sec" onClick={onVolver}>Volver al envío</button>
-      <div className="panel-titulo" style={{ marginTop: 10 }}>{d.equipos[0].tarima_nombre ? 'Tarima ' + d.equipos[0].tarima_nombre : 'Equipo suelto'} <span className="an-nota">{d.equipos[0].envio}</span></div>
+      <div className="panel-titulo" style={{ marginTop: 10 }}>{d.equipos[0].tarima_nombre ? 'Tarima ' + d.equipos[0].tarima_nombre : 'Equipo suelto'} <Soc arr={d.equipos} /> <span className="an-nota">{d.equipos[0].envio}</span></div>
       {d.avisos.map(a => <div key={a} className="ov-aviso">{a}</div>)}
       <div className="sub-pag">Revisa que lo que llegó coincida, toma una foto de la tarima si quieres dejar evidencia (opcional), confirma el grado, asigna la ubicación y, si hace falta, anota observaciones. Si un equipo no llegó, quítale la marca: queda como faltante.</div>
       <FotosRehab tarima={d.equipos[0].tarima} equipoId={d.equipos[0].id} toast={toast} />
@@ -440,6 +440,8 @@ function PreciosCodigo({ toast, puedeEditar }) {
   )
 }
 
+const socs = (arr) => [...new Set(arr.map(x => x.unidad_negocio || x.unidad).filter(Boolean))]
+const Soc = ({ arr }) => { const l = socs(arr); return l.length ? <span className="chip chip-raiker" title="Sociedad dueña">{l.join(' / ')}</span> : null }
 const mx = (n) => '$ ' + new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0)
 const pct = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : Math.min(100, Math.max(0, n)) }
 
@@ -466,15 +468,15 @@ function ValorTarimas() {
         <label className="an-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>% de descuento general<input className="inp" inputMode="decimal" style={{ width: 80 }} placeholder="0" value={g} onChange={e => setG(e.target.value)} /></label>
         <span className="an-nota">{filas.length} tarima(s) · lista {mx(tot)} · con descuento <b>{mx(totD)}</b></span>
       </div>
-      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Tarima</th><th>Equipos</th><th>Ubicación</th><th>Valor de lista</th><th>% desc.</th><th>Con descuento</th></tr></thead>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Tarima</th><th>Sociedad</th><th>Equipos</th><th>Ubicación</th><th>Valor de lista</th><th>% desc.</th><th>Con descuento</th></tr></thead>
         <tbody>
           {filas.map(t => (
-            <tr key={t.tarima || '_'}><td className="an-folio">{t.tarima || 'Sin tarima'}</td><td>{nf(t.equipos)}</td><td>{t.ubicaciones.join(', ') || '-'}</td>
+            <tr key={t.tarima || '_'}><td className="an-folio">{t.tarima || 'Sin tarima'}</td><td>{(t.unidades || []).join(' / ') || '-'}</td><td>{nf(t.equipos)}</td><td>{t.ubicaciones.join(', ') || '-'}</td>
               <td>{mx(t.valor)}{t.sin_precio > 0 && <span className="an-nota"> · {t.sin_precio} sin precio</span>}</td>
               <td><input className="inp" inputMode="decimal" style={{ width: 80 }} placeholder={g || '0'} aria-label={'Descuento de ' + (t.tarima || 'sin tarima')} value={ed[t.tarima] ?? ''} onChange={e => setEd(x => ({ ...x, [t.tarima]: e.target.value }))} /></td>
               <td><b>{mx(conDesc(t))}</b>{dsc(t) > 0 && <span className="an-nota"> (−{mx(t.valor - conDesc(t))})</span>}</td></tr>
           ))}
-          {filas.length === 0 && <tr><td colSpan="6" className="an-nota">No hay tarimas validadas en almacén.</td></tr>}
+          {filas.length === 0 && <tr><td colSpan="7" className="an-nota">No hay tarimas validadas en almacén.</td></tr>}
         </tbody></table></div>
     </>
   )
@@ -527,7 +529,8 @@ function Venta({ toast, puedeCancelar }) {
   const sinPrecio = elegidos.filter(e => e.precio_lista == null)
   const toggleTarima = (t) => { const todos = t.eqs.every(e => sel[e.id]); setSel(s => { const n = { ...s }; t.eqs.forEach(e => { if (todos) delete n[e.id]; else n[e.id] = true }); return n }) }
   const toggleEq = (e) => setSel(s => { const n = { ...s }; if (n[e.id]) delete n[e.id]; else n[e.id] = true; return n })
-  const listo = elegidos.length > 0 && f.folio.trim().length >= 2 && sinPrecio.length === 0
+  const sociedades = socs(elegidos)
+  const listo = elegidos.length > 0 && f.folio.trim().length >= 2 && sinPrecio.length === 0 && sociedades.length <= 1
   const vender = async () => {
     setOcupado(true)
     try {
@@ -548,7 +551,7 @@ function Venta({ toast, puedeCancelar }) {
         </div>
         <div className="lista-scroll" style={{ maxHeight: 360 }}>
           {modo === 'tarima' ? (
-            <table className="tabla"><thead><tr><th></th><th>Tarima</th><th>Equipos</th><th>Valor de lista</th><th>Descuento</th><th>Total</th></tr></thead>
+            <table className="tabla"><thead><tr><th></th><th>Tarima</th><th>Sociedad</th><th>Equipos</th><th>Valor de lista</th><th>Descuento</th><th>Total</th></tr></thead>
               <tbody>
                 {tarFil.map(t => {
                   const todos = t.eqs.every(e => sel[e.id]); const k = t.tarima || '_'; const ab = !!abiertas[k]
@@ -558,24 +561,24 @@ function Venta({ toast, puedeCancelar }) {
                     <React.Fragment key={k}>
                       <tr><td><input type="checkbox" checked={todos} onChange={() => toggleTarima(t)} aria-label={'Elegir ' + nombre} /></td>
                         <td className="an-folio"><button className="btn-sec" aria-expanded={ab} onClick={() => setAbiertas(a => ({ ...a, [k]: !a[k] }))}>{ab ? '▾' : '▸'} {nombre}</button></td>
-                        <td>{nf(t.eqs.length)}</td><td>{mx(t.valor)}{t.sinPrecio > 0 && <span className="an-nota"> · {t.sinPrecio} sin precio</span>}</td>
+                        <td><Soc arr={t.eqs} /></td><td>{nf(t.eqs.length)}</td><td>{mx(t.valor)}{t.sinPrecio > 0 && <span className="an-nota"> · {t.sinPrecio} sin precio</span>}</td>
                         <td>{dsc > 0 ? `${dsc}% (−${mx(t.valor * dsc / 100)})` : '-'}</td><td><b>{mx(t.valor * (1 - dsc / 100))}</b></td></tr>
-                      {ab && <tr><td></td><td colSpan="5">
-                        <div className="an-nota"><b>{nombre}</b> conformada por {nf(t.eqs.length)} equipo(s), valor de lista {mx(t.valor)}{dsc > 0 ? `, con descuento de ${dsc}% queda en ${mx(t.valor * (1 - dsc / 100))}` : ''}</div>
+                      {ab && <tr><td></td><td colSpan="6">
+                        <div className="an-nota"><b>{nombre}</b>{socs(t.eqs).length ? ` (sociedad ${socs(t.eqs).join(' / ')})` : ''} conformada por {nf(t.eqs.length)} equipo(s), valor de lista {mx(t.valor)}{dsc > 0 ? `, con descuento de ${dsc}% queda en ${mx(t.valor * (1 - dsc / 100))}` : ''}</div>
                         <table className="tabla"><thead><tr><th>Cant.</th><th>Código</th><th>Descripción</th><th>Grado</th><th>Precio unitario</th><th>Subtotal</th></tr></thead>
                           <tbody>{piezas.map(c => <tr key={c.modelo + c.grado}><td>{c.n}</td><td className="an-folio">{c.modelo}</td><td>{c.descripcion}</td><td><Grado g={c.grado} /></td>
                             <td>{c.precio != null ? mx(c.precio) : <span className="an-nota">sin precio</span>}</td><td>{c.precio != null ? mx(c.precio * c.n) : '-'}</td></tr>)}</tbody></table></td></tr>}
                     </React.Fragment>) })}
-                {tarFil.length === 0 && <tr><td colSpan="6" className="an-nota">No hay tarimas validadas disponibles.</td></tr>}
+                {tarFil.length === 0 && <tr><td colSpan="7" className="an-nota">No hay tarimas validadas disponibles.</td></tr>}
               </tbody></table>
           ) : (
-            <table className="tabla"><thead><tr><th></th><th>Folio</th><th>Tarima</th><th>Código</th><th>Descripción</th><th>Grado</th><th>Precio de lista</th></tr></thead>
+            <table className="tabla"><thead><tr><th></th><th>Folio</th><th>Tarima</th><th>Sociedad</th><th>Código</th><th>Descripción</th><th>Grado</th><th>Precio de lista</th></tr></thead>
               <tbody>
                 {lista.map(e => (
                   <tr key={e.id}><td><input type="checkbox" checked={!!sel[e.id]} onChange={() => toggleEq(e)} aria-label={'Elegir ' + e.folio} /></td>
-                    <td className="an-folio">{e.folio}</td><td>{e.tarima || '-'}</td><td>{e.modelo}</td><td>{e.descripcion}</td><td><Grado g={e.grado} /></td><td>{e.precio_lista != null ? mx(e.precio_lista) : <span className="an-nota">sin precio</span>}</td></tr>
+                    <td className="an-folio">{e.folio}</td><td>{e.tarima || '-'}</td><td>{e.unidad || '-'}</td><td>{e.modelo}</td><td>{e.descripcion}</td><td><Grado g={e.grado} /></td><td>{e.precio_lista != null ? mx(e.precio_lista) : <span className="an-nota">sin precio</span>}</td></tr>
                 ))}
-                {lista.length === 0 && <tr><td colSpan="7" className="an-nota">No hay equipos validados disponibles.</td></tr>}
+                {lista.length === 0 && <tr><td colSpan="8" className="an-nota">No hay equipos validados disponibles.</td></tr>}
               </tbody></table>
           )}
         </div>
@@ -594,6 +597,8 @@ function Venta({ toast, puedeCancelar }) {
           {arch && <button className="btn-sec" onClick={() => setArch(null)}>Quitar archivo</button>}
         </div>
         <div className="an-nota">{elegidos.length} equipo(s) · lista {mx(lis)}{dsc > 0 ? ` · descuento ${dsc}% (−${mx(lis - fin)})` : ''} · <b>total {mx(fin)}</b></div>
+        {sociedades.length > 1 && <div className="ov-aviso ov-aviso--mal">Elegiste productos de {sociedades.join(' y ')}: una factura o nota es de una sola sociedad. Registra una venta por sociedad.</div>}
+        {sociedades.length === 1 && <div className="an-nota">Sociedad de la venta: <b>{sociedades[0]}</b></div>}
         {sinPrecio.length > 0 && <div className="ov-aviso ov-aviso--mal">{sinPrecio.length} equipo(s) no tienen precio de lista; Comercial debe capturarlo en Lista de precios antes de venderlos.</div>}
         <div className="reh-fila"><button className="btn-principal" disabled={!listo || ocupado} onClick={vender}>{ocupado ? 'Guardando...' : 'Registrar venta y dar de baja'}</button></div>
       </section>
@@ -697,7 +702,7 @@ function Cargar({ toast }) {
   return (
     <section className="panel">
       <div className="panel-titulo">Cargar la relación de Servicio y Garantía</div>
-      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima) y unidad de negocio. Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
+      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima) y unidad de negocio (una tarima no puede mezclar sociedades). Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
       <div className="reh-fila">
         <button className="btn-sec" onClick={() => reh.plantilla().catch(e => toast(e.message, 'error'))}>Descargar plantilla</button>
         <label className="an-campo">Quién entrega (opcional)<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
@@ -745,7 +750,7 @@ function Validacion({ toast, puedeAud, onCambio }) {
         <div className="aco-lista">
           {d.grupos.map((g, i) => (
             <div key={i} className="aco-recibo">
-              <span className="aco-recibo-cab"><b className="an-folio">{g.ubicacion || 'Sin ubicación'}</b><span className="an-nota">{g.bodega}</span><b>{g.tarima ? 'Tarima ' + g.tarima_nombre : 'Equipo suelto'}</b></span>
+              <span className="aco-recibo-cab"><b className="an-folio">{g.ubicacion || 'Sin ubicación'}</b><span className="an-nota">{g.bodega}</span><b>{g.tarima ? 'Tarima ' + g.tarima_nombre : 'Equipo suelto'}</b><Soc arr={g.equipos} /></span>
               <span className="an-nota">Recibió {g.recibido_por} · {fh(g.recibido_en)}</span>
               {g.equipos.map(e => <span key={e.id}>{e.modelo || e.descripcion} · {e.serie ? 'serie ' + e.serie + ' · ' : ''}<Grado g={e.grado} />{e.validacion_nota ? <span className="an-nota"> · Diferencia: {e.validacion_nota}</span> : ''}</span>)}
               <FotosRehab tarima={g.tarima} equipoId={g.equipos[0].id} soloVer toast={toast} />
