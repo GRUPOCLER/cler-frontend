@@ -170,7 +170,7 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
       <button className="btn-sec" onClick={onVolver}>Volver al envío</button>
       <div className="panel-titulo" style={{ marginTop: 10 }}>{d.equipos[0].tarima_nombre ? 'Tarima ' + d.equipos[0].tarima_nombre : 'Equipo suelto'} <span className="an-nota">{d.equipos[0].envio}</span></div>
       {d.avisos.map(a => <div key={a} className="ov-aviso">{a}</div>)}
-      <div className="sub-pag">Revisa que lo que llegó coincida, toma la foto de evidencia, confirma el grado y asigna la ubicación. La condición es opcional. Si un equipo no llegó, quítale la marca: queda como faltante.</div>
+      <div className="sub-pag">Revisa que lo que llegó coincida, toma la foto de evidencia, confirma el grado, asigna la ubicación y, si hace falta, anota observaciones. Si un equipo no llegó, quítale la marca: queda como faltante.</div>
       <FotosRehab tarima={d.equipos[0].tarima} equipoId={d.equipos[0].id} toast={toast} onCount={setNFotos} />
       <div className="reh-equipos">
         {d.equipos.map(e => {
@@ -180,13 +180,13 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
             <div key={e.id} className={'reh-equipo' + (f.llego ? '' : ' reh-equipo--falta')}>
               <label className="reh-llego"><input type="checkbox" checked={f.llego} onChange={x => set(e.id, 'llego', x.target.checked)} /> Llegó</label>
               <div className="reh-equipo-dato"><b>{e.modelo || e.descripcion}</b>{e.modelo && e.descripcion ? ' · ' + e.descripcion : ''}
-                <div className="an-nota">{e.unidad_negocio ? e.unidad_negocio + ' · ' : ''}{e.origen_tipo_txt ? e.origen_tipo_txt + ' ' + e.origen_folio + ' · ' : ''}{e.folio}{e.serie ? ' · serie ' + e.serie : ' · sin serie'}{e.referencia ? ' · ' + e.referencia : ''}{e.obs_servicio ? ' · Servicio: ' + e.obs_servicio : ''}</div></div>
+                <div className="an-nota">{e.unidad_negocio ? e.unidad_negocio + ' · ' : ''}{e.origen_tipo_txt ? e.origen_tipo_txt + ' ' + e.origen_folio + ' · ' : ''}{e.folio}{e.serie ? ' · serie ' + e.serie : ''}{e.referencia ? ' · ' + e.referencia : ''}{e.obs_servicio ? ' · Servicio: ' + e.obs_servicio : ''}</div></div>
               {f.llego && (
                 <div className="reh-equipo-campos">
                   <label className="an-campo">Grado{e.grado_servicio ? ` (Servicio propone ${e.grado_servicio})` : ''}
                     <select className="inp" value={f.grado} onChange={x => set(e.id, 'grado', x.target.value)}><option value="">Elige</option>{GRADOS.map(g => <option key={g} value={g}>{g}: {GRADO_TXT[g]}</option>)}</select></label>
-                  <label className="an-campo">Condición (opcional)
-                    <input className="inp" value={f.condicion} onChange={x => set(e.id, 'condicion', x.target.value)} placeholder="Caja, accesorios, golpes, faltantes" /></label>
+                  <label className="an-campo">Observaciones (opcional)
+                    <input className="inp" value={f.condicion} onChange={x => set(e.id, 'condicion', x.target.value)} placeholder="Caja, accesorios, golpes, faltantes (opcional)" /></label>
                 </div>
               )}
             </div>
@@ -273,7 +273,7 @@ function AltaManual({ toast, onListo, onVolver }) {
             <label className="an-campo">Serie<input className="inp" value={f.serie} onChange={e => set(i, 'serie', e.target.value)} /></label>
             {!f.serie && <label className="an-campo">Cantidad<input className="inp" type="number" min="1" max="200" value={f.cantidad} onChange={e => set(i, 'cantidad', e.target.value)} /></label>}
             <label className="an-campo">Grado<select className="inp" value={f.grado} onChange={e => set(i, 'grado', e.target.value)}><option value="">Elige</option>{GRADOS.map(g => <option key={g} value={g}>{g}: {GRADO_TXT[g]}</option>)}</select></label>
-            <label className="an-campo">Condición (opcional)<input className="inp" value={f.condicion} onChange={e => set(i, 'condicion', e.target.value)} /></label>
+            <label className="an-campo">Observaciones (opcional)<input className="inp" value={f.condicion} onChange={e => set(i, 'condicion', e.target.value)} /></label>
           </div>
           {filas.length > 1 && <button type="button" className="btn-mini" onClick={() => setFilas(x => x.filter((_, j) => j !== i))}>Quitar equipo</button>}
         </div>
@@ -367,11 +367,11 @@ function DetalleEquipo({ eq, puedeAlm, toast, onClose, onCambio }) {
   const activo = eq.estado === 'ubicado' || eq.estado === 'por_recibir' || eq.estado === 'faltante'
   if (salida) return <SalidaModal equipos={[eq]} toast={toast} onClose={() => setSalida(false)} onListo={() => { onCambio(); onClose() }} />
   return (
-    <Modal titulo={`${eq.folio} · ${eq.modelo || eq.descripcion}`} sub={(eq.serie ? 'Serie ' + eq.serie : 'Sin serie') + (eq.id_carga ? ' · ID ' + eq.id_carga : '')} onClose={onClose}
+    <Modal titulo={`${eq.folio} · ${eq.modelo || eq.descripcion}`} sub={(eq.serie ? 'Serie ' + eq.serie + ' · ' : '') + 'ID ' + eq.folio} onClose={onClose}
       footer={modo ? <><button className="btn-sec" onClick={() => setModo('')}>Volver</button><button className="btn-principal" disabled={!listo || ocupado} onClick={ir}>Guardar</button></> : <button className="btn-sec" onClick={onClose}>Cerrar</button>}>
       <div className="aco-chips"><Grado g={eq.grado} /><EstadoChip e={eq.estado} />{eq.ubicacion && <span className="chip">{eq.ubicacion}</span>}{eq.tarima_nombre && <span className="chip">Tarima {eq.tarima_nombre}</span>}{eq.unidad_negocio && <span className="chip chip-raiker">{eq.unidad_negocio}</span>}</div>
       {eq.origen_tipo && <p className="an-nota">Origen: {eq.origen_tipo_txt} · folio {eq.origen_folio}</p>}
-      {eq.condicion && <p>Condición: {eq.condicion}</p>}
+      {eq.condicion && <p>Observaciones: {eq.condicion}</p>}
       {eq.validacion && <p className="an-nota"><ValChip v={eq.validacion} /> {eq.validado_por ? `por ${eq.validado_por} · ${fh(eq.validado_en)}` : 'Aún no lo valida un auditor: no se puede vender ni dar salida.'}{eq.validacion_nota ? ' · ' + eq.validacion_nota : ''}</p>}
       {eq.estado === 'salido' && <p className="an-nota">Salida: {eq.salida_motivo} · {DOC_TIPOS[eq.salida_tipo] || 'Documento'} {eq.salida_ref} {eq.salida_doc_id && <button className="btn-mini" onClick={verDoc}>Ver documento</button>}</p>}
       {!modo && puedeAlm && eq.estado !== 'salido' && <FotosRehab tarima={eq.tarima} equipoId={eq.id} gestor={puedeAlm} toast={toast} />}
@@ -518,7 +518,7 @@ function Cargar({ toast }) {
   return (
     <section className="panel">
       <div className="panel-titulo">Cargar la relación de Servicio y Garantía</div>
-      <div className="sub-pag">Servicio y Garantía carga aquí el Excel con los equipos de cada tarima. Cada fila debe llevar el tipo de movimiento, el folio que justifica el ingreso y la unidad de negocio dueña (respaldo para auditoría). Al cargarlo, el almacén ya no captura modelo ni serie: solo confirma, califica y ubica. Acepto .xlsx y .csv; los encabezados pueden variar (Pallet, SKU, No. de serie, Clasificación...). Si la relación trae la columna ID (recomendado), volver a cargar el archivo actualiza los equipos que aún no se reciben en lugar de duplicarlos; sin ID se usa la serie. Si la relación trae la columna Ubicación, al recibir la tarima ya aparece capturada y solo se confirma.</div>
+      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima), tipo de movimiento, folio de referencia y unidad de negocio. Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
       <div className="reh-fila">
         <button className="btn-sec" onClick={() => reh.plantilla().catch(e => toast(e.message, 'error'))}>Descargar plantilla</button>
         <label className="an-campo">Quién entrega (opcional)<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
@@ -529,11 +529,10 @@ function Cargar({ toast }) {
           <div className="panel-titulo">Vista previa de {archivo && archivo.name}</div>
           <div className="aco-chips"><span className="chip chip-ok">{nf(vista.nuevos)} nuevos</span>{vista.actualizados > 0 && <span className="chip chip-warn">{nf(vista.actualizados)} se actualizan (mismo ID)</span>}{vista.ya_recibidos > 0 && <span className="chip">{nf(vista.ya_recibidos)} ya recibidos (no se tocan)</span>}<span className="chip">{vista.tarimas} tarimas</span><span className="chip">{vista.sueltos} sueltos</span>
             {vista.total_errores > 0 ? <span className="chip chip-mal">{vista.total_errores} fila(s) con error</span> : <span className="chip chip-ok">Sin errores</span>}</div>
-          {vista.sin_columna.includes('serie') && <div className="ov-aviso">El archivo no trae columna de serie: los equipos se registrarán sin serie.</div>}
           {vista.total_errores > 0 && <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fila</th><th>Problema</th></tr></thead><tbody>{vista.errores.map(e => <tr key={e.fila}><td>{e.fila}</td><td>{e.motivo}</td></tr>)}</tbody></table>
             <p className="sub-pag">Corrige esas filas en el Excel y vuelve a elegirlo. No se carga nada hasta que no haya errores.</p></div>}
-          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Acción</th><th>ID</th><th>Movimiento</th><th>Folio</th><th>Unidad</th><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Serie</th><th>Referencia</th><th>Grado propuesto</th><th>Ubicación</th><th>Cant.</th></tr></thead>
-            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.accion === 'nuevo' ? 'Nuevo' : m.accion === 'actualizar' ? 'Actualiza' : 'Ya recibido'}</td><td className="an-nota">{m.clave}</td><td>{ORIGENES[m.origen_tipo] || m.origen_tipo}</td><td>{m.origen_folio}</td><td>{m.unidad}</td><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.serie || '-'}</td><td>{m.referencia}</td><td>{m.grado || '-'}</td><td>{m.ubicacion || '-'}</td><td>{m.cantidad}</td></tr>)}</tbody></table></div>
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Acción</th><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Cant.</th><th>Grado propuesto</th><th>Movimiento</th><th>Folio de referencia</th><th>Unidad</th></tr></thead>
+            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.accion === 'nuevo' ? 'Nuevo' : m.accion === 'actualizar' ? 'Actualiza' : 'Ya recibido'}</td><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.cantidad}</td><td>{m.grado || '-'}</td><td>{ORIGENES[m.origen_tipo] || m.origen_tipo}</td><td>{m.origen_folio}</td><td>{m.unidad}</td></tr>)}</tbody></table></div>
           <div className="aco-barra"><button className="btn-principal aco-grande" disabled={vista.total_errores > 0 || ocupado || (!vista.nuevos && !vista.actualizados)} onClick={importar}>{ocupado ? 'Cargando...' : (vista.nuevos || vista.actualizados) ? `Cargar ${vista.nuevos} nuevos` + (vista.actualizados ? ` y actualizar ${vista.actualizados}` : '') : 'Nada que cargar'}</button></div>
         </div>
       )}
