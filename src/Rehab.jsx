@@ -61,7 +61,7 @@ function FotosRehab({ tarima, equipoId, gestor, toast, onCount, soloVer }) {
         {!soloVer && <label className="btn-sec reh-foto-nueva">{sube ? 'Subiendo...' : '+ Tomar o subir foto'}
           <input type="file" accept="image/*" capture="environment" multiple hidden disabled={sube} onChange={subir} /></label>}
       </div>
-      {lista && lista.length === 0 && !soloVer && <div className="an-nota">Sin fotos todavía. Toma una de cómo llegó la {tarima ? 'tarima' : 'caja o el equipo'}.</div>}
+      {lista && lista.length === 0 && !soloVer && <div className="an-nota">Sin fotos (opcional). Puedes tomar una de cómo llegó la {tarima ? 'tarima' : 'caja o el equipo'}.</div>}
     </div>
   )
 }
@@ -134,7 +134,6 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
   const [filas, setFilas] = useState({})
   const [ub, setUb] = useState(UB0)
   const [ocupado, setOcupado] = useState(false)
-  const [nFotos, setNFotos] = useState(null)
   useEffect(() => {
     reh.get(`/tarima?envio_id=${envioId}&tarima=${encodeURIComponent(tarima || '')}&equipo_id=${equipoId || 0}`).then(x => {
       setD(x)
@@ -153,9 +152,8 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
   if (!d) return <Cargando />
   const set = (id, k, v) => setFilas(f => ({ ...f, [id]: { ...f[id], [k]: v } }))
   const sinGrado = llegan.some(e => !filas[e.id].grado)
-  const sinFoto = llegan.length > 0 && nFotos === 0
-  const listo = llegan.length === 0 ? pend.length > 0 : (!sinGrado && !sinFoto && nFotos !== null && ubListo(ub))
-  const falta = llegan.length === 0 ? '' : sinGrado ? 'Falta elegir el grado de un equipo.' : sinFoto ? 'Falta la foto de evidencia: toma al menos una de la tarima.'
+  const listo = llegan.length === 0 ? pend.length > 0 : (!sinGrado && ubListo(ub))
+  const falta = llegan.length === 0 ? '' : sinGrado ? 'Falta elegir el grado de un equipo.'
     : norm(ub.escaneada).length < 6 ? 'Falta la ubicación: elige una opción o escribe/escanea el código.' : (ub.distinta && ub.motivo.length < 3) ? 'La ubicación no es la sugerida: elige el motivo.' : ''
   const ir = async () => {
     setOcupado(true)
@@ -170,8 +168,8 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
       <button className="btn-sec" onClick={onVolver}>Volver al envío</button>
       <div className="panel-titulo" style={{ marginTop: 10 }}>{d.equipos[0].tarima_nombre ? 'Tarima ' + d.equipos[0].tarima_nombre : 'Equipo suelto'} <span className="an-nota">{d.equipos[0].envio}</span></div>
       {d.avisos.map(a => <div key={a} className="ov-aviso">{a}</div>)}
-      <div className="sub-pag">Revisa que lo que llegó coincida, toma la foto de evidencia, confirma el grado, asigna la ubicación y, si hace falta, anota observaciones. Si un equipo no llegó, quítale la marca: queda como faltante.</div>
-      <FotosRehab tarima={d.equipos[0].tarima} equipoId={d.equipos[0].id} toast={toast} onCount={setNFotos} />
+      <div className="sub-pag">Revisa que lo que llegó coincida, toma una foto de la tarima si quieres dejar evidencia (opcional), confirma el grado, asigna la ubicación y, si hace falta, anota observaciones. Si un equipo no llegó, quítale la marca: queda como faltante.</div>
+      <FotosRehab tarima={d.equipos[0].tarima} equipoId={d.equipos[0].id} toast={toast} />
       <div className="reh-equipos">
         {d.equipos.map(e => {
           const f = filas[e.id]
