@@ -8,6 +8,9 @@ export const MODULOS = [
   { id: 'inventario',  nombre: 'Inventario y Operaciones', ruta: '/inventario', disponible: true,
     desc: 'Mapa de ubicaciones, existencias de Odoo y conteos de inventario con auditoria.',
     roles: ['operador', 'auditor', 'gerente'] },
+  { id: 'rehab',       nombre: 'Rehabilitados',            ruta: '/rehabilitados', disponible: true,
+    desc: 'Equipos rehabilitados: Servicio los carga, el jefe de almacén valida, ubica y da salida con factura; Comercial consulta y pone precios.',
+    roles: ['sy', 'almacen', 'comercial'] },
   { id: 'refacciones', nombre: 'Refacciones',              ruta: '/ov', disponible: true,
     desc: 'Control de OV: surtido, preparación, entrega SAP, factura y etiquetas.',
     roles: ['operador', 'gerente', 'sap', 'facturacion'] },
@@ -23,6 +26,9 @@ export const ROLES = {
   sap:         { nombre: 'Encargado SAP', desc: 'Carga las OV y registra la entrega en SAP' },
   vendedor:    { nombre: 'Vendedor',      desc: 'Consulta el avance de una OV por su número' },
   sucursal:    { nombre: 'Sucursal Raiker', desc: 'Confirma lo recibido de sus OV y reporta diferencias con evidencia' },
+  sy:          { nombre: 'Servicio y Garantía', desc: 'Carga la relación de equipos rehabilitados con su folio de origen y unidad de negocio' },
+  almacen:     { nombre: 'Jefe de almacén', desc: 'Valida lo que llega, toma evidencia, asigna ubicación y da las salidas con factura' },
+  comercial:   { nombre: 'Comercial',     desc: 'Consulta el stock de rehabilitados y captura los precios de venta' },
   facturacion: { nombre: 'Facturación',   desc: 'Registra la factura' },
   admin:       { nombre: 'Administrador', desc: 'Acceso total a todos los módulos y a la administración' },
 }
@@ -35,6 +41,7 @@ export function moduloDeRuta(pathname) {
   if (pathname === '/' ) return 'hub'
   if (pathname.startsWith('/ov')) return 'refacciones'
   if (pathname.startsWith('/portal')) return 'portal_ov'
+  if (pathname.startsWith('/rehabilitados')) return 'rehab'
   if (pathname.startsWith('/catalogo')) {
     // El catalogo es compartido: quien solo tiene Refacciones lo ve dentro de ese modulo
     const refac = tieneModulo('refacciones') && (!tieneModulo('embarques') || /linea=refacciones/.test(window.location.search))

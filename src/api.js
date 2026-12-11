@@ -474,6 +474,8 @@ export const reh = {
   csv: async (p) => { const r = await req(REH + p); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) },
   fotos: (q) => req(REH + '/fotos?' + new URLSearchParams(q)),
   fotoSubir: (archivo, destino) => { const fd = new FormData(); fd.append('archivo', archivo); Object.entries(destino).forEach(([k, v]) => v && fd.append(k, v)); return reqForm(REH + '/fotos', fd) },
+  salida: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('motivo', f.motivo); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('archivo', archivo); return reqForm(REH + '/salida', fd) },
+  documentoUrl: (id) => _blob('d' + id, `${REH}/documentos/${id}`),
   fotoBorrar: (id) => req(REH + '/fotos/' + id, { method: 'DELETE' }),
   fotoUrl: (id, mini = true) => _blob('r' + id + mini, `${REH}/fotos/${id}${mini ? '?mini=true' : ''}`),
   listaPrecios: async (grado = '') => { const r = await reqRaw(REH + '/lista-precios/exportar?grado=' + encodeURIComponent(grado)); descargar('lista_precios_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },

@@ -13,6 +13,7 @@ import Tiempos from './Tiempos.jsx'
 import Reportes from './Reportes.jsx'
 import Catalogo, { CatalogoDetalle } from './Catalogo.jsx'
 import Inventario from './Inventario'
+import RehabPagina from './Rehab'
 import CatalogoOdoo from './CatalogoOdoo.jsx'
 import { AvisoPendiente, ModalFusion } from './modales.jsx'
 import { Login } from './Login.jsx'
@@ -40,7 +41,8 @@ function Migaja() {
     partes = ['Refacciones']
     if (seg[1]) partes.push('OV ' + seg[1])
     if (seg[2] === 'etiquetas') partes.push('Etiquetas')
-  } else if (seccion === 'inventario') partes = pathname.startsWith('/acomodo') ? ['Recepción y acomodo'] : ['Inventario y Operaciones']
+  } else if (seccion === 'rehab') partes = ['Rehabilitados']
+  else if (seccion === 'inventario') partes = pathname.startsWith('/acomodo') ? ['Recepción y acomodo'] : ['Inventario y Operaciones']
   else {
     partes = ['Embarques']
     if (pathname === '/nueva') partes.push('Nueva entrega')
@@ -259,6 +261,10 @@ export default function App() {
               <button className={'nav-btn' + (location.pathname.startsWith('/catalogo') ? ' activo' : '')}
                 onClick={() => navigate('/catalogo?linea=refacciones')}>Catálogo</button>
             </>}
+            {seccion === 'rehab' && <>
+              <span className="nav-modulo">Rehabilitados</span>
+              <button className="nav-btn activo" onClick={() => navigate('/rehabilitados')}>Panel de rehabilitados</button>
+            </>}
             {seccion === 'inventario' && <>
               <span className="nav-modulo">Inventario y Operaciones</span>
               <button className={'nav-btn' + (!location.pathname.startsWith('/inventario/conteos') && !location.pathname.startsWith('/acomodo') && location.pathname !== '/inventario/admin' ? ' activo' : '')}
@@ -319,6 +325,7 @@ export default function App() {
           <Route path="/ov/:id" element={<SoloConAcceso modulo="refacciones"><OVDetalle toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/:id/packing" element={<SoloConAcceso modulo="refacciones"><OVPacking toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/:id/etiquetas" element={<SoloConAcceso modulo="refacciones"><OVEtiquetas toast={toast} /></SoloConAcceso>} />
+          <Route path="/rehabilitados" element={<SoloConAcceso modulo="rehab"><RehabPagina toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario/conteos/:id" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario/:seccion" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />

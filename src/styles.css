@@ -1312,3 +1312,5 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .reh-foto{display:flex;flex-direction:column;gap:4px;align-items:center;}
 .reh-foto img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #d0d7e2;cursor:zoom-in;background:#eef1f6;}
 .reh-foto-nueva{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;}
+.reh-autoc{display:flex;flex-direction:column;gap:6px;margin:6px 0;}
+.reh-opcion--mal{opacity:.7;}

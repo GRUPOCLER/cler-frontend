@@ -10,7 +10,6 @@ import { Modal } from './ControlOV'
 import { useSondeo } from './compartido'
 import { nf } from './util'
 import ConteoDetalle from './InvConteo'
-import Rehab from './Rehab'
 import { MapaSvg, Leyenda, ESTADO_TXT, fh } from './InvUI'
 
 const inv = api.inv
@@ -315,7 +314,7 @@ export default function Inventario({ toast }) {
   const gestor = api.esJefeEn('inventario')
   const nivel = api.nivelInv()
   const tab = id ? 'conteos' : (seccion || 'mapa')
-  const tabs = [['mapa', 'Mapa'], ['buscar', 'Buscar'], ['rehab', 'Rehabilitados'], ...(nivel >= 2 ? [['conteos', 'Conteos']] : []), ...(gestor ? [['admin', 'Administrar']] : [])]
+  const tabs = [['mapa', 'Mapa'], ['buscar', 'Buscar'], ...(nivel >= 2 ? [['conteos', 'Conteos']] : []), ...(gestor ? [['admin', 'Administrar']] : [])]
   return (
     <div className="contenedor inv-pag">
       <div className="titulo-pag">Inventario y Operaciones</div>
@@ -324,7 +323,6 @@ export default function Inventario({ toast }) {
       </div>
       {id ? <ConteoDetalle id={id} toast={toast} />
         : tab === 'buscar' ? <Buscar toast={toast} />
-        : tab === 'rehab' ? <Rehab toast={toast} gestor={gestor} />
         : tab === 'conteos' && nivel >= 2 ? <Conteos toast={toast} />
         : tab === 'admin' && gestor ? <Admin toast={toast} />
         : <Mapa toast={toast} />}
