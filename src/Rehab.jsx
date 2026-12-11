@@ -79,6 +79,8 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
       const f = {}
       x.equipos.filter(e => e.estado === 'por_recibir' || e.estado === 'faltante').forEach(e => { f[e.id] = { llego: true, grado: e.grado_servicio || '', condicion: '' } })
       setFilas(f)
+      const prev = [...new Set(x.equipos.filter(e => f[e.id] && e.ubicacion_prevista).map(e => e.ubicacion_prevista))]
+      if (prev.length === 1) setUb(u => ({ ...u, escaneada: prev[0] }))
     }).catch(e => setErr(e.message))
   }, [envioId, tarima, equipoId])
   const pend = useMemo(() => d ? d.equipos.filter(e => filas[e.id]) : [], [d, filas])
@@ -91,6 +93,8 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
   const sinGrado = llegan.some(e => !filas[e.id].grado)
   const sinNota = llegan.some(e => NOTA.includes(filas[e.id].grado) && filas[e.id].condicion.trim().length < 3)
   const listo = llegan.length === 0 ? pend.length > 0 : (!sinGrado && !sinNota && ubListo(ub))
+  const falta = llegan.length === 0 ? '' : sinGrado ? 'Falta elegir el grado de un equipo.' : sinNota ? 'Falta la condición (obligatoria en grados C y D).'
+    : norm(ub.escaneada).length < 6 ? 'Falta la ubicación: elige una opción o escribe/escanea el código.' : (ub.distinta && ub.motivo.length < 3) ? 'La ubicación no es la sugerida: elige el motivo.' : ''
   const ir = async () => {
     setOcupado(true)
     try {
@@ -127,6 +131,7 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
         })}
       </div>
       {llegan.length > 0 && <Ubicar grado={gradoRef} espacios={espacios} valor={ub} onChange={setUb} />}
+      {falta && <div className="ov-aviso" role="status">{falta}</div>}
       <div className="aco-barra"><button className="btn-principal aco-grande" disabled={!listo || ocupado} onClick={ir}>
         {ocupado ? 'Guardando...' : llegan.length ? `Confirmar y ubicar ${llegan.length} equipo(s)` : 'Marcar como faltantes'}</button></div>
     </section>
@@ -354,7 +359,7 @@ function Cargar({ toast }) {
   return (
     <section className="panel">
       <div className="panel-titulo">Cargar la relación de Servicio y Garantía</div>
-      <div className="sub-pag">Servicio manda un Excel con los equipos de cada tarima. Al cargarlo, el almacén ya no captura modelo ni serie: solo confirma, califica y ubica. Acepto .xlsx y .csv; los encabezados pueden variar (Pallet, SKU, No. de serie, Clasificación...).</div>
+      <div className="sub-pag">Servicio manda un Excel con los equipos de cada tarima. Al cargarlo, el almacén ya no captura modelo ni serie: solo confirma, califica y ubica. Acepto .xlsx y .csv; los encabezados pueden variar (Pallet, SKU, No. de serie, Clasificación...). Si la relación trae la columna Ubicación, al recibir la tarima ya aparece capturada y solo se confirma.</div>
       <div className="reh-fila">
         <button className="btn-sec" onClick={() => reh.plantilla().catch(e => toast(e.message, 'error'))}>Descargar plantilla</button>
         <label className="an-campo">Quién entrega (opcional)<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
@@ -368,8 +373,8 @@ function Cargar({ toast }) {
           {vista.sin_columna.includes('serie') && <div className="ov-aviso">El archivo no trae columna de serie: los equipos se registrarán sin serie.</div>}
           {vista.total_errores > 0 && <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fila</th><th>Problema</th></tr></thead><tbody>{vista.errores.map(e => <tr key={e.fila}><td>{e.fila}</td><td>{e.motivo}</td></tr>)}</tbody></table>
             <p className="sub-pag">Corrige esas filas en el Excel y vuelve a elegirlo. No se carga nada hasta que no haya errores.</p></div>}
-          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Serie</th><th>Referencia</th><th>Grado propuesto</th><th>Cant.</th></tr></thead>
-            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.serie || '-'}</td><td>{m.referencia}</td><td>{m.grado || '-'}</td><td>{m.cantidad}</td></tr>)}</tbody></table></div>
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Serie</th><th>Referencia</th><th>Grado propuesto</th><th>Ubicación</th><th>Cant.</th></tr></thead>
+            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.serie || '-'}</td><td>{m.referencia}</td><td>{m.grado || '-'}</td><td>{m.ubicacion || '-'}</td><td>{m.cantidad}</td></tr>)}</tbody></table></div>
           <div className="aco-barra"><button className="btn-principal aco-grande" disabled={vista.total_errores > 0 || ocupado} onClick={importar}>{ocupado ? 'Cargando...' : `Cargar ${vista.equipos} equipos`}</button></div>
         </div>
       )}
