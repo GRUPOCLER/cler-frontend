@@ -783,7 +783,7 @@ export default function Rehab({ toast }) {
     ...(puedeAud || puedeAlm ? [['validacion', 'Validación' + (pend ? ` (${pend})` : '')]] : []),
     ...(rol === 'auditor' ? [] : [['recibir', puedeAlm ? 'Por recibir' : 'Envíos']]),
     ['inventario', puedeCom && !puedeAlm ? 'Stock' : 'Inventario'],
-    ...(puedeCom || puedeAlm ? [['precios', 'Lista de precios'], ['venta', 'Venta']] : []),
+    ...(puedeCom || puedeAlm || puedeSY ? [['precios', 'Lista de precios'], ['venta', 'Venta']] : []),
   ]
   const [t, setT] = useState(rol === 'auditor' ? 'validacion' : puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'recibir' : 'inventario')
   return (

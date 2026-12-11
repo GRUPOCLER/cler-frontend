@@ -26,7 +26,7 @@ export const ROLES = {
   sap:         { nombre: 'Encargado SAP', desc: 'Carga las OV y registra la entrega en SAP' },
   vendedor:    { nombre: 'Vendedor',      desc: 'Consulta el avance de una OV por su número' },
   sucursal:    { nombre: 'Sucursal Raiker', desc: 'Confirma lo recibido de sus OV y reporta diferencias con evidencia' },
-  sy:          { nombre: 'Servicio y Garantía', desc: 'Carga la relación de equipos rehabilitados con su unidad de negocio' },
+  sy:          { nombre: 'Servicio y Garantía', desc: 'Carga la relación de equipos rehabilitados con su unidad de negocio y registra las ventas' },
   almacen:     { nombre: 'Jefe de almacén', desc: 'Valida lo que llega, toma evidencia, asigna ubicación y da las salidas con factura' },
   gerente_comercial: { nombre: 'Gerente comercial', desc: 'Igual que Comercial y autoriza la cancelación de ventas de rehabilitados' },
   comercial:   { nombre: 'Comercial',     desc: 'Consulta el stock de rehabilitados y captura los precios de venta' },
