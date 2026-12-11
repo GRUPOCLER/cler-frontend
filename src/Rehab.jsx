@@ -170,6 +170,7 @@ function Recibir({ envioId, tarima, equipoId, toast, onListo, onVolver }) {
       {d.avisos.map(a => <div key={a} className="ov-aviso">{a}</div>)}
       <div className="sub-pag">Revisa que lo que llegó coincida, toma una foto de la tarima si quieres dejar evidencia (opcional), confirma el grado, asigna la ubicación y, si hace falta, anota observaciones. Si un equipo no llegó, quítale la marca: queda como faltante.</div>
       <FotosRehab tarima={d.equipos[0].tarima} equipoId={d.equipos[0].id} toast={toast} />
+      {llegan.length > 1 && <label className="an-campo" style={{ maxWidth: 280 }}>Mismo grado para todos<select className="inp" value="" onChange={x => x.target.value && setFilas(f => Object.fromEntries(Object.entries(f).map(([id, v]) => [id, { ...v, grado: x.target.value }])))}><option value="">Aplicar a los {llegan.length} equipos...</option>{GRADOS.map(g => <option key={g} value={g}>{g}: {GRADO_TXT[g]}</option>)}</select></label>}
       <div className="reh-equipos">
         {d.equipos.map(e => {
           const f = filas[e.id]
@@ -232,7 +233,7 @@ function Envio({ id, toast, onVolver, puedeRecibir }) {
 // ---------- alta sin relacion (suelto, sobrante) ----------
 function AltaManual({ toast, onListo, onVolver }) {
   const vacio = () => ({ modelo: '', descripcion: '', serie: '', grado: '', condicion: '', cantidad: 1 })
-  const [orig, setOrig] = useState({ origen_tipo: '', origen_folio: '', unidad_negocio: '' })
+  const [orig, setOrig] = useState({ unidad_negocio: '' })
   const [bulto, setBulto] = useState('suelto')
   const [tarima, setTarima] = useState('')
   const [entrega, setEntrega] = useState('')
@@ -242,7 +243,7 @@ function AltaManual({ toast, onListo, onVolver }) {
   const set = (i, k, v) => setFilas(f => f.map((x, j) => j === i ? { ...x, [k]: v } : x))
   const gradoRef = peor(filas.map(f => f.grado))
   const esp = bulto === 'tarima' ? 1 : filas.reduce((a, f) => a + (f.serie ? 1 : Math.max(1, Number(f.cantidad) || 1)), 0)
-  const okFilas = filas.every(f => (f.modelo.trim() || f.descripcion.trim()) && f.grado) && orig.origen_tipo && orig.origen_folio.trim().length >= 2 && orig.unidad_negocio
+  const okFilas = filas.every(f => (f.modelo.trim() || f.descripcion.trim()) && f.grado) && orig.unidad_negocio
   const ir = async () => {
     setOcupado(true)
     try { const r = await reh.post('/equipos', { bulto, tarima, entrega, ...orig, equipos: filas, escaneada: ub.escaneada, motivo: ub.motivo }); toast(`${r.creados} equipo(s) ubicados en ${r.ubicacion}`, 'ok'); onListo() }
@@ -259,8 +260,6 @@ function AltaManual({ toast, onListo, onVolver }) {
         <label className="an-campo">Quién entrega<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
       </div>
       <div className="reh-fila">
-        <label className="an-campo">Tipo de movimiento<select className="inp" value={orig.origen_tipo} onChange={e => setOrig(o => ({ ...o, origen_tipo: e.target.value }))}><option value="">Elige</option>{Object.entries(ORIGENES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-        <label className="an-campo">Folio que lo justifica<input className="inp" value={orig.origen_folio} onChange={e => setOrig(o => ({ ...o, origen_folio: e.target.value }))} placeholder="Devolución, orden de servicio, traspaso..." /></label>
         <label className="an-campo">Unidad de negocio dueña<select className="inp" value={orig.unidad_negocio} onChange={e => setOrig(o => ({ ...o, unidad_negocio: e.target.value }))}><option value="">Elige</option>{UNIDADES.map(u => <option key={u}>{u}</option>)}</select></label>
       </div>
       {filas.map((f, i) => (
@@ -331,7 +330,8 @@ function SalidaModal({ equipos, toast, onClose, onListo }) {
     <Modal titulo={equipos.length === 1 ? `Dar salida a ${equipos[0].folio}` : `Dar salida a ${equipos.length} equipos`} sub="Todo equipo que sale necesita su factura o nota de venta" onClose={onClose}
       footer={<><button className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn-principal" disabled={!listo || ocupado} onClick={ir}>{ocupado ? 'Guardando...' : 'Registrar salida'}</button></>}>
       <div className="an-nota">{equipos.slice(0, 6).map(e => e.modelo || e.descripcion).join(', ')}{equipos.length > 6 ? ` y ${equipos.length - 6} más` : ''}</div>
-      <label className="an-campo">Motivo de la salida (venta, regreso a Servicio, baja, traslado)<input className="inp" value={f.motivo} onChange={e => setF(x => ({ ...x, motivo: e.target.value }))} autoFocus /></label>
+      <label className="an-campo">Motivo de la salida<select className="inp" value={f.motivo} onChange={e => setF(x => ({ ...x, motivo: e.target.value }))} autoFocus><option value="">Elige</option>{['Regreso a Servicio', 'Baja', 'Traslado'].map(m => <option key={m}>{m}</option>)}</select></label>
+      <div className="an-nota">Para ventas usa la pestaña Venta: ahí se registra el precio, el descuento y el folio de la factura.</div>
       <div className="reh-fila">
         <label className="an-campo">Respaldo<select className="inp" value={f.tipo} onChange={e => setF(x => ({ ...x, tipo: e.target.value }))}>{Object.entries(DOC_TIPOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
         <label className="an-campo">Folio de la {DOC_TIPOS[f.tipo].toLowerCase()}<input className="inp" value={f.folio} onChange={e => setF(x => ({ ...x, folio: e.target.value }))} /></label>
@@ -491,7 +491,9 @@ function Precios({ toast, puedeEditar }) {
 }
 
 // ---------- venta: equipos o tarimas completas, con precio de lista o descuento; la baja exige folio de factura/nota ----------
-function Venta({ toast }) {
+function Venta({ toast, puedeCancelar }) {
+  const [canc, setCanc] = useState(null)
+  const [motivoC, setMotivoC] = useState('')
   const [d, setD] = useState(null)
   const [hist, setHist] = useState([])
   const [err, setErr] = useState('')
@@ -583,15 +585,24 @@ function Venta({ toast }) {
       </section>
       <section className="panel">
         <div className="panel-titulo">Ventas registradas</div>
-        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fecha</th><th>Folio</th><th>Cliente</th><th>Equipos</th><th>Desc.</th><th>Total</th><th>Respaldo</th></tr></thead>
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fecha</th><th>Folio</th><th>Cliente</th><th>Equipos</th><th>Desc.</th><th>Total</th><th>Respaldo</th>{puedeCancelar && <th></th>}</tr></thead>
           <tbody>
             {hist.map(v => (
               <tr key={v.folio + v.tipo}><td>{fh(v.fecha)}</td><td className="an-folio">{DOC_TIPOS[v.tipo] || v.tipo} {v.folio}</td><td>{v.cliente || '-'}</td><td>{nf(v.equipos)}</td><td>{v.descuento ? v.descuento + '%' : '-'}</td><td>{mx(v.total)}</td>
-                <td>{v.documento ? <button className="btn-sec" onClick={() => verDoc(v.documento)}>Ver archivo</button> : <span className="an-nota">solo folio</span>}</td></tr>
+                <td>{v.documento ? <button className="btn-sec" onClick={() => verDoc(v.documento)}>Ver archivo</button> : <span className="an-nota">solo folio</span>}</td>{puedeCancelar && <td><button className="btn-sec" onClick={() => { setCanc(v); setMotivoC('') }}>Cancelar venta</button></td>}</tr>
             ))}
             {hist.length === 0 && <tr><td colSpan="7" className="an-nota">Aún no hay ventas registradas.</td></tr>}
           </tbody></table></div>
       </section>
+      {canc && (
+        <Modal titulo={`Cancelar ${DOC_TIPOS[canc.tipo] || canc.tipo} ${canc.folio}`} sub={`${canc.equipos} equipo(s) regresan al inventario`} onClose={() => setCanc(null)}
+          footer={<><button className="btn-sec" onClick={() => setCanc(null)}>No cancelar</button><button className="btn-principal" disabled={motivoC.trim().length < 5 || ocupado} onClick={async () => {
+            setOcupado(true)
+            try { const r = await reh.post('/venta/cancelar', { folio: canc.folio, tipo: canc.tipo, motivo: motivoC }); toast(`Venta cancelada: ${r.regresados} equipo(s) regresaron al inventario`, 'ok'); setCanc(null); cargar() } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+          }}>{ocupado ? 'Cancelando...' : 'Cancelar venta'}</button></>}>
+          <label className="an-campo">Motivo de la cancelación<input className="inp" value={motivoC} onChange={e => setMotivoC(e.target.value)} autoFocus /></label>
+        </Modal>
+      )}
     </>
   )
 }
@@ -672,7 +683,7 @@ function Cargar({ toast }) {
   return (
     <section className="panel">
       <div className="panel-titulo">Cargar la relación de Servicio y Garantía</div>
-      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima), tipo de movimiento, folio de referencia y unidad de negocio. Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
+      <div className="sub-pag">Servicio y Garantía carga aquí el Excel de los equipos rehabilitados que entrega al almacén. Descarga la plantilla: solo se llenan modelo, descripción, cantidad, tarima (si vienen en tarima) y unidad de negocio. Serie, ubicación y observaciones no se capturan aquí: el almacén asigna la ubicación y anota las observaciones al recibir. La plataforma genera el ID de cada equipo; si vuelves a cargar el mismo archivo, los equipos que aún no se reciben se actualizan y no se duplican.</div>
       <div className="reh-fila">
         <button className="btn-sec" onClick={() => reh.plantilla().catch(e => toast(e.message, 'error'))}>Descargar plantilla</button>
         <label className="an-campo">Quién entrega (opcional)<input className="inp" value={entrega} onChange={e => setEntrega(e.target.value)} placeholder="Servicio y Garantía" /></label>
@@ -685,8 +696,8 @@ function Cargar({ toast }) {
             {vista.total_errores > 0 ? <span className="chip chip-mal">{vista.total_errores} fila(s) con error</span> : <span className="chip chip-ok">Sin errores</span>}</div>
           {vista.total_errores > 0 && <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fila</th><th>Problema</th></tr></thead><tbody>{vista.errores.map(e => <tr key={e.fila}><td>{e.fila}</td><td>{e.motivo}</td></tr>)}</tbody></table>
             <p className="sub-pag">Corrige esas filas en el Excel y vuelve a elegirlo. No se carga nada hasta que no haya errores.</p></div>}
-          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Acción</th><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Cant.</th><th>Grado propuesto</th><th>Movimiento</th><th>Folio de referencia</th><th>Unidad</th></tr></thead>
-            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.accion === 'nuevo' ? 'Nuevo' : m.accion === 'actualizar' ? 'Actualiza' : 'Ya recibido'}</td><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.cantidad}</td><td>{m.grado || '-'}</td><td>{ORIGENES[m.origen_tipo] || m.origen_tipo}</td><td>{m.origen_folio}</td><td>{m.unidad}</td></tr>)}</tbody></table></div>
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Acción</th><th>Tarima</th><th>Modelo</th><th>Descripción</th><th>Cant.</th><th>Grado propuesto</th><th>Unidad</th></tr></thead>
+            <tbody>{vista.muestra.map((m, i) => <tr key={i}><td>{m.accion === 'nuevo' ? 'Nuevo' : m.accion === 'actualizar' ? 'Actualiza' : 'Ya recibido'}</td><td>{m.tarima || 'Suelto'}</td><td>{m.modelo}</td><td>{m.descripcion}</td><td>{m.cantidad}</td><td>{m.grado || '-'}</td><td>{m.unidad}</td></tr>)}</tbody></table></div>
           <div className="aco-barra"><button className="btn-principal aco-grande" disabled={vista.total_errores > 0 || ocupado || (!vista.nuevos && !vista.actualizados)} onClick={importar}>{ocupado ? 'Cargando...' : (vista.nuevos || vista.actualizados) ? `Cargar ${vista.nuevos} nuevos` + (vista.actualizados ? ` y actualizar ${vista.actualizados}` : '') : 'Nada que cargar'}</button></div>
         </div>
       )}
@@ -722,7 +733,7 @@ function Validacion({ toast, puedeAud, onCambio }) {
             <div key={i} className="aco-recibo">
               <span className="aco-recibo-cab"><b className="an-folio">{g.ubicacion || 'Sin ubicación'}</b><span className="an-nota">{g.bodega}</span><b>{g.tarima ? 'Tarima ' + g.tarima_nombre : 'Equipo suelto'}</b></span>
               <span className="an-nota">Recibió {g.recibido_por} · {fh(g.recibido_en)}</span>
-              {g.equipos.map(e => <span key={e.id}>{e.modelo || e.descripcion} · {e.serie ? 'serie ' + e.serie : 'sin serie'} · <Grado g={e.grado} />{e.validacion_nota ? <span className="an-nota"> · Diferencia: {e.validacion_nota}</span> : ''}</span>)}
+              {g.equipos.map(e => <span key={e.id}>{e.modelo || e.descripcion} · {e.serie ? 'serie ' + e.serie + ' · ' : ''}<Grado g={e.grado} />{e.validacion_nota ? <span className="an-nota"> · Diferencia: {e.validacion_nota}</span> : ''}</span>)}
               <FotosRehab tarima={g.tarima} equipoId={g.equipos[0].id} soloVer toast={toast} />
               {puedeAud && (g.propio ? <span className="chip">Lo recibiste tú: lo valida otra persona de auditoría</span>
                 : dif === g ? <>
@@ -743,7 +754,7 @@ export default function Rehab({ toast }) {
   const admin = rol === 'admin'
   const puedeSY = admin || rol === 'sy'
   const puedeAlm = admin || rol === 'almacen'
-  const puedeCom = admin || rol === 'comercial'
+  const puedeCom = admin || rol === 'comercial' || rol === 'gerente_comercial'
   const puedeAud = admin || rol === 'auditor'
   const [pend, setPend] = useState(null)
   const contar = useCallback(() => { if (puedeAud || puedeAlm) reh.get('/resumen').then(r => setPend((r.por_validar || 0) + (r.con_diferencia || 0))).catch(() => {}) }, [puedeAud, puedeAlm])
@@ -763,7 +774,7 @@ export default function Rehab({ toast }) {
       {t === 'validacion' ? <Validacion toast={toast} puedeAud={puedeAud} onCambio={contar} />
         : t === 'recibir' ? <PorRecibir toast={toast} puedeRecibir={puedeAlm} />
         : t === 'inventario' ? <Inventario toast={toast} puedeAlm={puedeAlm} />
-        : t === 'venta' ? <Venta toast={toast} />
+        : t === 'venta' ? <Venta toast={toast} puedeCancelar={admin || rol === 'gerente_comercial'} />
         : t === 'precios' ? <Precios toast={toast} puedeEditar={puedeCom} />
         : <Cargar toast={toast} />}
     </div>
