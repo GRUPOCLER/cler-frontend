@@ -2,7 +2,8 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import * as api from './api'
 import { nf } from './util'
-import { Grado, Precios, Venta } from './Rehab.jsx'
+import { Grado } from './Rehab.jsx'
+import { Precios, Venta } from './ComercialVentas.jsx'
 import { VistaSeguimiento } from './Seguimiento.jsx'
 
 const com = api.com
@@ -247,11 +248,12 @@ export default function Comercial({ toast }) {
   const rol = api.rolEn('comercial')
   const gerencia = rol === 'admin' || rol === 'comercial' || rol === 'gerente_comercial'
   const cancela = rol === 'admin' || rol === 'gerente_comercial'
+  const vende = gerencia || rol === 'garantias'
   const [tab, setTab] = useState('ofertas')
   const [pend, setPend] = useState(null)
   const refrescar = useCallback(() => { if (gerencia) com.get('/pendientes').then(setPend).catch(() => {}) }, [gerencia])
   useEffect(() => { refrescar() }, [refrescar])
-  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios'], ['venta', 'Venta']] : []), ['ov', 'Rastreo de OV'], ['guias', 'Guías'], ...(cancela ? [['reglas', 'Reglas']] : [])]
+  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios']] : []), ...(vende ? [['venta', 'Venta']] : []), ['ov', 'Rastreo de OV'], ['guias', 'Guías'], ...(cancela ? [['reglas', 'Reglas']] : [])]
   return (
     <div className="contenedor">
       <div className="titulo-pag">Ventas y Seguimiento</div>
@@ -262,7 +264,7 @@ export default function Comercial({ toast }) {
       </div>
       {tab === 'ofertas' && <Ofertas gerencia={gerencia} toast={toast} rol={rol} />}
       {tab === 'precios' && gerencia && <><PorPrecio datos={pend} /><Precios toast={toast} puedeEditar onGuardado={refrescar} /></>}
-      {tab === 'venta' && gerencia && <Venta toast={toast} puedeCancelar={cancela} />}
+      {tab === 'venta' && vende && <Venta toast={toast} puedeCancelar={cancela} />}
       {tab === 'ov' && <RastreoOV />}
       {tab === 'guias' && <Guias gerencia={gerencia} />}
       {tab === 'reglas' && cancela && <Reglas toast={toast} />}

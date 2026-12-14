@@ -469,6 +469,10 @@ export const com = {
   get: (p) => req('/api/comercial' + p),
   put: (p, body) => req('/api/comercial' + p, { method: 'PUT', body: JSON.stringify(body || {}) }),
   post: (p, body) => req('/api/comercial' + p, { method: 'POST', body: JSON.stringify(body || {}) }),
+  archivo: (p, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/comercial' + p, fd) },
+  venta: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('descuento_pct', f.descuento || '0'); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('cliente', f.cliente || ''); if (archivo) fd.append('archivo', archivo); return reqForm('/api/comercial' + '/venta', fd) },
+  listaPrecios: async (grado = '') => { const r = await reqRaw('/api/comercial' + '/lista-precios/exportar?grado=' + encodeURIComponent(grado)); descargar('lista_precios_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
+  documentoUrl: (id) => _blob('d' + id, `/api/comercial/documentos/${id}`),
 }
 const REH = '/api/rehab'
 export const reh = {
@@ -480,11 +484,8 @@ export const reh = {
   fotos: (q) => req(REH + '/fotos?' + new URLSearchParams(q)),
   fotoSubir: (archivo, destino) => { const fd = new FormData(); fd.append('archivo', archivo); Object.entries(destino).forEach(([k, v]) => v && fd.append(k, v)); return reqForm(REH + '/fotos', fd) },
   salida: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('motivo', f.motivo); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('archivo', archivo); return reqForm(REH + '/salida', fd) },
-  venta: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('descuento_pct', f.descuento || '0'); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('cliente', f.cliente || ''); if (archivo) fd.append('archivo', archivo); return reqForm(REH + '/venta', fd) },
-  documentoUrl: (id) => _blob('d' + id, `${REH}/documentos/${id}`),
   fotoBorrar: (id) => req(REH + '/fotos/' + id, { method: 'DELETE' }),
   fotoUrl: (id, mini = true) => _blob('r' + id + mini, `${REH}/fotos/${id}${mini ? '?mini=true' : ''}`),
-  listaPrecios: async (grado = '') => { const r = await reqRaw(REH + '/lista-precios/exportar?grado=' + encodeURIComponent(grado)); descargar('lista_precios_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
   plantilla: async () => { const r = await reqRaw(REH + '/plantilla'); descargar('plantilla_relacion_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
 }
 export const nivelInv = () => ({ admin: 3, gerente: 3, auditor: 2, operador: 1 }[rolEn('inventario')] || 0)
