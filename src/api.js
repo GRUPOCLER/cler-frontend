@@ -474,6 +474,13 @@ export const com = {
   listaPrecios: async (grado = '') => { const r = await reqRaw('/api/comercial' + '/lista-precios/exportar?grado=' + encodeURIComponent(grado)); descargar('lista_precios_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
   documentoUrl: (id) => _blob('d' + id, `/api/comercial/documentos/${id}`),
 }
+export const calc = {
+  get: (p) => req('/api/calculadora' + p),
+  post: (p, body) => req('/api/calculadora' + p, { method: 'POST', body: JSON.stringify(body || {}) }),
+  put: (p, body) => req('/api/calculadora' + p, { method: 'PUT', body: JSON.stringify(body || {}) }),
+  del: (p) => req('/api/calculadora' + p, { method: 'DELETE' }),
+  excel: async (body) => { const r = await reqRaw('/api/calculadora/exportar', { method: 'POST', body: JSON.stringify(body) }); descargar('asistente_cartaporte.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
+}
 const REH = '/api/rehab'
 export const reh = {
   get: (p) => req(REH + p),

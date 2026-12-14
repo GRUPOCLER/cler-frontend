@@ -14,6 +14,7 @@ import Reportes from './Reportes.jsx'
 import Catalogo, { CatalogoDetalle } from './Catalogo.jsx'
 import Inventario from './Inventario'
 import RehabPagina from './Rehab'
+import Calculadora from './Calculadora.jsx'
 import Comercial from './Comercial'
 import CatalogoOdoo from './CatalogoOdoo.jsx'
 import { AvisoPendiente, ModalFusion } from './modales.jsx'
@@ -44,6 +45,7 @@ function Migaja() {
     if (seg[2] === 'etiquetas') partes.push('Etiquetas')
   } else if (seccion === 'rehab') partes = ['Rehabilitados']
   else if (seccion === 'comercial') partes = ['Ventas y Seguimiento']
+  else if (seccion === 'calculadora') partes = ['Pesos y Medidas']
   else if (seccion === 'inventario') partes = pathname.startsWith('/acomodo') ? ['Recepción y acomodo'] : ['Inventario y Operaciones']
   else {
     partes = ['Embarques']
@@ -76,7 +78,7 @@ function Inicio({ user }) {
       <div className="titulo-pag">Hola, {user?.nombre || user?.usuario}</div>
       <div className="sub-pag">Elige el módulo con el que vas a trabajar</div>
       <div className="mod-grid">
-        {MODULOS.map(m => {
+        {MODULOS.filter(m => !!api.rolEn(m.id)).map(m => {   // sin permiso, el módulo ni aparece
           const rol = api.rolEn(m.id)
           const entra = !!rol && m.disponible
           return (
@@ -92,6 +94,9 @@ function Inicio({ user }) {
             </button>
           )
         })}
+        {!MODULOS.some(m => api.rolEn(m.id)) && !user?.es_admin && (
+          <div className="sub-pag">Aún no tienes módulos asignados. Pídele acceso al administrador.</div>
+        )}
         {api.tieneModulo('inventario') && (
           <button type="button" className="mod-card" onClick={() => navigate('/acomodo')}>
             <span className="mod-nombre">Recepción y acomodo</span>
@@ -271,6 +276,10 @@ export default function App() {
               <span className="nav-modulo">Ventas y Seguimiento</span>
               <button className="nav-btn activo" onClick={() => navigate('/comercial')}>Ofertas, precios y guías</button>
             </>}
+            {seccion === 'calculadora' && <>
+              <span className="nav-modulo">Pesos y Medidas</span>
+              <button className="nav-btn activo" onClick={() => navigate('/calculadora')}>Calculadora</button>
+            </>}
             {seccion === 'inventario' && <>
               <span className="nav-modulo">Inventario y Operaciones</span>
               <button className={'nav-btn' + (!location.pathname.startsWith('/inventario/conteos') && !location.pathname.startsWith('/acomodo') && location.pathname !== '/inventario/admin' ? ' activo' : '')}
@@ -324,6 +333,7 @@ export default function App() {
           <Route path="/ov/cuadrillas" element={<SoloConAcceso modulo="refacciones"><Cuadrillas toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/incidencias" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/incidencias/:id" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
+          <Route path="/calculadora" element={<SoloConAcceso modulo="calculadora"><Calculadora toast={toast} /></SoloConAcceso>} />
           <Route path="/comercial" element={<SoloConAcceso modulo="comercial"><Comercial toast={toast} /></SoloConAcceso>} />
           <Route path="/portal" element={<SoloConAcceso modulo="portal_ov"><Portal toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/asignacion" element={<SoloConAcceso modulo="refacciones"><Asignacion toast={toast} /></SoloConAcceso>} />

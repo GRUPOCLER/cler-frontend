@@ -17,6 +17,9 @@ export const MODULOS = [
   { id: 'comercial',   nombre: 'Ventas y Seguimiento',     ruta: '/comercial', disponible: true,
     desc: 'Precios, ofertas y venta de rehabilitados; rastreo de OV de Refacciones y seguimiento de guías de paquetería.',
     roles: ['vendedor', 'comercial', 'gerente_comercial', 'garantias'] },
+  { id: 'calculadora', nombre: 'Pesos y Medidas',         ruta: '/calculadora', disponible: true,
+    desc: 'Peso, volumen y unidad recomendada de un envío, con Excel para Carta Porte 3.1, a partir del catálogo del sistema.',
+    roles: ['operador', 'gerente'] },
   { id: 'portal_ov',   nombre: 'Consulta de OV',           ruta: '/portal', disponible: true,
     desc: 'Vendedores: busca tu OV y sigue su avance. Sucursal Raiker: confirma lo recibido y reporta diferencias.',
     roles: ['vendedor', 'sucursal'] },
@@ -47,6 +50,7 @@ export function moduloDeRuta(pathname) {
   if (pathname.startsWith('/ov')) return 'refacciones'
   if (pathname.startsWith('/portal')) return 'portal_ov'
   if (pathname.startsWith('/comercial')) return 'comercial'
+  if (pathname.startsWith('/calculadora')) return 'calculadora'
   if (pathname.startsWith('/rehabilitados')) return 'rehab'
   if (pathname.startsWith('/catalogo')) {
     // El catalogo es compartido: quien solo tiene Refacciones lo ve dentro de ese modulo
