@@ -4,6 +4,7 @@
 //  Se precarga la relacion en Excel; el almacen confirma la llegada, califica (AA, A, B, C, D) y ubica con escaneo.
 //  Registro propio de la plataforma: Odoo no se modifica.
 // ============================================================
+import { useNavigate } from 'react-router-dom'
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import * as api from './api'
 import { Modal } from './compartido'
@@ -395,7 +396,7 @@ function DetalleEquipo({ eq, puedeAlm, puedeSoc, esAdmin, toast, onClose, onCamb
 }
 
 // ---------- lista de precios (Comercial): codigo, descripcion de Odoo, cantidad, clasificacion y precio de venta ----------
-function PreciosCodigo({ toast, puedeEditar }) {
+export function PreciosCodigo({ toast, puedeEditar, onGuardado }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [grado, setGrado] = useState('')
@@ -411,13 +412,13 @@ function PreciosCodigo({ toast, puedeEditar }) {
     setOcupado(true)
     try {
       const items = d.filas.filter(f => ed[k(f)] !== undefined).map(f => ({ codigo: f.codigo, clasificacion: f.clasificacion, precio: ed[k(f)] }))
-      const r = await reh.put('/precios', { items }); toast(`${r.guardados} precio(s) guardados`, 'ok'); cargar()
+      const r = await reh.put('/precios', { items }); toast(`${r.guardados} precio(s) guardados`, 'ok'); cargar(); onGuardado && onGuardado()
     } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
   }
   const importar = async (e) => {
     const a = e.target.files[0]; e.target.value = ''
     if (!a) return
-    try { const r = await reh.archivo('/precios/importar', a); toast(`${r.guardados} precio(s) cargados`, 'ok'); cargar() } catch (x) { toast(x.message, 'error') }
+    try { const r = await reh.archivo('/precios/importar', a); toast(`${r.guardados} precio(s) cargados`, 'ok'); cargar(); onGuardado && onGuardado() } catch (x) { toast(x.message, 'error') }
   }
   return (
     <section className="panel">
@@ -452,7 +453,7 @@ const mx = (n) => '$ ' + new Intl.NumberFormat('es-MX', { minimumFractionDigits:
 const pct = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : Math.min(100, Math.max(0, n)) }
 
 // valor de cada tarima a precio de lista y simulación del descuento (el % se captura a mano, no se guarda)
-function ValorTarimas() {
+export function ValorTarimas() {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [q, setQ] = useState('')
@@ -488,18 +489,19 @@ function ValorTarimas() {
   )
 }
 
-function Precios({ toast, puedeEditar }) {
+export function Precios({ toast, puedeEditar, onGuardado }) {
   const [v, setV] = useState('codigo')
   return (
     <>
       <div className="seg-ctl reh-tabs" role="tablist">{[['codigo', 'Por código'], ['tarima', 'Valor por tarima']].map(([k, x]) => <button key={k} role="tab" aria-selected={v === k} className={'seg-btn' + (v === k ? ' on' : '')} onClick={() => setV(k)}>{x}</button>)}</div>
-      {v === 'codigo' ? <PreciosCodigo toast={toast} puedeEditar={puedeEditar} /> : <section className="panel"><div className="panel-titulo">Valor por tarima</div><ValorTarimas /></section>}
+      {v === 'codigo' ? <PreciosCodigo toast={toast} puedeEditar={puedeEditar} onGuardado={onGuardado} /> : <section className="panel"><div className="panel-titulo">Valor por tarima</div><ValorTarimas /></section>}
     </>
   )
 }
 
+
 // ---------- venta: equipos o tarimas completas, con precio de lista o descuento; la baja exige folio de factura/nota ----------
-function Venta({ toast, puedeCancelar }) {
+export function Venta({ toast, puedeCancelar }) {
   const [canc, setCanc] = useState(null)
   const [motivoC, setMotivoC] = useState('')
   const [abiertas, setAbiertas] = useState({})
@@ -856,6 +858,7 @@ function Validacion({ toast, puedeAud, onCambio }) {
 
 // ---------- panel: cada rol ve lo suyo ----------
 export default function Rehab({ toast }) {
+  const navigate = useNavigate()
   const rol = api.rolEn('rehab')
   const admin = rol === 'admin'
   const puedeSY = admin || rol === 'sy'
@@ -872,14 +875,14 @@ export default function Rehab({ toast }) {
     ...(puedeAud || puedeAlm ? [['validacion', 'Validación' + (pend ? ` (${pend})` : '')]] : []),
     ...(rol === 'auditor' ? [] : [['recibir', puedeAlm ? 'Por recibir' : 'Envíos']]),
     ['inventario', puedeCom && !puedeAlm ? 'Stock' : 'Inventario'],
-    ...(puedeCom || puedeAlm ? [['precios', 'Lista de precios']] : []),
-    ...(puedeCom || puedeAlm || puedeSY ? [['venta', 'Venta']] : []),
+    ...(puedeAlm || puedeSY ? [['venta', 'Venta']] : []),
     ...(admin || rol === 'gerente_comercial' || rol === 'auditor' ? [['bitacora', 'Bitácora']] : []),
   ]
   const [t, setT] = useState(rol === 'auditor' ? 'validacion' : puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'recibir' : 'inventario')
   return (
     <div className="contenedor inv-pag">
       <div className="titulo-pag">Rehabilitados <span className="chip chip-raiker">{admin ? 'Administrador' : nombreRol(rol)}</span></div>
+      {puedeCom && !admin && <div className="ov-aviso">Los precios, las ofertas y las ventas de rehabilitados ahora están en <b>Ventas y Seguimiento</b>. <button type="button" className="btn-sec" onClick={() => navigate('/comercial')}>Ir a Ventas y Seguimiento</button></div>}
       <div className="seg-ctl reh-tabs" role="tablist">{tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={t === k} className={'seg-btn' + (t === k ? ' on' : '')} onClick={() => setT(k)}>{x}</button>)}</div>
       {t === 'validacion' ? <Validacion toast={toast} puedeAud={puedeAud} onCambio={contar} />
         : t === 'recibir' ? <PorRecibir toast={toast} puedeRecibir={puedeAlm} />
@@ -887,7 +890,6 @@ export default function Rehab({ toast }) {
         : t === 'sinsoc' ? <SinSociedad toast={toast} onCambio={contar} />
         : t === 'bitacora' ? <Bitacora toast={toast} />
         : t === 'venta' ? <Venta toast={toast} puedeCancelar={admin || rol === 'gerente_comercial'} />
-        : t === 'precios' ? <Precios toast={toast} puedeEditar={puedeCom} />
         : <Cargar toast={toast} />}
     </div>
   )

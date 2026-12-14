@@ -465,6 +465,9 @@ export const inv = {
   archivo: (p, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(INV + p, fd) },
   csv: async (p) => { const r = await req(INV + p); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) },
 }
+export const com = {
+  get: (p) => req('/api/comercial' + p),
+}
 const REH = '/api/rehab'
 export const reh = {
   get: (p) => req(REH + p),

@@ -1,0 +1,216 @@
+// Ventas y Seguimiento: ofertas y precios de rehabilitados, ventas, rastreo de OV (Refacciones) y seguimiento de guias.
+import React, { useEffect, useState, useCallback, useMemo } from 'react'
+import * as api from './api'
+import { nf } from './util'
+import { Grado, Precios, Venta } from './Rehab.jsx'
+import { VistaSeguimiento } from './Seguimiento.jsx'
+
+const com = api.com
+const $ = (n) => '$' + new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 }).format(n || 0)
+const Err = ({ t }) => t ? <div className="ov-aviso ov-aviso--mal" role="alert">{t}</div> : null
+
+// ───── Ofertas: tarimas listas para vender, con precio por producto y por tarima
+function Ofertas({ gerencia }) {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [q, setQ] = useState('')
+  const [abierta, setAbierta] = useState('')
+  useEffect(() => { com.get('/ofertas').then(setD).catch(e => setErr(e.message)) }, [])
+  if (err) return <Err t={err} />
+  if (!d) return <div className="sub-pag">Cargando…</div>
+  const f = q.trim().toLowerCase()
+  const coincide = (t) => !f || [t.nombre, ...t.partidas.map(p => p.modelo + ' ' + p.descripcion)].join(' ').toLowerCase().includes(f)
+  const tarimas = d.tarimas.filter(coincide)
+  return (
+    <>
+      <section className="panel">
+        <div className="ov-lista-cab">
+          <div className="panel-titulo" style={{ margin: 0 }}>Tarimas ofertadas · {nf(d.totales.tarimas)}</div>
+          <input className="inp" placeholder="Buscar tarima, modelo o descripción" value={q} onChange={e => setQ(e.target.value)} />
+        </div>
+        <div className="sub-pag">{nf(d.totales.equipos)} equipos · valor a precio de lista {$(d.totales.valor)}. Una tarima se ofrece cuando está en almacén, validada, con unidad de negocio y todos sus equipos tienen precio.</div>
+        {tarimas.length === 0 && <div className="sub-pag">No hay tarimas ofertadas con ese filtro.</div>}
+        {tarimas.map(t => (
+          <div key={t.tarima} className="panel" style={{ marginTop: 8 }}>
+            <button type="button" className="btn-sec" style={{ width: '100%', display: 'flex', justifyContent: 'space-between' }} onClick={() => setAbierta(abierta === t.tarima ? '' : t.tarima)} aria-expanded={abierta === t.tarima}>
+              <span><b>{t.nombre || t.tarima}</b> · {nf(t.equipos)} equipos · {(t.ubicaciones || []).join(', ')}</span>
+              <b>{$(t.total)}</b>
+            </button>
+            {abierta === t.tarima && (
+              <table className="tabla" style={{ marginTop: 8 }}>
+                <thead><tr><th>Modelo</th><th>Descripción</th><th>Grado</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
+                <tbody>{t.partidas.map((p, i) => <tr key={i}><td>{p.modelo}</td><td>{p.descripcion}</td><td><Grado g={p.grado} /></td><td>{nf(p.cantidad)}</td><td>{$(p.precio)}</td><td>{$(p.subtotal)}</td></tr>)}</tbody>
+              </table>
+            )}
+          </div>
+        ))}
+      </section>
+      {d.sueltos.length > 0 && (
+        <section className="panel">
+          <div className="panel-titulo">Productos sueltos (sin tarima) · {$(d.totales.valor_sueltos)}</div>
+          <table className="tabla">
+            <thead><tr><th>Modelo</th><th>Descripción</th><th>Grado</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
+            <tbody>{d.sueltos.map((p, i) => <tr key={i}><td>{p.modelo}</td><td>{p.descripcion}</td><td><Grado g={p.grado} /></td><td>{nf(p.cantidad)}</td><td>{$(p.precio)}</td><td>{$(p.subtotal)}</td></tr>)}</tbody>
+          </table>
+        </section>
+      )}
+      {gerencia && (d.no_ofertadas || []).length > 0 && (
+        <section className="panel">
+          <div className="panel-titulo">Aún no ofertables · {d.no_ofertadas.length}</div>
+          <table className="tabla">
+            <thead><tr><th>Tarima</th><th>Equipos</th><th>Motivo</th></tr></thead>
+            <tbody>{d.no_ofertadas.map(n => <tr key={n.tarima}><td>{n.nombre || n.tarima}</td><td>{nf(n.equipos)}</td><td>{n.razones.join(' · ')}</td></tr>)}</tbody>
+          </table>
+        </section>
+      )}
+    </>
+  )
+}
+
+// ───── Aviso: rehabilitados que ya estan o van a llegar y no tienen precio
+function AvisoPrecios({ datos, onIr }) {
+  if (!datos || !datos.visible || !datos.total) return null
+  return (
+    <div className="ov-aviso" role="status">
+      <b>{nf(datos.total)} modelo(s) de rehabilitados sin precio.</b> {nf(datos.equipos)} equipo(s) en almacén en {nf(datos.tarimas)} tarima(s) no se pueden ofertar{datos.por_llegar ? ` y ${nf(datos.por_llegar)} más están por llegar` : ''}.{' '}
+      <button type="button" className="btn-sec" onClick={onIr}>Capturar precios</button>
+    </div>
+  )
+}
+
+function PorPrecio({ datos }) {
+  if (!datos || !datos.visible || !datos.filas.length) return null
+  return (
+    <section className="panel">
+      <div className="panel-titulo">Modelos por poner precio</div>
+      <table className="tabla">
+        <thead><tr><th>Modelo</th><th>Descripción</th><th>Grado</th><th>En almacén</th><th>Por llegar</th><th>Tarimas</th><th>Desde</th></tr></thead>
+        <tbody>{datos.filas.map((f, i) => <tr key={i}><td>{f.modelo} {f.nuevo && <span className="chip chip-warn">Nuevo</span>}</td><td>{f.descripcion}</td><td><Grado g={f.grado} /></td><td>{nf(f.en_almacen)}</td><td>{nf(f.por_llegar)}</td><td>{nf(f.tarimas)}</td><td>{f.desde}</td></tr>)}</tbody>
+      </table>
+    </section>
+  )
+}
+
+// ───── Rastreo de OV (Refacciones)
+function RastreoOV() {
+  const [num, setNum] = useState('')
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [carga, setCarga] = useState(false)
+  const buscar = async (e) => {
+    e.preventDefault(); setErr(''); setD(null); setCarga(true)
+    try { setD(await com.get('/ov/' + encodeURIComponent(num.trim()))) } catch (x) { setErr(x.message) } finally { setCarga(false) }
+  }
+  return (
+    <>
+      <section className="panel">
+        <div className="panel-titulo">Rastreo de orden de venta (Refacciones)</div>
+        <form onSubmit={buscar} className="an-campo" style={{ display: 'flex', gap: 8 }}>
+          <input className="inp" placeholder="Número de OV, por ejemplo S103403" value={num} onChange={e => setNum(e.target.value)} aria-label="Número de OV" />
+          <button className="btn-principal" disabled={carga || num.trim().length < 3}>{carga ? 'Buscando…' : 'Consultar'}</button>
+        </form>
+        <Err t={err} />
+      </section>
+      {d && <VistaSeguimiento d={d} />}
+    </>
+  )
+}
+
+// ───── Guias: el numero de guia lleva a la pagina oficial de la paqueteria
+export function EnlaceGuia({ g }) {
+  const r = g.rastreo
+  if (!r || !r.url) return <span>{g.guia}</span>
+  const abrir = () => { if (!r.directo && navigator.clipboard) navigator.clipboard.writeText(g.guia).catch(() => {}) }
+  return (
+    <a href={r.url} target="_blank" rel="noopener noreferrer" onClick={abrir}
+      title={r.directo ? 'Abrir el rastreo oficial de ' + g.paqueteria : 'Se copia la guía; pégala en el rastreo de ' + g.paqueteria}>
+      {g.guia} ↗
+    </a>
+  )
+}
+
+function Guias({ gerencia }) {
+  const [q, setQ] = useState('')
+  const [dias, setDias] = useState(30)
+  const [paq, setPaq] = useState('')
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const [carga, setCarga] = useState(false)
+  const cargar = useCallback(async (texto) => {
+    setErr(''); setCarga(true)
+    try {
+      if (gerencia) setD(await com.get('/guias?' + new URLSearchParams({ dias, paqueteria: paq, q: texto || '' })))
+      else if ((texto || '').trim().length >= 3) setD(await com.get('/guias/buscar?q=' + encodeURIComponent(texto.trim())))
+    } catch (x) { setErr(x.message); setD(null) } finally { setCarga(false) }
+  }, [gerencia, dias, paq])
+  useEffect(() => { if (gerencia) cargar(q) }, [gerencia, dias, paq]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lista = useMemo(() => (d && d.guias) || [], [d])
+  return (
+    <>
+      <section className="panel">
+        <div className="panel-titulo">Seguimiento de guías</div>
+        <form onSubmit={e => { e.preventDefault(); cargar(q) }} className="an-campo" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input className="inp" placeholder="OV, factura, entrega o número de guía" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar guía" />
+          {gerencia && (
+            <>
+              <select className="inp" value={dias} onChange={e => setDias(+e.target.value)} aria-label="Periodo">
+                {[7, 15, 30, 60, 90].map(n => <option key={n} value={n}>Últimos {n} días</option>)}
+              </select>
+              <select className="inp" value={paq} onChange={e => setPaq(e.target.value)} aria-label="Paquetería">
+                <option value="">Todas las paqueterías</option>
+                {((d && d.paqueterias) || []).map(p => <option key={p.paqueteria} value={p.paqueteria}>{p.paqueteria} ({p.guias})</option>)}
+              </select>
+            </>
+          )}
+          <button className="btn-principal" disabled={carga}>{carga ? 'Buscando…' : 'Buscar'}</button>
+        </form>
+        <div className="sub-pag">Haz clic en el número de guía para abrir el rastreo oficial de la paquetería. El estatus de entrega lo muestra la paquetería.</div>
+        <Err t={err} />
+      </section>
+      {d && (
+        <section className="panel">
+          <div className="panel-titulo">{nf(lista.length)} guía(s){d.truncado ? ' (se muestran las más recientes)' : ''}</div>
+          {lista.length === 0 ? <div className="sub-pag">Sin resultados.</div> : (
+            <div className="lista-scroll">
+              <table className="tabla">
+                <thead><tr><th>Envío</th><th>OV</th><th>Factura</th><th>Paquetería</th><th>Guía</th><th>Bultos</th><th>Destino</th><th>Cliente</th><th>Estatus</th></tr></thead>
+                <tbody>{lista.map(g => (
+                  <tr key={g.llave || g.guia + g.orden}>
+                    <td>{g.fecha_envio}</td><td>{g.orden}</td><td>{g.factura}</td><td>{g.paqueteria}</td>
+                    <td><EnlaceGuia g={g} /></td><td>{nf(g.bultos)}</td>
+                    <td>{[g.municipio, g.estado].filter(Boolean).join(', ')}</td><td>{g.cliente}</td><td>{g.estatus}</td>
+                  </tr>))}</tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  )
+}
+
+export default function Comercial({ toast }) {
+  const rol = api.rolEn('comercial')
+  const gerencia = rol === 'admin' || rol === 'comercial' || rol === 'gerente_comercial'
+  const cancela = rol === 'admin' || rol === 'gerente_comercial'
+  const [tab, setTab] = useState('ofertas')
+  const [pend, setPend] = useState(null)
+  const refrescar = useCallback(() => { if (gerencia) com.get('/pendientes').then(setPend).catch(() => {}) }, [gerencia])
+  useEffect(() => { refrescar() }, [refrescar])
+  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios'], ['venta', 'Venta']] : []), ['ov', 'Rastreo de OV'], ['guias', 'Guías']]
+  return (
+    <div className="contenedor">
+      <div className="titulo-pag">Ventas y Seguimiento</div>
+      <div className="sub-pag">Ofertas de rehabilitados, ventas, rastreo de OV y seguimiento de guías</div>
+      <AvisoPrecios datos={pend} onIr={() => setTab('precios')} />
+      <div className="seg-ctl reh-tabs" role="tablist">
+        {tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={tab === k} className={'seg-btn' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{x}{k === 'precios' && pend && pend.total ? ` (${pend.total})` : ''}</button>)}
+      </div>
+      {tab === 'ofertas' && <><Ofertas gerencia={gerencia} /></>}
+      {tab === 'precios' && gerencia && <><PorPrecio datos={pend} /><Precios toast={toast} puedeEditar onGuardado={refrescar} /></>}
+      {tab === 'venta' && gerencia && <Venta toast={toast} puedeCancelar={cancela} />}
+      {tab === 'ov' && <RastreoOV />}
+      {tab === 'guias' && <Guias gerencia={gerencia} />}
+    </div>
+  )
+}

@@ -14,6 +14,9 @@ export const MODULOS = [
   { id: 'refacciones', nombre: 'Refacciones',              ruta: '/ov', disponible: true,
     desc: 'Control de OV: surtido, preparación, entrega SAP, factura y etiquetas.',
     roles: ['operador', 'gerente', 'sap', 'facturacion'] },
+  { id: 'comercial',   nombre: 'Ventas y Seguimiento',     ruta: '/comercial', disponible: true,
+    desc: 'Ofertas y precios de rehabilitados, ventas, rastreo de OV de Refacciones y seguimiento de guías de paquetería.',
+    roles: ['vendedor', 'comercial', 'gerente_comercial'] },
   { id: 'portal_ov',   nombre: 'Consulta de OV',           ruta: '/portal', disponible: true,
     desc: 'Vendedores: busca tu OV y sigue su avance. Sucursal Raiker: confirma lo recibido y reporta diferencias.',
     roles: ['vendedor', 'sucursal'] },
@@ -42,6 +45,7 @@ export function moduloDeRuta(pathname) {
   if (pathname === '/' ) return 'hub'
   if (pathname.startsWith('/ov')) return 'refacciones'
   if (pathname.startsWith('/portal')) return 'portal_ov'
+  if (pathname.startsWith('/comercial')) return 'comercial'
   if (pathname.startsWith('/rehabilitados')) return 'rehab'
   if (pathname.startsWith('/catalogo')) {
     // El catalogo es compartido: quien solo tiene Refacciones lo ve dentro de ese modulo
