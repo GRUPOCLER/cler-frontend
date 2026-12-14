@@ -136,10 +136,11 @@ function Guias({ gerencia }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [carga, setCarga] = useState(false)
+  const [carriers, setCarriers] = useState([])   // opciones de paquetería: se conservan aunque el filtro deje una sola
   const cargar = useCallback(async (texto) => {
     setErr(''); setCarga(true)
     try {
-      if (gerencia) setD(await com.get('/guias?' + new URLSearchParams({ dias, paqueteria: paq, q: texto || '' })))
+      if (gerencia) { const r = await com.get('/guias?' + new URLSearchParams({ dias, paqueteria: paq, q: texto || '' })); setD(r); if (!paq) setCarriers(r.paqueterias || []) }
       else if ((texto || '').trim().length >= 3) setD(await com.get('/guias/buscar?q=' + encodeURIComponent(texto.trim())))
     } catch (x) { setErr(x.message); setD(null) } finally { setCarga(false) }
   }, [gerencia, dias, paq])
@@ -158,7 +159,7 @@ function Guias({ gerencia }) {
               </select>
               <select className="inp" value={paq} onChange={e => setPaq(e.target.value)} aria-label="Paquetería">
                 <option value="">Todas las paqueterías</option>
-                {((d && d.paqueterias) || []).map(p => <option key={p.paqueteria} value={p.paqueteria}>{p.paqueteria} ({p.guias})</option>)}
+                {carriers.map(p => <option key={p.paqueteria} value={p.paqueteria}>{p.paqueteria} ({p.guias})</option>)}
               </select>
             </>
           )}
