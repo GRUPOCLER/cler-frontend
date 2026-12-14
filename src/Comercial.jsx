@@ -10,12 +10,24 @@ const $ = (n) => '$' + new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2
 const Err = ({ t }) => t ? <div className="ov-aviso ov-aviso--mal" role="alert">{t}</div> : null
 
 // ───── Ofertas: tarimas listas para vender, con precio por producto y por tarima
-function Ofertas({ gerencia }) {
+function Ofertas({ gerencia, toast, rol }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [q, setQ] = useState('')
   const [abierta, setAbierta] = useState('')
-  useEffect(() => { com.get('/ofertas').then(setD).catch(e => setErr(e.message)) }, [])
+  const [form, setForm] = useState(null)      // { tarima, cliente, dias } mientras se aparta
+  const [ocupado, setOcupado] = useState(false)
+  const cargar = useCallback(() => com.get('/ofertas').then(setD).catch(e => setErr(e.message)), [])
+  useEffect(() => { cargar() }, [cargar])
+  const jefe = rol === 'admin' || rol === 'gerente_comercial'
+  const apartar = async () => {
+    setOcupado(true)
+    try { await com.post('/apartar', form); toast('Tarima apartada', 'ok'); setForm(null); cargar() } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  const liberar = async (t) => {
+    setOcupado(true)
+    try { await com.post('/apartar/liberar', { tarima: t }); toast('Apartado liberado', 'ok'); cargar() } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
   if (err) return <Err t={err} />
   if (!d) return <div className="sub-pag">Cargando…</div>
   const f = q.trim().toLowerCase()
@@ -33,9 +45,26 @@ function Ofertas({ gerencia }) {
         {tarimas.map(t => (
           <div key={t.tarima} className="panel" style={{ marginTop: 8 }}>
             <button type="button" className="btn-sec" style={{ width: '100%', display: 'flex', justifyContent: 'space-between' }} onClick={() => setAbierta(abierta === t.tarima ? '' : t.tarima)} aria-expanded={abierta === t.tarima}>
-              <span><b>{t.nombre || t.tarima}</b> · {nf(t.equipos)} equipos · {(t.ubicaciones || []).join(', ')}</span>
+              <span><b>{t.nombre || t.tarima}</b> · {nf(t.equipos)} equipos · {(t.ubicaciones || []).join(', ')}{t.apartada && <span className="chip chip-warn" style={{ marginLeft: 8 }}>Apartada: {t.apartada.cliente} hasta {t.apartada.hasta}</span>}</span>
               <b>{$(t.total)}</b>
             </button>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              {t.apartada ? (
+                <>
+                  <span className="sub-pag" style={{ margin: 0 }}>Apartada por {t.apartada.mia ? 'ti' : t.apartada.por}</span>
+                  {(t.apartada.mia || jefe) && <button type="button" className="btn-sec" disabled={ocupado} onClick={() => liberar(t.tarima)}>Liberar apartado</button>}
+                </>
+              ) : form && form.tarima === t.tarima ? (
+                <>
+                  <input className="inp" placeholder="Cliente" value={form.cliente} onChange={e => setForm({ ...form, cliente: e.target.value })} aria-label="Cliente" />
+                  <select className="inp" value={form.dias} onChange={e => setForm({ ...form, dias: +e.target.value })} aria-label="Días de apartado">
+                    {[1, 2, 3, 5, 7].map(n => <option key={n} value={n}>{n} día(s)</option>)}
+                  </select>
+                  <button type="button" className="btn-principal" disabled={ocupado || form.cliente.trim().length < 3} onClick={apartar}>Apartar</button>
+                  <button type="button" className="btn-sec" onClick={() => setForm(null)}>Cancelar</button>
+                </>
+              ) : <button type="button" className="btn-sec" onClick={() => setForm({ tarima: t.tarima, cliente: '', dias: 3 })}>Apartar para un cliente</button>}
+            </div>
             {abierta === t.tarima && (
               <table className="tabla" style={{ marginTop: 8 }}>
                 <thead><tr><th>Modelo</th><th>Descripción</th><th>Grado</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
@@ -171,6 +200,7 @@ function Guias({ gerencia }) {
       {d && (
         <section className="panel">
           <div className="panel-titulo">{nf(lista.length)} guía(s){d.truncado ? ' (se muestran las más recientes)' : ''}</div>
+          {d.ocultas > 0 && <div className="sub-pag">{d.ocultas} guía(s) de esa búsqueda pertenecen a otro vendedor y no se muestran.</div>}
           {lista.length === 0 ? <div className="sub-pag">Sin resultados.</div> : (
             <div className="lista-scroll">
               <table className="tabla">
@@ -207,7 +237,7 @@ export default function Comercial({ toast }) {
       <div className="seg-ctl reh-tabs" role="tablist">
         {tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={tab === k} className={'seg-btn' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{x}{k === 'precios' && pend && pend.total ? ` (${pend.total})` : ''}</button>)}
       </div>
-      {tab === 'ofertas' && <><Ofertas gerencia={gerencia} /></>}
+      {tab === 'ofertas' && <Ofertas gerencia={gerencia} toast={toast} rol={rol} />}
       {tab === 'precios' && gerencia && <><PorPrecio datos={pend} /><Precios toast={toast} puedeEditar onGuardado={refrescar} /></>}
       {tab === 'venta' && gerencia && <Venta toast={toast} puedeCancelar={cancela} />}
       {tab === 'ov' && <RastreoOV />}
