@@ -16,9 +16,10 @@ function Ofertas({ gerencia, toast, rol }) {
   const [q, setQ] = useState('')
   const [abierta, setAbierta] = useState('')
   const [form, setForm] = useState(null)      // { tarima, cliente, dias } mientras se aparta
+  const [dias0, setDias0] = useState(5)
   const [ocupado, setOcupado] = useState(false)
   const cargar = useCallback(() => com.get('/ofertas').then(setD).catch(e => setErr(e.message)), [])
-  useEffect(() => { cargar() }, [cargar])
+  useEffect(() => { cargar(); com.get('/config').then(c => setDias0(c.apartado_dias)).catch(() => {}) }, [cargar])
   const jefe = rol === 'admin' || rol === 'gerente_comercial'
   const apartar = async () => {
     setOcupado(true)
@@ -58,12 +59,12 @@ function Ofertas({ gerencia, toast, rol }) {
                 <>
                   <input className="inp" placeholder="Cliente" value={form.cliente} onChange={e => setForm({ ...form, cliente: e.target.value })} aria-label="Cliente" />
                   <select className="inp" value={form.dias} onChange={e => setForm({ ...form, dias: +e.target.value })} aria-label="Días de apartado">
-                    {[1, 2, 3, 5, 7].map(n => <option key={n} value={n}>{n} día(s)</option>)}
+                    {[1, 2, 3, 4, 5, 6, 7].map(n => <option key={n} value={n}>{n} día(s)</option>)}
                   </select>
                   <button type="button" className="btn-principal" disabled={ocupado || form.cliente.trim().length < 3} onClick={apartar}>Apartar</button>
                   <button type="button" className="btn-sec" onClick={() => setForm(null)}>Cancelar</button>
                 </>
-              ) : <button type="button" className="btn-sec" onClick={() => setForm({ tarima: t.tarima, cliente: '', dias: 3 })}>Apartar para un cliente</button>}
+              ) : <button type="button" className="btn-sec" onClick={() => setForm({ tarima: t.tarima, cliente: '', dias: dias0 })}>Apartar para un cliente</button>}
             </div>
             {abierta === t.tarima && (
               <table className="tabla" style={{ marginTop: 8 }}>
@@ -104,6 +105,28 @@ function AvisoPrecios({ datos, onIr }) {
       <b>{nf(datos.total)} modelo(s) de rehabilitados sin precio.</b> {nf(datos.equipos)} equipo(s) en almacén en {nf(datos.tarimas)} tarima(s) no se pueden ofertar{datos.por_llegar ? ` y ${nf(datos.por_llegar)} más están por llegar` : ''}.{' '}
       <button type="button" className="btn-sec" onClick={onIr}>Capturar precios</button>
     </div>
+  )
+}
+
+function Reglas({ toast }) {
+  const [c, setC] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { com.get('/config').then(setC).catch(e => toast(e.message, 'error')) }, [toast])
+  if (!c) return <div className="sub-pag">Cargando…</div>
+  const guardar = async () => {
+    setOcupado(true)
+    try { await com.put('/config', { desc_max: c.desc_max, apartado_dias: c.apartado_dias }); toast('Reglas guardadas', 'ok') } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
+  return (
+    <section className="panel">
+      <div className="panel-titulo">Reglas de venta</div>
+      <div className="an-campo"><label>Descuento máximo que puede registrar Comercial (%)</label>
+        <input className="inp" type="number" min="0" max="100" step="0.5" value={c.desc_max} onChange={e => setC({ ...c, desc_max: e.target.value })} />
+        <div className="sub-pag">Arriba de este porcentaje, solo el gerente comercial o el administrador registran la venta.</div></div>
+      <div className="an-campo"><label>Días de apartado por defecto (máximo {c.apartado_max})</label>
+        <input className="inp" type="number" min="1" max={c.apartado_max} value={c.apartado_dias} onChange={e => setC({ ...c, apartado_dias: e.target.value })} /></div>
+      <button className="btn-principal" disabled={ocupado} onClick={guardar}>Guardar reglas</button>
+    </section>
   )
 }
 
@@ -228,7 +251,7 @@ export default function Comercial({ toast }) {
   const [pend, setPend] = useState(null)
   const refrescar = useCallback(() => { if (gerencia) com.get('/pendientes').then(setPend).catch(() => {}) }, [gerencia])
   useEffect(() => { refrescar() }, [refrescar])
-  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios'], ['venta', 'Venta']] : []), ['ov', 'Rastreo de OV'], ['guias', 'Guías']]
+  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios'], ['venta', 'Venta']] : []), ['ov', 'Rastreo de OV'], ['guias', 'Guías'], ...(cancela ? [['reglas', 'Reglas']] : [])]
   return (
     <div className="contenedor">
       <div className="titulo-pag">Ventas y Seguimiento</div>
@@ -242,6 +265,7 @@ export default function Comercial({ toast }) {
       {tab === 'venta' && gerencia && <Venta toast={toast} puedeCancelar={cancela} />}
       {tab === 'ov' && <RastreoOV />}
       {tab === 'guias' && <Guias gerencia={gerencia} />}
+      {tab === 'reglas' && cancela && <Reglas toast={toast} />}
     </div>
   )
 }

@@ -467,6 +467,7 @@ export const inv = {
 }
 export const com = {
   get: (p) => req('/api/comercial' + p),
+  put: (p, body) => req('/api/comercial' + p, { method: 'PUT', body: JSON.stringify(body || {}) }),
   post: (p, body) => req('/api/comercial' + p, { method: 'POST', body: JSON.stringify(body || {}) }),
 }
 const REH = '/api/rehab'
