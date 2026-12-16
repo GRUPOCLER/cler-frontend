@@ -25,7 +25,10 @@ export const MODULOS = [
     roles: ['vendedor', 'sucursal'] },
 ]
 
+MODULOS.forEach(m => { if (!m.roles.includes('visualizador')) m.roles.push('visualizador') })
+
 export const ROLES = {
+  visualizador: { nombre: 'Solo lectura', desc: 'Ve toda la información del módulo; no puede crear, editar, cargar, aprobar, imprimir ni cancelar nada' },
   operador:    { nombre: 'Operador',      desc: 'Opera el módulo; sin reimpresión, reapertura ni cancelación' },
   auditor:     { nombre: 'Auditor',       desc: 'Cuenta las ubicaciones asignadas y reporta incidencias' },
   gerente:     { nombre: 'Gerente',       desc: 'Jefatura del módulo: autoriza, reabre, reimprime y registra operadores' },

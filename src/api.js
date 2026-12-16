@@ -27,8 +27,14 @@ export const esJefeEn = (m) => ['admin', 'gerente'].includes(rolEn(m))
 // Gerente de algun modulo (puede registrar operadores)
 export const esGerenteAlguno = () => Object.values(_user?.modulos || {}).includes('gerente')
 
+// 'visualizador' = solo lectura: ve todo el modulo (la pantalla lo trata como jefe) y el servidor rechaza cualquier cambio
+export const soloLectura = (m) => !!_user && !_user.es_admin && (_user.solo || []).includes(m)
+
 function guardarUsuario(d) {
-  _user = { usuario: d.usuario, nombre: d.nombre, es_admin: !!d.es_admin, modulos: d.modulos || {} }
+  const crudo = d.modulos || {}
+  const solo = [...new Set([...(d.solo_lectura || []), ...Object.keys(crudo).filter(k => crudo[k] === 'visualizador')])]
+  const modulos = Object.fromEntries(Object.entries(crudo).map(([k, r]) => [k, r === 'visualizador' ? 'admin' : r]))
+  _user = { usuario: d.usuario, nombre: d.nombre, es_admin: !!d.es_admin, modulos, solo }
   localStorage.setItem('cler_user', JSON.stringify(_user))
 }
 // Pide al servidor los accesos actuales (por si el admin los cambio)

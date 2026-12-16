@@ -35,6 +35,15 @@ import Incidencias from './Incidencias.jsx'
 function Migaja() {
   const { pathname } = useLocation()
   const seccion = moduloDeRuta(pathname)
+  useEffect(() => {   // pastilla fija mientras estás en un módulo en modo solo lectura
+    if (!api.soloLectura(seccion)) return
+    const b = document.createElement('div')
+    b.textContent = 'Modo solo lectura · puedes ver la información, no modificarla'
+    b.setAttribute('role', 'status')
+    b.style.cssText = 'position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#12293f;color:#fff;font:600 12px system-ui;padding:6px 14px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none'
+    document.body.appendChild(b)
+    return () => b.remove()
+  }, [seccion])
   const seg = pathname.split('/').filter(Boolean) // ej: ['entregas','CS-123','etiquetas']
   let partes
   if (seccion === 'hub') partes = ['Inicio']
