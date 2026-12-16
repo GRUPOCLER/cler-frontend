@@ -38,7 +38,7 @@ export function PreciosCodigo({ toast }) {
           <button className="btn-sec" onClick={() => com.listaPrecios(grado).catch(e => toast(e.message, 'error'))}>Descargar Excel</button>
           <button className="btn-sec" disabled={ocupado} onClick={actualizar}>{ocupado ? 'Consultando Odoo...' : 'Actualizar costos de Odoo'}</button>
         </span></div>
-      <div className="sub-pag">El precio ya no se captura: sale del costo del producto en Odoo más el margen de su clasificación ({reglas || 'sin márgenes definidos'}). Los márgenes y el descuento por tarima completa se cambian en Reglas. Los costos se guardan y se renuevan solos cada 12 horas.{d.costos_actualizado ? ` Última lectura de Odoo: ${fh(d.costos_actualizado)}.` : ''}</div>
+      <div className="sub-pag">El precio ya no se captura: sale del costo del producto en Odoo más el margen de su clasificación, sin IVA, redondeado a terminar en 5 o 9 y nunca menos de costo + 0.1 % ({reglas || 'sin márgenes definidos'}). Los márgenes y el descuento por tarima completa se cambian en Reglas. Los costos se guardan y se renuevan solos cada 12 horas.{d.costos_actualizado ? ` Última lectura de Odoo: ${fh(d.costos_actualizado)}.` : ''}</div>
       {!d.odoo_conectado && <div className="ov-aviso">Sin conexión a Odoo: se usan los últimos costos guardados.</div>}
       {d.odoo_conectado && d.sin_odoo > 0 && <div className="ov-aviso">{d.sin_odoo} código(s) no se encontraron en Odoo (se muestra la descripción de Servicio, marcada con *). Revisa que el modelo coincida con la referencia interna del producto.</div>}
       <div className="reh-fila">
