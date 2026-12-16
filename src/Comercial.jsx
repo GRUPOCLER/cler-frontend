@@ -116,7 +116,7 @@ function Reglas({ toast }) {
   if (!c) return <div className="sub-pag">Cargando…</div>
   const guardar = async () => {
     setOcupado(true)
-    try { await com.put('/config', { apartado_dias: c.apartado_dias, desc_tarima: c.desc_tarima, descuentos: c.descuentos }); toast('Reglas guardadas', 'ok') } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+    try { await com.put('/config', { apartado_dias: c.apartado_dias, desc_tarima: c.desc_tarima, base_div: c.base_div, piso_div: c.piso_div, descuentos: c.descuentos }); toast('Reglas guardadas', 'ok') } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
   }
   const mg = (g) => c.descuentos[g] != null && c.descuentos[g] >= 0 ? c.descuentos[g] : ''
   return (
@@ -129,6 +129,13 @@ function Reglas({ toast }) {
             <input className="inp" type="number" min="0" max="100" step="0.5" style={{ width: 110 }} placeholder="sin definir" value={mg(g)} onChange={e => setC({ ...c, descuentos: { ...c.descuentos, [g]: e.target.value === '' ? null : e.target.value } })} /></label>
         ))}
       </div>
+      <div className="reh-fila">
+        <label className="an-campo">Divisor de la lista base (costo ÷ …)
+          <input className="inp" type="number" min="0.01" max="1" step="0.01" style={{ width: 110 }} value={c.base_div} onChange={e => setC({ ...c, base_div: e.target.value })} /></label>
+        <label className="an-campo">Divisor del piso si queda bajo costo (costo ÷ …)
+          <input className="inp" type="number" min="0.01" max="1" step="0.01" style={{ width: 110 }} value={c.piso_div} onChange={e => setC({ ...c, piso_div: e.target.value })} /></label>
+      </div>
+      <div className="sub-pag">0.85 = lista costo + 15 (como la hoja); 0.99 = piso costo + 1 %.</div>
       <div className="an-campo"><label>Descuento al comprar la tarima completa (%)</label>
         <input className="inp" type="number" min="0" max="100" step="0.5" value={c.desc_tarima} onChange={e => setC({ ...c, desc_tarima: e.target.value })} />
         <div className="sub-pag">Se aplica sobre el total de la tarima (suma de los precios de sus equipos). Equipos sueltos o tarima incompleta: precio de lista.</div></div>
