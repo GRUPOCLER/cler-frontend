@@ -123,6 +123,17 @@ function SoloConAcceso({ modulo, children }) {
 
 // ── APP ──────────────────────────────────────────────────
 export default function App() {
+  // Aviso permanente en el entorno de pruebas para no confundirlo con producción
+  useEffect(() => {
+    if (api.ENTORNO !== 'pruebas') return
+    document.title = '[PRUEBAS] ' + document.title
+    const b = document.createElement('div')
+    b.textContent = 'ENTORNO DE PRUEBAS · los datos no son reales'
+    b.setAttribute('role', 'status')
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c98200;color:#fff;text-align:center;font:600 12px system-ui;padding:3px;pointer-events:none'
+    document.body.appendChild(b); document.body.style.paddingTop = '22px'
+    return () => b.remove()
+  }, [])
   const [logueado, setLogueado] = useState(!!api.getToken())
   const [modalFusion, setModalFusion] = useState(false)
   const [pendientesReimpresion, setPendientesReimpresion] = useState(0)

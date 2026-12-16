@@ -3,7 +3,13 @@
 //  Backend: FastAPI en Railway
 // ============================================================
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://cler-backend-production.up.railway.app'
+export const ENTORNO = import.meta.env.VITE_ENTORNO || 'produccion'
+const API_PROD = 'https://cler-backend-production.up.railway.app'
+// Un front de pruebas NUNCA debe caer por omisión en el backend de producción.
+if (ENTORNO === 'pruebas' && !import.meta.env.VITE_API_URL) {
+  throw new Error('Entorno de pruebas sin VITE_API_URL: configura la URL del backend de pruebas (no se usa producción por omisión).')
+}
+const API_URL = import.meta.env.VITE_API_URL || API_PROD
 
 let _token = localStorage.getItem('cler_token') || ''
 let _user  = JSON.parse(localStorage.getItem('cler_user') || 'null')
