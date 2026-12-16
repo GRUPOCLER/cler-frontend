@@ -29,8 +29,8 @@ export function PreciosCodigo({ toast }) {
       cargar()
     } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
   }
-  const m = d.margenes || {}
-  const reglas = GRADOS.filter(g => m[g] != null && m[g] >= 0).map(g => `${g}: costo + ${m[g]}%`).join(' · ')
+  const m = d.descuentos || {}
+  const reglas = GRADOS.filter(g => m[g] != null && m[g] >= 0).map(g => `${g}: −${m[g]}%`).join(' · ')
   return (
     <section className="panel">
       <div className="ov-lista-cab"><div className="panel-titulo" style={{ margin: 0 }}>Precios de rehabilitados (costo de Odoo + margen)</div>
@@ -38,19 +38,19 @@ export function PreciosCodigo({ toast }) {
           <button className="btn-sec" onClick={() => com.listaPrecios(grado).catch(e => toast(e.message, 'error'))}>Descargar Excel</button>
           <button className="btn-sec" disabled={ocupado} onClick={actualizar}>{ocupado ? 'Consultando Odoo...' : 'Actualizar costos de Odoo'}</button>
         </span></div>
-      <div className="sub-pag">El precio ya no se captura: sale del costo del producto en Odoo más el margen de su clasificación, sin IVA, redondeado a terminar en 5 o 9 y nunca menos de costo + 0.1 % ({reglas || 'sin márgenes definidos'}). Los márgenes y el descuento por tarima completa se cambian en Reglas. Los costos se guardan y se renuevan solos cada 12 horas.{d.costos_actualizado ? ` Última lectura de Odoo: ${fh(d.costos_actualizado)}.` : ''}</div>
+      <div className="sub-pag">El precio ya no se captura: se parte de la lista costo + 15 (costo ÷ 0.85, sin IVA) y se le quita el descuento de la clasificación ({reglas || 'sin descuentos definidos'}). Si queda por debajo del costo se usa costo + 1 % (costo ÷ 0.99). El resultado termina en 5 o 9. Los descuentos por clasificación y el de tarima completa se cambian en Reglas. Los costos se guardan y se renuevan solos cada 12 horas.{d.costos_actualizado ? ` Última lectura de Odoo: ${fh(d.costos_actualizado)}.` : ''}</div>
       {!d.odoo_conectado && <div className="ov-aviso">Sin conexión a Odoo: se usan los últimos costos guardados.</div>}
       {d.odoo_conectado && d.sin_odoo > 0 && <div className="ov-aviso">{d.sin_odoo} código(s) no se encontraron en Odoo (se muestra la descripción de Servicio, marcada con *). Revisa que el modelo coincida con la referencia interna del producto.</div>}
       <div className="reh-fila">
         <select className="inp" value={grado} onChange={e => setGrado(e.target.value)} aria-label="Clasificación"><option value="">Todas las clasificaciones</option>{GRADOS.map(g => <option key={g} value={g}>{g}</option>)}</select>
         <span className="an-nota">{d.filas.length} renglones · {d.sin_precio} sin precio</span>
       </div>
-      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Clasificación</th><th>Costo (Odoo)</th><th>Margen</th><th>Precio de venta</th></tr></thead>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Clasificación</th><th>Costo (Odoo)</th><th>Descuento</th><th>Precio de venta</th></tr></thead>
         <tbody>
           {d.filas.map(f => (
             <tr key={f.codigo + '|' + f.clasificacion}><td className="an-folio">{f.codigo}</td><td>{f.descripcion}{!f.en_odoo && d.odoo_conectado ? ' *' : ''}</td><td>{nf(f.cantidad)}</td><td><Grado g={f.clasificacion} /></td>
               <td>{f.costo != null ? mx(f.costo) : <span className="an-nota">sin costo en Odoo</span>}</td>
-              <td>{f.margen != null ? '+' + f.margen + '%' : <span className="an-nota">{f.origen === 'manual' ? 'precio anterior' : 'sin margen'}</span>}</td>
+              <td>{f.descuento != null ? '−' + f.descuento + '%' : <span className="an-nota">{f.origen === 'manual' ? 'precio anterior' : 'sin descuento'}</span>}</td>
               <td>{f.precio_efectivo != null ? <b>{mx(f.precio_efectivo)}</b> : <span className="chip chip-warn">sin precio</span>}</td></tr>
           ))}
           {d.filas.length === 0 && <tr><td colSpan="7" className="an-nota">No hay equipos validados en almacén.</td></tr>}
@@ -245,7 +245,7 @@ export function Venta({ toast, puedeCancelar }) {
         {sociedades.length > 1 && <div className="ov-aviso ov-aviso--mal">Elegiste productos de {sociedades.join(' y ')}: una factura o nota es de una sola sociedad. Registra una venta por sociedad.</div>}
         {sinSoc.length > 0 && <div className="ov-aviso ov-aviso--mal">{sinSoc.length} equipo(s) no tienen sociedad asignada. Asígnala en Inventario (detalle del equipo) antes de venderlos.</div>}
         {sociedades.length === 1 && <div className="an-nota">Sociedad de la venta: <b>{sociedades[0]}</b></div>}
-        {sinPrecio.length > 0 && <div className="ov-aviso ov-aviso--mal">{sinPrecio.length} equipo(s) no tienen precio de lista; falta el costo en Odoo o el margen de su clasificación (Reglas).</div>}
+        {sinPrecio.length > 0 && <div className="ov-aviso ov-aviso--mal">{sinPrecio.length} equipo(s) no tienen precio de lista; falta el costo en Odoo o el descuento de su clasificación (Reglas).</div>}
         <div className="reh-fila"><button className="btn-principal" disabled={!listo || ocupado} onClick={vender}>{ocupado ? 'Guardando...' : 'Registrar venta y dar de baja'}</button></div>
       </section>
       <section className="panel">

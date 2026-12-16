@@ -103,7 +103,7 @@ function AvisoPrecios({ datos, onIr }) {
   if (!datos || !datos.visible || !datos.total) return null
   return (
     <div className="ov-aviso" role="status">
-      <b>{nf(datos.total)} modelo(s) de rehabilitados sin precio (falta costo en Odoo o margen de su clasificación).</b> {nf(datos.equipos)} equipo(s) en almacén en {nf(datos.tarimas)} tarima(s) no se pueden ofertar{datos.por_llegar ? ` y ${nf(datos.por_llegar)} más están por llegar` : ''}.{' '}
+      <b>{nf(datos.total)} modelo(s) de rehabilitados sin precio (falta costo en Odoo o descuento de su clasificación).</b> {nf(datos.equipos)} equipo(s) en almacén en {nf(datos.tarimas)} tarima(s) no se pueden ofertar{datos.por_llegar ? ` y ${nf(datos.por_llegar)} más están por llegar` : ''}.{' '}
       <button type="button" className="btn-sec" onClick={onIr}>Ver precios</button>
     </div>
   )
@@ -116,17 +116,17 @@ function Reglas({ toast }) {
   if (!c) return <div className="sub-pag">Cargando…</div>
   const guardar = async () => {
     setOcupado(true)
-    try { await com.put('/config', { apartado_dias: c.apartado_dias, desc_tarima: c.desc_tarima, margenes: c.margenes }); toast('Reglas guardadas', 'ok') } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+    try { await com.put('/config', { apartado_dias: c.apartado_dias, desc_tarima: c.desc_tarima, descuentos: c.descuentos }); toast('Reglas guardadas', 'ok') } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
   }
-  const mg = (g) => c.margenes[g] != null && c.margenes[g] >= 0 ? c.margenes[g] : ''
+  const mg = (g) => c.descuentos[g] != null && c.descuentos[g] >= 0 ? c.descuentos[g] : ''
   return (
     <section className="panel">
       <div className="panel-titulo">Reglas de venta</div>
-      <div className="sub-pag">El precio de lista de cada equipo = costo del producto en Odoo + el margen de su clasificación. Una clasificación sin margen no tiene precio y no se oferta ni se vende (hasta que se defina).</div>
+      <div className="sub-pag">El precio de lista de cada equipo parte de la lista costo + 15 (costo de Odoo ÷ 0.85, sin IVA) menos el descuento de su clasificación; si queda bajo el costo se usa costo + 1 %, y termina en 5 o 9. Una clasificación sin descuento no tiene precio y no se oferta ni se vende (hasta que se defina).</div>
       <div className="reh-fila">
         {['AA', 'A', 'B', 'C'].map(g => (
-          <label className="an-campo" key={g}>Margen clasificación {g} (%)
-            <input className="inp" type="number" min="0" max="1000" step="0.5" style={{ width: 110 }} placeholder="sin definir" value={mg(g)} onChange={e => setC({ ...c, margenes: { ...c.margenes, [g]: e.target.value === '' ? null : e.target.value } })} /></label>
+          <label className="an-campo" key={g}>Descuento clasificación {g} (%)
+            <input className="inp" type="number" min="0" max="100" step="0.5" style={{ width: 110 }} placeholder="sin definir" value={mg(g)} onChange={e => setC({ ...c, descuentos: { ...c.descuentos, [g]: e.target.value === '' ? null : e.target.value } })} /></label>
         ))}
       </div>
       <div className="an-campo"><label>Descuento al comprar la tarima completa (%)</label>
