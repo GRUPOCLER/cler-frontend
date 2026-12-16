@@ -48,7 +48,7 @@ function Ofertas({ gerencia, toast, rol }) {
           <div key={t.tarima} className="panel" style={{ marginTop: 8 }}>
             <button type="button" className="btn-sec" style={{ width: '100%', display: 'flex', justifyContent: 'space-between' }} onClick={() => setAbierta(abierta === t.tarima ? '' : t.tarima)} aria-expanded={abierta === t.tarima}>
               <span><b>{t.nombre || t.tarima}</b> · {nf(t.equipos)} equipos · {(t.ubicaciones || []).join(', ')}{t.apartada && <span className="chip chip-warn" style={{ marginLeft: 8 }}>Apartada: {t.apartada.cliente} hasta {t.apartada.hasta}</span>}</span>
-              <b>{$(t.total)}</b>
+              <b>{$(t.total)}</b>{t.descuento_pct > 0 && <span className="an-nota"> · completa {$(t.total_con_descuento)} (−{t.descuento_pct}%)</span>}
             </button>
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               {t.apartada ? (
@@ -103,8 +103,8 @@ function AvisoPrecios({ datos, onIr }) {
   if (!datos || !datos.visible || !datos.total) return null
   return (
     <div className="ov-aviso" role="status">
-      <b>{nf(datos.total)} modelo(s) de rehabilitados sin precio.</b> {nf(datos.equipos)} equipo(s) en almacén en {nf(datos.tarimas)} tarima(s) no se pueden ofertar{datos.por_llegar ? ` y ${nf(datos.por_llegar)} más están por llegar` : ''}.{' '}
-      <button type="button" className="btn-sec" onClick={onIr}>Capturar precios</button>
+      <b>{nf(datos.total)} modelo(s) de rehabilitados sin precio (falta costo en Odoo o margen de su clasificación).</b> {nf(datos.equipos)} equipo(s) en almacén en {nf(datos.tarimas)} tarima(s) no se pueden ofertar{datos.por_llegar ? ` y ${nf(datos.por_llegar)} más están por llegar` : ''}.{' '}
+      <button type="button" className="btn-sec" onClick={onIr}>Ver precios</button>
     </div>
   )
 }
@@ -116,14 +116,22 @@ function Reglas({ toast }) {
   if (!c) return <div className="sub-pag">Cargando…</div>
   const guardar = async () => {
     setOcupado(true)
-    try { await com.put('/config', { desc_max: c.desc_max, apartado_dias: c.apartado_dias }); toast('Reglas guardadas', 'ok') } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+    try { await com.put('/config', { apartado_dias: c.apartado_dias, desc_tarima: c.desc_tarima, margenes: c.margenes }); toast('Reglas guardadas', 'ok') } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
   }
+  const mg = (g) => c.margenes[g] != null && c.margenes[g] >= 0 ? c.margenes[g] : ''
   return (
     <section className="panel">
       <div className="panel-titulo">Reglas de venta</div>
-      <div className="an-campo"><label>Descuento máximo que puede registrar Comercial (%)</label>
-        <input className="inp" type="number" min="0" max="100" step="0.5" value={c.desc_max} onChange={e => setC({ ...c, desc_max: e.target.value })} />
-        <div className="sub-pag">Arriba de este porcentaje, solo el gerente comercial o el administrador registran la venta.</div></div>
+      <div className="sub-pag">El precio de lista de cada equipo = costo del producto en Odoo + el margen de su clasificación. Una clasificación sin margen no tiene precio y no se oferta ni se vende (hasta que se defina).</div>
+      <div className="reh-fila">
+        {['AA', 'A', 'B', 'C'].map(g => (
+          <label className="an-campo" key={g}>Margen clasificación {g} (%)
+            <input className="inp" type="number" min="0" max="1000" step="0.5" style={{ width: 110 }} placeholder="sin definir" value={mg(g)} onChange={e => setC({ ...c, margenes: { ...c.margenes, [g]: e.target.value === '' ? null : e.target.value } })} /></label>
+        ))}
+      </div>
+      <div className="an-campo"><label>Descuento al comprar la tarima completa (%)</label>
+        <input className="inp" type="number" min="0" max="100" step="0.5" value={c.desc_tarima} onChange={e => setC({ ...c, desc_tarima: e.target.value })} />
+        <div className="sub-pag">Se aplica sobre el total de la tarima (suma de los precios de sus equipos). Equipos sueltos o tarima incompleta: precio de lista.</div></div>
       <div className="an-campo"><label>Días de apartado por defecto (máximo {c.apartado_max})</label>
         <input className="inp" type="number" min="1" max={c.apartado_max} value={c.apartado_dias} onChange={e => setC({ ...c, apartado_dias: e.target.value })} /></div>
       <button className="btn-principal" disabled={ocupado} onClick={guardar}>Guardar reglas</button>
@@ -263,7 +271,7 @@ export default function Comercial({ toast }) {
         {tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={tab === k} className={'seg-btn' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{x}{k === 'precios' && pend && pend.total ? ` (${pend.total})` : ''}</button>)}
       </div>
       {tab === 'ofertas' && <Ofertas gerencia={gerencia} toast={toast} rol={rol} />}
-      {tab === 'precios' && gerencia && <><PorPrecio datos={pend} /><Precios toast={toast} puedeEditar onGuardado={refrescar} /></>}
+      {tab === 'precios' && gerencia && <><PorPrecio datos={pend} /><Precios toast={toast} /></>}
       {tab === 'venta' && vende && <Venta toast={toast} puedeCancelar={cancela} />}
       {tab === 'ov' && <RastreoOV />}
       {tab === 'guias' && <Guias gerencia={gerencia} />}

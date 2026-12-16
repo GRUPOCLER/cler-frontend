@@ -482,7 +482,7 @@ export const com = {
   put: (p, body) => req('/api/comercial' + p, { method: 'PUT', body: JSON.stringify(body || {}) }),
   post: (p, body) => req('/api/comercial' + p, { method: 'POST', body: JSON.stringify(body || {}) }),
   archivo: (p, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/comercial' + p, fd) },
-  venta: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('descuento_pct', f.descuento || '0'); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('cliente', f.cliente || ''); if (archivo) fd.append('archivo', archivo); return reqForm('/api/comercial' + '/venta', fd) },
+  venta: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('cliente', f.cliente || ''); if (archivo) fd.append('archivo', archivo); return reqForm('/api/comercial' + '/venta', fd) },
   listaPrecios: async (grado = '') => { const r = await reqRaw('/api/comercial' + '/lista-precios/exportar?grado=' + encodeURIComponent(grado)); descargar('lista_precios_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
   documentoUrl: (id) => _blob('d' + id, `/api/comercial/documentos/${id}`),
 }
