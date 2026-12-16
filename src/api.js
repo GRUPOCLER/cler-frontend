@@ -484,6 +484,7 @@ export const com = {
   archivo: (p, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm('/api/comercial' + p, fd) },
   venta: (ids, f, archivo) => { const fd = new FormData(); fd.append('ids', ids.join(',')); fd.append('tipo_doc', f.tipo); fd.append('folio_doc', f.folio); fd.append('cliente', f.cliente || ''); if (archivo) fd.append('archivo', archivo); return reqForm('/api/comercial' + '/venta', fd) },
   listaPrecios: async (grado = '') => { const r = await reqRaw('/api/comercial' + '/lista-precios/exportar?grado=' + encodeURIComponent(grado)); descargar('lista_precios_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
+  exportarOfertas: async (tarimas, formato) => { const r = await reqRaw('/api/comercial/ofertas/exportar?formato=' + formato + '&tarimas=' + encodeURIComponent(tarimas.join(','))); descargar('oferta_tarimas.' + formato, formato === 'csv' ? 'text/csv;charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
   documentoUrl: (id) => _blob('d' + id, `/api/comercial/documentos/${id}`),
 }
 export const calc = {

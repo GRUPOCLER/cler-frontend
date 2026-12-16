@@ -19,6 +19,7 @@ function Ofertas({ gerencia, toast, rol }) {
   const [form, setForm] = useState(null)      // { tarima, cliente, dias } mientras se aparta
   const [dias0, setDias0] = useState(5)
   const [ocupado, setOcupado] = useState(false)
+  const [sel, setSel] = useState({})           // tarimas elegidas para descargar la oferta
   const cargar = useCallback(() => com.get('/ofertas').then(setD).catch(e => setErr(e.message)), [])
   useEffect(() => { cargar(); com.get('/config').then(c => setDias0(c.apartado_dias)).catch(() => {}) }, [cargar])
   const jefe = rol === 'admin' || rol === 'gerente_comercial'
@@ -32,6 +33,8 @@ function Ofertas({ gerencia, toast, rol }) {
   }
   if (err) return <Err t={err} />
   if (!d) return <div className="sub-pag">Cargando…</div>
+  const elegidas = Object.keys(sel).filter(k => sel[k])
+  const bajar = async (fmt) => { try { await com.exportarOfertas(elegidas, fmt) } catch (e) { toast(e.message, 'error') } }
   const f = q.trim().toLowerCase()
   const coincide = (t) => !f || [t.nombre, ...t.partidas.map(p => p.modelo + ' ' + p.descripcion)].join(' ').toLowerCase().includes(f)
   const tarimas = d.tarimas.filter(coincide)
@@ -42,13 +45,19 @@ function Ofertas({ gerencia, toast, rol }) {
           <div className="panel-titulo" style={{ margin: 0 }}>Tarimas ofertadas · {nf(d.totales.tarimas)}</div>
           <input className="inp" placeholder="Buscar tarima, modelo o descripción" value={q} onChange={e => setQ(e.target.value)} />
         </div>
+        <div className="reh-fila">
+          <button type="button" className="btn-sec" onClick={() => bajar('xlsx')}>Descargar Excel ({elegidas.length ? elegidas.length + ' tarima(s) elegida(s)' : 'todas las ofertadas'})</button>
+          <button type="button" className="btn-sec" onClick={() => bajar('csv')}>Descargar CSV</button>
+          {elegidas.length > 0 && <button type="button" className="btn-sec" onClick={() => setSel({})}>Quitar selección</button>}
+        </div>
         <div className="sub-pag">{nf(d.totales.equipos)} equipos · valor a precio de lista {$(d.totales.valor)}. Una tarima se ofrece cuando está en almacén, validada, con unidad de negocio y todos sus equipos tienen precio.</div>
         {tarimas.length === 0 && <div className="sub-pag">No hay tarimas ofertadas con ese filtro.</div>}
         {tarimas.map(t => (
           <div key={t.tarima} className="panel" style={{ marginTop: 8 }}>
+            <label className="an-nota" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginBottom: 4 }}><input type="checkbox" checked={!!sel[t.tarima]} onChange={() => setSel(x => ({ ...x, [t.tarima]: !x[t.tarima] }))} aria-label={'Elegir ' + (t.nombre || t.tarima) + ' para la oferta'} /> Incluir en la oferta</label>
             <button type="button" className="btn-sec" style={{ width: '100%', display: 'flex', justifyContent: 'space-between' }} onClick={() => setAbierta(abierta === t.tarima ? '' : t.tarima)} aria-expanded={abierta === t.tarima}>
               <span><b>{t.nombre || t.tarima}</b> · {nf(t.equipos)} equipos · {(t.ubicaciones || []).join(', ')}{t.apartada && <span className="chip chip-warn" style={{ marginLeft: 8 }}>Apartada: {t.apartada.cliente} hasta {t.apartada.hasta}</span>}</span>
-              <b>{$(t.total)}</b>{t.descuento_pct > 0 && <span className="an-nota"> · completa {$(t.total_con_descuento)} (−{t.descuento_pct}%)</span>}
+              <span><b>{$(t.total)}</b> sin IVA · {$(t.total_iva)} con IVA{t.descuento_pct > 0 && <span className="an-nota"> · completa {$(t.total_con_descuento)} sin IVA / {$(t.total_con_descuento_iva)} con IVA (−{t.descuento_pct}%)</span>}</span>
             </button>
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               {t.apartada ? (
@@ -69,8 +78,8 @@ function Ofertas({ gerencia, toast, rol }) {
             </div>
             {abierta === t.tarima && (
               <table className="tabla" style={{ marginTop: 8 }}>
-                <thead><tr><th>Modelo</th><th>Descripción</th><th>Grado</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
-                <tbody>{t.partidas.map((p, i) => <tr key={i}><td>{p.modelo}</td><td>{p.descripcion}</td><td><Grado g={p.grado} /></td><td>{nf(p.cantidad)}</td><td>{$(p.precio)}</td><td>{$(p.subtotal)}</td></tr>)}</tbody>
+                <thead><tr><th>SKU</th><th>Descripción</th><th>Clasif.</th><th>Cant.</th><th>Precio sin IVA</th><th>Precio con IVA</th><th>Tarima completa sin IVA</th><th>Tarima completa con IVA</th></tr></thead>
+                <tbody>{t.partidas.map((p, i) => <tr key={i}><td>{p.modelo}</td><td>{p.descripcion}</td><td><Grado g={p.grado} /></td><td>{nf(p.cantidad)}</td><td>{$(p.precio)}</td><td>{$(p.precio_iva)}</td><td>{$(p.precio_tarima)}</td><td>{$(p.precio_tarima_iva)}</td></tr>)}</tbody>
               </table>
             )}
           </div>
@@ -80,8 +89,8 @@ function Ofertas({ gerencia, toast, rol }) {
         <section className="panel">
           <div className="panel-titulo">Productos sueltos (sin tarima) · {$(d.totales.valor_sueltos)}</div>
           <table className="tabla">
-            <thead><tr><th>Modelo</th><th>Descripción</th><th>Grado</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
-            <tbody>{d.sueltos.map((p, i) => <tr key={i}><td>{p.modelo}</td><td>{p.descripcion}</td><td><Grado g={p.grado} /></td><td>{nf(p.cantidad)}</td><td>{$(p.precio)}</td><td>{$(p.subtotal)}</td></tr>)}</tbody>
+            <thead><tr><th>Modelo</th><th>Descripción</th><th>Grado</th><th>Cant.</th><th>Precio sin IVA</th><th>Precio con IVA</th></tr></thead>
+            <tbody>{d.sueltos.map((p, i) => <tr key={i}><td>{p.modelo}</td><td>{p.descripcion}</td><td><Grado g={p.grado} /></td><td>{nf(p.cantidad)}</td><td>{$(p.precio)}</td><td>{$(p.precio_iva)}</td></tr>)}</tbody>
           </table>
         </section>
       )}

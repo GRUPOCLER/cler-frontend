@@ -45,15 +45,16 @@ export function PreciosCodigo({ toast }) {
         <select className="inp" value={grado} onChange={e => setGrado(e.target.value)} aria-label="Clasificación"><option value="">Todas las clasificaciones</option>{GRADOS.map(g => <option key={g} value={g}>{g}</option>)}</select>
         <span className="an-nota">{d.filas.length} renglones · {d.sin_precio} sin precio</span>
       </div>
-      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Clasificación</th><th>Costo (Odoo)</th><th>Descuento</th><th>Precio de venta</th></tr></thead>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>Clasificación</th><th>Costo (Odoo)</th><th>Descuento</th><th>Precio sin IVA</th><th>IVA</th><th>Precio con IVA</th></tr></thead>
         <tbody>
           {d.filas.map(f => (
             <tr key={f.codigo + '|' + f.clasificacion}><td className="an-folio">{f.codigo}</td><td>{f.descripcion}{!f.en_odoo && d.odoo_conectado ? ' *' : ''}</td><td>{nf(f.cantidad)}</td><td><Grado g={f.clasificacion} /></td>
               <td>{f.costo != null ? mx(f.costo) : <span className="an-nota">sin costo en Odoo</span>}</td>
               <td>{f.descuento != null ? '−' + f.descuento + '%' : <span className="an-nota">{f.origen === 'manual' ? 'precio anterior' : 'sin descuento'}</span>}</td>
-              <td>{f.precio_efectivo != null ? <b>{mx(f.precio_efectivo)}</b> : <span className="chip chip-warn">sin precio</span>}</td></tr>
+              <td>{f.precio_efectivo != null ? <b>{mx(f.precio_efectivo)}</b> : <span className="chip chip-warn">sin precio</span>}</td>
+              <td>{f.iva != null ? Math.round(f.iva * 100) + '%' : '-'}</td><td>{f.precio_con_iva != null ? mx(f.precio_con_iva) : '-'}</td></tr>
           ))}
-          {d.filas.length === 0 && <tr><td colSpan="7" className="an-nota">No hay equipos validados en almacén.</td></tr>}
+          {d.filas.length === 0 && <tr><td colSpan="9" className="an-nota">No hay equipos validados en almacén.</td></tr>}
         </tbody></table></div>
     </section>
   )
