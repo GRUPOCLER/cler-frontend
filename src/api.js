@@ -578,3 +578,5 @@ export const catEditores = () => req('/api/catalogo/editores')
 export const catEditorCambiar = (usuario, permisos) => req(`/api/catalogo/editores/${encodeURIComponent(usuario)}`, { method: 'PUT', body: JSON.stringify(permisos) })
 export const catCambios = (sinComentar = false, sku = '') => req(`/api/catalogo/gestion/historial?limite=200&sin_comentar=${sinComentar}&sku=${encodeURIComponent(sku)}`)
 export const catCambioComentar = (id, texto) => req(`/api/catalogo/gestion/historial/${id}/comentarios`, { method: 'POST', body: JSON.stringify({ texto }) })
+
+export const movOdoo = (sku, desde, hasta) => req(`/api/inventario/movimientos-odoo?sku=${encodeURIComponent(sku)}&desde=${desde || ''}&hasta=${hasta || ''}`)

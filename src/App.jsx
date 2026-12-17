@@ -29,6 +29,7 @@ import Acomodo from './Acomodo.jsx'
 import Cuadrillas from './Cuadrillas.jsx'
 import AlertasOV from './AlertasOV.jsx'
 import Portal from './Portal.jsx'
+import MovOdoo from './MovOdoo.jsx'
 import Incidencias from './Incidencias.jsx'
 
 // ── MIGAJA DE CONTEXTO — siempre visible, incluso al imprimir ──
@@ -302,12 +303,14 @@ export default function App() {
             </>}
             {seccion === 'inventario' && <>
               <span className="nav-modulo">Inventario y Operaciones</span>
-              <button className={'nav-btn' + (!location.pathname.startsWith('/inventario/conteos') && !location.pathname.startsWith('/acomodo') && location.pathname !== '/inventario/admin' ? ' activo' : '')}
+              <button className={'nav-btn' + (!location.pathname.startsWith('/inventario/conteos') && !location.pathname.startsWith('/acomodo') && location.pathname !== '/inventario/admin' && location.pathname !== '/inventario/movimientos-odoo' ? ' activo' : '')}
                 onClick={() => navigate('/inventario')}>Mapa y existencias</button>
               <button className={'nav-btn' + (location.pathname.startsWith('/acomodo') ? ' activo' : '')}
                 onClick={() => navigate('/acomodo')}>Recepción y acomodo</button>
               {api.nivelInv() >= 2 && <button className={'nav-btn' + (location.pathname.startsWith('/inventario/conteos') ? ' activo' : '')}
                 onClick={() => navigate('/inventario/conteos')}>Conteos</button>}
+              {api.nivelInv() >= 3 && <button className={'nav-btn' + (location.pathname === '/inventario/movimientos-odoo' ? ' activo' : '')}
+                onClick={() => navigate('/inventario/movimientos-odoo')}>Movimientos Odoo</button>}
             </>}
             {(user?.es_admin || api.esGerenteAlguno()) && (
               <button className={'nav-btn' + (location.pathname.startsWith('/admin') ? ' activo' : '')}
@@ -363,6 +366,7 @@ export default function App() {
           <Route path="/ov/:id/packing" element={<SoloConAcceso modulo="refacciones"><OVPacking toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/:id/etiquetas" element={<SoloConAcceso modulo="refacciones"><OVEtiquetas toast={toast} /></SoloConAcceso>} />
           <Route path="/rehabilitados" element={<SoloConAcceso modulo="rehab"><RehabPagina toast={toast} /></SoloConAcceso>} />
+          <Route path="/inventario/movimientos-odoo" element={<SoloConAcceso modulo="inventario"><MovOdoo toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario/conteos/:id" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario/:seccion" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />

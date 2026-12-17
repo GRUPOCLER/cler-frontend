@@ -76,7 +76,15 @@ function DetalleUbicacion({ det, items, onClose }) {
         {kpi('Ocupación', `${prods.length} de ${k}`, <span className={'chip ' + { verde: 'chip-ok', amarillo: 'chip-warn', rojo: 'chip-mal' }[sem]}>{{ verde: 'Libre', amarillo: 'Con espacio', rojo: 'Llena' }[sem]}</span>)}
       </div>
       {det._i && det._i.v && <FrenteRack item={det._i} items={items} />}
-      {prods.length === 0 ? <div className="sub-pag">Sin existencias registradas en esta ubicación.</div> : (
+      {(det.fuera_odoo || []).length > 0 && (
+        <div className="ov-aviso" role="status">
+          <b>Ocupada por algo fuera de Odoo:</b>
+          {det.fuera_odoo.map(e => (
+            <div key={e.folio}>{e.fuente} · {e.folio} · {e.modelo}{e.serie && ` · serie ${e.serie}`}{e.grado && ` · clase ${e.grado}`}{e.tarima && ` · tarima ${e.tarima}`}</div>
+          ))}
+        </div>
+      )}
+      {prods.length === 0 ? <div className="sub-pag">{(det.fuera_odoo || []).length > 0 ? 'Sin existencias de Odoo en esta ubicación.' : 'Sin existencias registradas en esta ubicación.'}</div> : (
         <>
           {prods.length > 8 && <input className="inp mb-2 w-100" placeholder="Filtrar por clave o descripción" value={q} onChange={e => setQ(e.target.value)} />}
           <div className="det-tabla">
