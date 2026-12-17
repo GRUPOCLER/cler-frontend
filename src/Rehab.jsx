@@ -333,7 +333,7 @@ function SalidaModal({ equipos, toast, onClose, onListo }) {
       footer={<><button className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn-principal" disabled={!listo || ocupado} onClick={ir}>{ocupado ? 'Guardando...' : 'Registrar salida'}</button></>}>
       <div className="an-nota">{equipos.slice(0, 6).map(e => e.modelo || e.descripcion).join(', ')}{equipos.length > 6 ? ` y ${equipos.length - 6} más` : ''}</div>
       <label className="an-campo">Motivo de la salida<select className="inp" value={f.motivo} onChange={e => setF(x => ({ ...x, motivo: e.target.value }))} autoFocus><option value="">Elige</option>{['Regreso a Servicio', 'Baja', 'Traslado'].map(m => <option key={m}>{m}</option>)}</select></label>
-      <div className="an-nota">Las ventas con precio y descuento se registran en Ventas y Seguimiento; aquí solo salidas que no son venta.</div>
+      <div className="an-nota">Las ventas con precio y descuento se registran en Ventas de rehabilitados; aquí solo salidas que no son venta.</div>
       <div className="reh-fila">
         <label className="an-campo">Respaldo<select className="inp" value={f.tipo} onChange={e => setF(x => ({ ...x, tipo: e.target.value }))}>{Object.entries(DOC_TIPOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
         <label className="an-campo">Folio de la {DOC_TIPOS[f.tipo].toLowerCase()}<input className="inp" value={f.folio} onChange={e => setF(x => ({ ...x, folio: e.target.value }))} /></label>

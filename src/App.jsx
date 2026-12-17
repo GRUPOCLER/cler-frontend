@@ -65,7 +65,7 @@ function Migaja() {
     if (seg[1]) partes.push('OV ' + seg[1])
     if (seg[2] === 'etiquetas') partes.push('Etiquetas')
   } else if (seccion === 'rehab') partes = ['Rehabilitados']
-  else if (seccion === 'comercial') partes = ['Ventas y Seguimiento']
+  else if (seccion === 'comercial') partes = ['Ventas de rehabilitados']
   else if (seccion === 'calculadora') partes = ['Cálculo de unidad']
   else if (seccion === 'catalogo') {
     partes = ['Catálogo de Pesos y Medidas']

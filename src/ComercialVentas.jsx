@@ -1,4 +1,4 @@
-// Ventas y Seguimiento: precios de venta (por código y por grupo de producto), valor por tarima y venta de rehabilitados.
+// Ventas de rehabilitados: precios de venta (por código y por grupo de producto), valor por tarima y venta de rehabilitados.
 // El ingreso, la validación y el inventario viven en Rehabilitados; aquí se asignan precios y se comercializa.
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import * as api from './api'

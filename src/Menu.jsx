@@ -29,10 +29,10 @@ function armarMenu(user, pendientes, pendCatalogo) {
     id: 'refacciones', nombre: 'Refacciones', icono: 'refacciones', ruta: '/ov',
     hijos: [],
   })
-  if (api.tieneModulo('comercial')) secciones.push({ id: 'comercial', nombre: 'Ventas y Seguimiento', icono: 'comercial', ruta: '/comercial', hijos: [] })
+  if (api.tieneModulo('comercial')) secciones.push({ id: 'comercial', nombre: 'Ventas de rehabilitados', icono: 'comercial', ruta: '/comercial', hijos: [] })
   if (api.tieneModulo('catalogo')) secciones.push({ id: 'catalogo', nombre: 'Catálogo de Pesos y Medidas', icono: 'catalogo', ruta: '/catalogo', hijos: [], aviso: pendCatalogo })
   if (api.tieneModulo('calculadora')) secciones.push({ id: 'calculadora', nombre: 'Cálculo de unidad', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
-  if (api.tieneModulo('portal_ov')) secciones.push({ id: 'portal_ov', nombre: 'Consulta de OV', icono: 'portal', ruta: '/portal', hijos: [] })
+  if (api.tieneModulo('portal_ov')) secciones.push({ id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
   const admin = []
   if (user?.es_admin || api.esGerenteAlguno()) {
     admin.push({ nombre: user?.es_admin ? 'Administración' : 'Registrar operador', icono: 'admin', ruta: '/admin', prefijo: true })
@@ -61,7 +61,7 @@ export default function Menu({ user, seccion, pendientes = 0, pendientesCatalogo
     const on = activo(it, pathname, search)
     return (
       <button type="button" className={'lat-item' + (hijo ? ' lat-hijo' : '') + (on ? ' on' : '')}
-        title={colapsado ? it.nombre : undefined} aria-current={on ? 'page' : undefined} onClick={() => ir(it.ruta)}>
+        title={it.nombre} aria-current={on ? 'page' : undefined} onClick={() => ir(it.ruta)}>
         <Icono n={it.icono} size={hijo ? 17 : 20} />
         <span className="lat-txt">{it.nombre}</span>
         {it.aviso > 0 && <span className="lat-badge" aria-label={it.aviso + ' pendientes'}>{it.aviso}</span>}
@@ -88,7 +88,7 @@ export default function Menu({ user, seccion, pendientes = 0, pendientesCatalogo
             return (
               <div key={s.id} className="lat-bloque">
                 <div className={'lat-fila' + (on ? ' on' : '')}>
-                  <button type="button" className={'lat-item' + (on ? ' on' : '')} title={colapsado ? s.nombre : undefined}
+                  <button type="button" className={'lat-item' + (on ? ' on' : '')} title={s.nombre}
                     aria-current={on && !s.hijos.length ? 'page' : undefined}
                     onClick={() => { ir(s.ruta); if (s.hijos.length) setAbiertos(a => new Set([...a, s.id])) }}>
                     <Icono n={s.icono} />
