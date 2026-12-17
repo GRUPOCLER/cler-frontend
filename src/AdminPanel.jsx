@@ -408,7 +408,6 @@ export default function AdminPanel({ toast, esAdmin }) {
   return (
     <div className="contenedor">
       <div className="titulo-pag">Administracion</div>
-      <div className="sub-pag">Usuarios, acceso por módulo y bitácora de acciones</div>
 
       <div className="topbar-nav" style={{marginBottom:20}}>
         <button className={'nav-btn' + (tab === 'usuarios' ? ' activo' : '')} onClick={() => setTab('usuarios')}>Usuarios</button>

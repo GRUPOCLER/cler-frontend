@@ -30,6 +30,17 @@ import Cuadrillas from './Cuadrillas.jsx'
 import AlertasOV from './AlertasOV.jsx'
 import Portal from './Portal.jsx'
 import Incidencias from './Incidencias.jsx'
+import Menu from './Menu.jsx'
+import BarraSup from './BarraSup.jsx'
+import MiCuenta from './MiCuenta.jsx'
+
+function tituloPagina(pathname, seccion) {
+  if (pathname === '/') return 'Inicio'
+  if (pathname.startsWith('/cuenta')) return 'Mi cuenta'
+  if (seccion === 'admin') return pathname.startsWith('/cargas') ? 'Cargas masivas' : 'Administración'
+  if (pathname.startsWith('/acomodo')) return 'Recepción y acomodo'
+  return MODULOS.find(m => m.id === seccion)?.nombre || 'Embarques'
+}
 
 // ── MIGAJA DE CONTEXTO — siempre visible, incluso al imprimir ──
 function Migaja() {
@@ -47,6 +58,7 @@ function Migaja() {
   const seg = pathname.split('/').filter(Boolean) // ej: ['entregas','CS-123','etiquetas']
   let partes
   if (seccion === 'hub') partes = ['Inicio']
+  else if (seccion === 'cuenta') partes = ['Mi cuenta']
   else if (seccion === 'admin') partes = [pathname.startsWith('/cargas') ? 'Cargas masivas' : 'Administración']
   else if (seccion === 'refacciones') {
     partes = ['Refacciones']
@@ -70,6 +82,7 @@ function Migaja() {
     }
   }
 
+  if (partes.length < 2) return null   // con un solo nivel repetiría el título de la barra
   return (
     <div className="migaja">
       {partes.map((p, i) => (
@@ -85,7 +98,6 @@ function Inicio({ user }) {
   return (
     <div className="contenedor">
       <div className="titulo-pag">Hola, {user?.nombre || user?.usuario}</div>
-      <div className="sub-pag">Elige el módulo con el que vas a trabajar</div>
       <div className="mod-grid">
         {MODULOS.filter(m => !!api.rolEn(m.id)).map(m => {   // sin permiso, el módulo ni aparece
           const rol = api.rolEn(m.id)
@@ -105,20 +117,6 @@ function Inicio({ user }) {
         })}
         {!MODULOS.some(m => api.rolEn(m.id)) && !user?.es_admin && (
           <div className="sub-pag">Aún no tienes módulos asignados. Pídele acceso al administrador.</div>
-        )}
-        {api.tieneModulo('inventario') && (
-          <button type="button" className="mod-card" onClick={() => navigate('/acomodo')}>
-            <span className="mod-nombre">Recepción y acomodo</span>
-            <span className="mod-desc">Sugerido de ubicación para equipos recibidos según clase ORO, PLATA o BRONCE, medidas de racks y espacio libre.</span>
-            <span className="mod-pie"><span className="chip chip-raiker">Tu rol: {nombreRol(api.rolEn('inventario'))}</span></span>
-          </button>
-        )}
-        {(user?.es_admin || api.esGerenteAlguno()) && (
-          <button type="button" className="mod-card" onClick={() => navigate('/cargas')}>
-            <span className="mod-nombre">Cargas masivas</span>
-            <span className="mod-desc">Plantillas y carga de CSV: ubicaciones de SKU, clases ORO/PLATA/BRONCE y medidas de racks.</span>
-            <span className="mod-pie"><span className="chip chip-raiker">Gerentes y administración</span></span>
-          </button>
         )}
       </div>
     </div>
@@ -145,6 +143,9 @@ export default function App() {
   }, [])
   const [logueado, setLogueado] = useState(!!api.getToken())
   const [modalFusion, setModalFusion] = useState(false)
+  const [menuColapsado, setMenuColapsado] = useState(() => localStorage.getItem('cler_menu') === 'riel')
+  const [menuMovil, setMenuMovil] = useState(false)
+  const cambiarColapso = (v) => { setMenuColapsado(v); localStorage.setItem('cler_menu', v ? 'riel' : 'ancho') }
   const [pendientesReimpresion, setPendientesReimpresion] = useState(0)
   const [avisoPendiente, setAvisoPendiente] = useState(null) // { cantidadNueva } | null
   const prevPendientesRef = useRef(null) // null = todavia no cargamos la primera vez
@@ -255,83 +256,23 @@ export default function App() {
   return (
     <div className="shell">
       <Migaja />
-      {!enVistaEtiqueta && (
-        <div className="topbar">
-          <button className="topbar-marca" onClick={() => navigate('/')} title="Ir al inicio"><span className="cl-logo" aria-hidden="true"></span><span>GRUPO CLER</span></button>
-          <nav className="topbar-nav">
-            <button className={'nav-btn' + (seccion === 'hub' ? ' activo' : '')}
-              onClick={() => navigate('/')}>Módulos</button>
-            {seccion === 'embarques' && <>
-              <span className="nav-modulo">Embarques</span>
-              <button className={'nav-btn' + (location.pathname === '/embarques' ? ' activo' : '')}
-                onClick={() => navigate('/embarques')}>Entregas</button>
-              <button className={'nav-btn' + (location.pathname === '/nueva' ? ' activo' : '')}
-                onClick={() => navigate('/nueva')}>Nueva entrega</button>
-              <button className={'nav-btn' + (location.pathname.startsWith('/catalogo') ? ' activo' : '')}
-                onClick={() => navigate('/catalogo')}>Catálogo</button>
-              {api.esJefeEn('embarques') && (
-                <button className={'nav-btn' + (location.pathname === '/analisis' ? ' activo' : '')}
-                  onClick={() => navigate('/analisis')}>Análisis</button>
-              )}
-              {api.esJefeEn('embarques') && (
-                <button className={'nav-btn' + (location.pathname === '/reimpresiones' ? ' activo' : '')}
-                  onClick={() => navigate('/reimpresiones')}>
-                  Autorizaciones
-                  {pendientesReimpresion > 0 && <span className="chip chip-warn" style={{marginLeft:6}}>{pendientesReimpresion}</span>}
-                </button>
-              )}
-            </>}
-            {seccion === 'refacciones' && <>
-              <span className="nav-modulo">Refacciones</span>
-              <button className={'nav-btn' + (location.pathname === '/ov' ? ' activo' : '')}
-                onClick={() => navigate('/ov')}>Control de OV</button>
-              <button className={'nav-btn' + (location.pathname.startsWith('/catalogo') ? ' activo' : '')}
-                onClick={() => navigate('/catalogo?linea=refacciones')}>Catálogo</button>
-            </>}
-            {seccion === 'rehab' && <>
-              <span className="nav-modulo">Rehabilitados</span>
-              <button className="nav-btn activo" onClick={() => navigate('/rehabilitados')}>Panel de rehabilitados</button>
-            </>}
-            {seccion === 'comercial' && <>
-              <span className="nav-modulo">Ventas y Seguimiento</span>
-              <button className="nav-btn activo" onClick={() => navigate('/comercial')}>Ofertas, precios y guías</button>
-            </>}
-            {seccion === 'calculadora' && <>
-              <span className="nav-modulo">Pesos y Medidas</span>
-              <button className="nav-btn activo" onClick={() => navigate('/calculadora')}>Calculadora</button>
-            </>}
-            {seccion === 'inventario' && <>
-              <span className="nav-modulo">Inventario y Operaciones</span>
-              <button className={'nav-btn' + (!location.pathname.startsWith('/inventario/conteos') && !location.pathname.startsWith('/acomodo') && location.pathname !== '/inventario/admin' ? ' activo' : '')}
-                onClick={() => navigate('/inventario')}>Mapa y existencias</button>
-              <button className={'nav-btn' + (location.pathname.startsWith('/acomodo') ? ' activo' : '')}
-                onClick={() => navigate('/acomodo')}>Recepción y acomodo</button>
-              {api.nivelInv() >= 2 && <button className={'nav-btn' + (location.pathname.startsWith('/inventario/conteos') ? ' activo' : '')}
-                onClick={() => navigate('/inventario/conteos')}>Conteos</button>}
-            </>}
-            {(user?.es_admin || api.esGerenteAlguno()) && (
-              <button className={'nav-btn' + (location.pathname.startsWith('/admin') ? ' activo' : '')}
-                onClick={() => navigate('/admin')}>
-                {user?.es_admin ? 'Administración' : 'Registrar operador'}
-              </button>
-            )}
-            {(user?.es_admin || api.esGerenteAlguno()) && (
-              <button className={'nav-btn' + (location.pathname.startsWith('/cargas') ? ' activo' : '')}
-                onClick={() => navigate('/cargas')}>Cargas masivas</button>
-            )}
-          </nav>
-          <div className="topbar-user">
-            {api.rolEn('refacciones') && <AlertasOV toast={toast} />}
-            <span>{user?.nombre || user?.usuario}</span>
-            <button className="btn-salir" onClick={() => { api.logout(); setLogueado(false) }}>
-              Salir
-            </button>
-          </div>
-        </div>
-      )}
+      <div className="cuerpo">
+        {!enVistaEtiqueta && (
+          <Menu user={user} seccion={seccion} pendientes={pendientesReimpresion}
+            colapsado={menuColapsado} setColapsado={cambiarColapso}
+            movilAbierto={menuMovil} cerrarMovil={() => setMenuMovil(false)} />
+        )}
+        <div className="principal">
+          {!enVistaEtiqueta && (
+            <BarraSup user={user} titulo={tituloPagina(location.pathname, seccion)} abrirMenu={() => setMenuMovil(true)}
+              salir={() => { api.logout(); setLogueado(false) }}>
+              {api.rolEn('refacciones') && <AlertasOV toast={toast} />}
+            </BarraSup>
+          )}
       <div className="contenido">
         <Routes>
           <Route path="/" element={<Inicio user={user} />} />
+          <Route path="/cuenta" element={<MiCuenta toast={toast} />} />
           <Route path="/embarques" element={<SoloConAcceso modulo="embarques"><Dashboard irDetalle={irDetalle} onFusionar={() => setModalFusion(true)} /></SoloConAcceso>} />
           <Route path="/nueva" element={<SoloConAcceso modulo="embarques"><NuevaEntrega toast={toast} irDetalle={irDetalle} /></SoloConAcceso>} />
           <Route path="/entregas/:id" element={
@@ -370,6 +311,8 @@ export default function App() {
         </Routes>
       </div>
       {!enVistaEtiqueta && <PieCLER />}
+        </div>
+      </div>
       {modalFusion && (
         <ModalFusion onClose={() => setModalFusion(false)} onConfirmar={confirmarFusion} />
       )}

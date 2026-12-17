@@ -78,7 +78,6 @@ export function Dashboard({ irDetalle, onFusionar }) {
   return (
     <div className="contenedor">
       <div className="titulo-pag">Embarques</div>
-      <div className="sub-pag">Actividad y entregas recientes</div>
 
       <div className="stats">
         <div className="stat">

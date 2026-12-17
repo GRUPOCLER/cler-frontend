@@ -281,7 +281,6 @@ export default function Comercial({ toast }) {
   return (
     <div className="contenedor">
       <div className="titulo-pag">Ventas y Seguimiento</div>
-      <div className="sub-pag">Ofertas de rehabilitados, ventas, rastreo de OV y seguimiento de guías</div>
       <AvisoPrecios datos={pend} onIr={() => setTab('precios')} />
       <div className="seg-ctl reh-tabs" role="tablist">
         {tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={tab === k} className={'seg-btn' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{x}{k === 'precios' && pend && pend.total ? ` (${pend.total})` : ''}</button>)}

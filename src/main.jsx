@@ -8,6 +8,7 @@ import 'bootstrap/dist/css/bootstrap-utilities.min.css'
 import './cler-ui.css'
 import './styles.css'
 import './responsivo.css'
+import './menu.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

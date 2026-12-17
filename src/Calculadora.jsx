@@ -142,7 +142,6 @@ export default function Calculadora({ toast }) {
   return (
     <div className="contenedor">
       <div className="titulo-pag">Pesos y Medidas</div>
-      <div className="sub-pag">Peso, volumen, unidad de transporte y Excel para Carta Porte 3.1 con el catálogo del sistema</div>
       {jefe && <div className="cal-tabs">
         <button className={'cal-tab' + (vista === 'calc' ? ' on' : '')} onClick={() => setVista('calc')}>Calculadora</button>
         <button className={'cal-tab' + (vista === 'unidades' ? ' on' : '')} onClick={() => setVista('unidades')}>Unidades de transporte</button>

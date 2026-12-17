@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import * as api from './api.js'
+import Icono from './Iconos.jsx'
+
+// Estructura del menu. 'ver' decide si el elemento aparece; el servidor sigue siendo quien autoriza.
+function armarMenu(user, pendientes) {
+  const p = (ruta) => ruta
+  const secciones = []
+  if (api.tieneModulo('embarques')) secciones.push({
+    id: 'embarques', nombre: 'Embarques', icono: 'embarques', ruta: '/embarques',
+    hijos: [
+      { nombre: 'Entregas', icono: 'lista', ruta: '/embarques', exacta: true },
+      { nombre: 'Nueva entrega', icono: 'mas', ruta: '/nueva', exacta: true },
+      { nombre: 'Catálogo', icono: 'catalogo', ruta: '/catalogo', prefijo: true },
+      api.esJefeEn('embarques') && { nombre: 'Análisis', icono: 'analisis', ruta: '/analisis', exacta: true },
+      api.esJefeEn('embarques') && { nombre: 'Autorizaciones', icono: 'candado', ruta: '/reimpresiones', exacta: true, aviso: pendientes },
+    ].filter(Boolean),
+  })
+  if (api.tieneModulo('inventario')) secciones.push({
+    id: 'inventario', nombre: 'Inventario y Operaciones', icono: 'inventario', ruta: '/inventario',
+    hijos: [
+      { nombre: 'Mapa y existencias', icono: 'inventario', ruta: '/inventario', excluye: ['/inventario/conteos', '/inventario/admin'] },
+      { nombre: 'Recepción y acomodo', icono: 'embarques', ruta: '/acomodo', prefijo: true },
+      api.nivelInv() >= 2 && { nombre: 'Conteos', icono: 'ok', ruta: '/inventario/conteos', prefijo: true },
+    ].filter(Boolean),
+  })
+  if (api.tieneModulo('rehab')) secciones.push({ id: 'rehab', nombre: 'Rehabilitados', icono: 'rehab', ruta: '/rehabilitados', hijos: [] })
+  if (api.tieneModulo('refacciones')) secciones.push({
+    id: 'refacciones', nombre: 'Refacciones', icono: 'refacciones', ruta: '/ov',
+    hijos: [
+      { nombre: 'Control de OV', icono: 'lista', ruta: '/ov', exacta: true },
+      { nombre: 'Catálogo', icono: 'catalogo', ruta: '/catalogo?linea=refacciones', prefijo: '/catalogo' },
+    ],
+  })
+  if (api.tieneModulo('comercial')) secciones.push({ id: 'comercial', nombre: 'Ventas y Seguimiento', icono: 'comercial', ruta: '/comercial', hijos: [] })
+  if (api.tieneModulo('calculadora')) secciones.push({ id: 'calculadora', nombre: 'Pesos y Medidas', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
+  if (api.tieneModulo('portal_ov')) secciones.push({ id: 'portal_ov', nombre: 'Consulta de OV', icono: 'portal', ruta: '/portal', hijos: [] })
+  const admin = []
+  if (user?.es_admin || api.esGerenteAlguno()) {
+    admin.push({ nombre: user?.es_admin ? 'Administración' : 'Registrar operador', icono: 'admin', ruta: '/admin', prefijo: true })
+    admin.push({ nombre: 'Cargas masivas', icono: 'cargas', ruta: '/cargas', prefijo: true })
+  }
+  return { secciones, admin, p }
+}
+
+function activo(it, pathname, search) {
+  if (it.excluye && it.excluye.some(x => pathname.startsWith(x))) return false
+  if (it.exacta) return pathname === it.ruta
+  if (it.prefijo) return pathname.startsWith(typeof it.prefijo === 'string' ? it.prefijo : it.ruta.split('?')[0])
+  return pathname === it.ruta || pathname.startsWith(it.ruta + '/')
+}
+
+export default function Menu({ user, seccion, pendientes = 0, colapsado, setColapsado, movilAbierto, cerrarMovil }) {
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const { secciones, admin } = armarMenu(user, pendientes)
+  const [abiertos, setAbiertos] = useState(() => new Set([seccion]))
+  useEffect(() => { setAbiertos(a => (a.has(seccion) ? a : new Set([...a, seccion]))) }, [seccion])
+  const ir = (ruta) => { navigate(ruta); cerrarMovil() }
+  const alternar = (id) => setAbiertos(a => { const n = new Set(a); n.has(id) ? n.delete(id) : n.add(id); return n })
+
+  const Item = ({ it, hijo }) => {
+    const on = activo(it, pathname, search)
+    return (
+      <button type="button" className={'lat-item' + (hijo ? ' lat-hijo' : '') + (on ? ' on' : '')}
+        title={colapsado ? it.nombre : undefined} aria-current={on ? 'page' : undefined} onClick={() => ir(it.ruta)}>
+        <Icono n={it.icono} size={hijo ? 17 : 20} />
+        <span className="lat-txt">{it.nombre}</span>
+        {it.aviso > 0 && <span className="lat-badge" aria-label={it.aviso + ' pendientes'}>{it.aviso}</span>}
+      </button>
+    )
+  }
+
+  return (
+    <>
+      {movilAbierto && <div className="lat-velo" onClick={cerrarMovil} aria-hidden="true" />}
+      <aside className={'lateral' + (colapsado ? ' colapsado' : '') + (movilAbierto ? ' movil-abierto' : '')} aria-label="Menú principal">
+        <div className="lat-cab">
+          <button type="button" className="lat-marca" onClick={() => ir('/')} title="Ir al inicio">
+            <span className="cl-logo" aria-hidden="true"></span><span className="lat-txt">GRUPO CLER</span>
+          </button>
+          <button type="button" className="lat-cerrar" onClick={cerrarMovil} aria-label="Cerrar menú"><Icono n="cerrar" /></button>
+        </div>
+        <nav className="lat-nav">
+          <Item it={{ nombre: 'Inicio', icono: 'inicio', ruta: '/', exacta: true }} />
+          {secciones.length > 0 && <div className="lat-grupo lat-txt">Módulos</div>}
+          {secciones.map(s => {
+            const on = seccion === s.id
+            const abierto = abiertos.has(s.id) && s.hijos.length > 0 && !colapsado
+            return (
+              <div key={s.id} className="lat-bloque">
+                <div className={'lat-fila' + (on ? ' on' : '')}>
+                  <button type="button" className={'lat-item' + (on ? ' on' : '')} title={colapsado ? s.nombre : undefined}
+                    aria-current={on && !s.hijos.length ? 'page' : undefined}
+                    onClick={() => { ir(s.ruta); if (s.hijos.length) setAbiertos(a => new Set([...a, s.id])) }}>
+                    <Icono n={s.icono} />
+                    <span className="lat-txt">{s.nombre}</span>
+                  </button>
+                  {s.hijos.length > 0 && !colapsado && (
+                    <button type="button" className={'lat-flecha' + (abierto ? ' abierto' : '')} aria-expanded={abierto}
+                      aria-label={(abierto ? 'Contraer ' : 'Desplegar ') + s.nombre} onClick={() => alternar(s.id)}>
+                      <Icono n="flecha" size={16} />
+                    </button>
+                  )}
+                </div>
+                {abierto && <div className="lat-sub">{s.hijos.map(h => <Item key={h.ruta} it={h} hijo />)}</div>}
+              </div>
+            )
+          })}
+          {admin.length > 0 && <div className="lat-grupo lat-txt">Administración</div>}
+          {admin.map(a => <Item key={a.ruta} it={a} />)}
+        </nav>
+        <button type="button" className="lat-colapsar" onClick={() => setColapsado(!colapsado)}
+          title={colapsado ? 'Expandir menú' : 'Contraer menú'} aria-label={colapsado ? 'Expandir menú' : 'Contraer menú'}>
+          <Icono n="colapsar" className={colapsado ? 'gira' : ''} /><span className="lat-txt">Contraer menú</span>
+        </button>
+      </aside>
+    </>
+  )
+}

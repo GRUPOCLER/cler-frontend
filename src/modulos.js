@@ -3,25 +3,25 @@ import { tieneModulo } from './api.js'
 // El backend es quien decide el acceso; esto solo ordena la interfaz.
 export const MODULOS = [
   { id: 'embarques',   nombre: 'Embarques',                ruta: '/embarques', disponible: true,
-    desc: 'Entregas, tarimas, cargas sueltas, listas de empaque y análisis.',
+    desc: 'Entregas, tarimas, listas de empaque y análisis.',
     roles: ['operador', 'gerente'] },
   { id: 'inventario',  nombre: 'Inventario y Operaciones', ruta: '/inventario', disponible: true,
-    desc: 'Mapa de ubicaciones, existencias de Odoo y conteos de inventario con auditoria.',
+    desc: 'Ubicaciones, existencias y conteos con auditoría.',
     roles: ['operador', 'auditor', 'gerente'] },
   { id: 'rehab',       nombre: 'Rehabilitados',            ruta: '/rehabilitados', disponible: true,
-    desc: 'Ingreso de equipos rehabilitados: Servicio los carga, Auditoría valida, el jefe de almacén los recibe y ubica, y confirma la salida de lo vendido.',
+    desc: 'Ingreso, validación, ubicación y salida de equipos rehabilitados.',
     roles: ['sy', 'almacen', 'auditor'] },
   { id: 'refacciones', nombre: 'Refacciones',              ruta: '/ov', disponible: true,
-    desc: 'Control de OV: surtido, preparación, entrega SAP, factura y etiquetas.',
+    desc: 'Surtido, preparación, entrega SAP, factura y etiquetas de las OV.',
     roles: ['operador', 'gerente', 'sap', 'facturacion'] },
   { id: 'comercial',   nombre: 'Ventas y Seguimiento',     ruta: '/comercial', disponible: true,
-    desc: 'Precios, ofertas y venta de rehabilitados; rastreo de OV de Refacciones y seguimiento de guías de paquetería.',
+    desc: 'Precios y ofertas de rehabilitados, rastreo de OV y guías.',
     roles: ['vendedor', 'comercial', 'gerente_comercial', 'garantias'] },
   { id: 'calculadora', nombre: 'Pesos y Medidas',         ruta: '/calculadora', disponible: true,
-    desc: 'Peso, volumen y unidad recomendada de un envío, con Excel para Carta Porte 3.1, a partir del catálogo del sistema.',
+    desc: 'Peso, volumen y unidad de transporte, con Excel para Carta Porte.',
     roles: ['operador', 'gerente'] },
   { id: 'portal_ov',   nombre: 'Consulta de OV',           ruta: '/portal', disponible: true,
-    desc: 'Vendedores: busca tu OV y sigue su avance. Sucursal Raiker: confirma lo recibido y reporta diferencias.',
+    desc: 'Consulta el avance de una OV y confirma lo recibido.',
     roles: ['vendedor', 'sucursal'] },
 ]
 
@@ -50,6 +50,7 @@ export const moduloPorId = (id) => MODULOS.find(m => m.id === id)
 // Modulo al que pertenece una ruta
 export function moduloDeRuta(pathname) {
   if (pathname === '/' ) return 'hub'
+  if (pathname.startsWith('/cuenta')) return 'cuenta'
   if (pathname.startsWith('/ov')) return 'refacciones'
   if (pathname.startsWith('/portal')) return 'portal_ov'
   if (pathname.startsWith('/comercial')) return 'comercial'
