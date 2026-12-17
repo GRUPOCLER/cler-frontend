@@ -66,14 +66,18 @@ function Migaja() {
     if (seg[2] === 'etiquetas') partes.push('Etiquetas')
   } else if (seccion === 'rehab') partes = ['Rehabilitados']
   else if (seccion === 'comercial') partes = ['Ventas y Seguimiento']
-  else if (seccion === 'calculadora') partes = ['Pesos y Medidas']
+  else if (seccion === 'calculadora') partes = ['Cálculo de unidad']
+  else if (seccion === 'catalogo') {
+    partes = ['Catálogo de Pesos y Medidas']
+    if (seg[1] === 'odoo') partes.push('Odoo contra hoja')
+    else if (seg[1]) partes.push(decodeURIComponent(seg[1]))
+  }
   else if (seccion === 'inventario') partes = pathname.startsWith('/acomodo') ? ['Recepción y acomodo'] : ['Inventario y Operaciones']
   else {
     partes = ['Embarques']
     if (pathname === '/nueva') partes.push('Nueva entrega')
     else if (pathname === '/reimpresiones') partes.push('Autorizaciones')
     else if (pathname === '/analisis') partes.push('Análisis')
-    else if (seg[0] === 'catalogo') { partes.push('Catálogo'); if (seg[1]) partes.push(decodeURIComponent(seg[1])) }
     else if (seg[0] === 'entregas' && seg[1]) {
       partes.push(seg[1])
       if (seg[2] === 'etiquetas') partes.push('Etiquetas de carga agrupada')
@@ -147,6 +151,7 @@ export default function App() {
   const [menuMovil, setMenuMovil] = useState(false)
   const cambiarColapso = (v) => { setMenuColapsado(v); localStorage.setItem('cler_menu', v ? 'riel' : 'ancho') }
   const [pendientesReimpresion, setPendientesReimpresion] = useState(0)
+  const [pendientesCatalogo, setPendientesCatalogo] = useState(0)
   const [avisoPendiente, setAvisoPendiente] = useState(null) // { cantidadNueva } | null
   const prevPendientesRef = useRef(null) // null = todavia no cargamos la primera vez
   const [toast, Toast] = useToast()
@@ -184,6 +189,14 @@ export default function App() {
     check()
     const intervalo = setInterval(() => { if (!document.hidden) check() }, 8000)
     return () => clearInterval(intervalo)
+  }, [logueado, accesosListos])
+
+  useEffect(() => {   // aviso de productos por registrar en el catálogo (cada 5 min)
+    if (!logueado || !accesosListos || !api.tieneModulo('catalogo')) return
+    const check = () => api.catPendientesResumen().then(d => setPendientesCatalogo(d?.total || 0)).catch(() => {})
+    check()
+    const t = setInterval(() => { if (!document.hidden) check() }, 300000)
+    return () => clearInterval(t)
   }, [logueado, accesosListos])
 
   // Avisar (a CUALQUIER usuario) cuando una solicitud que el mismo hizo
@@ -258,7 +271,7 @@ export default function App() {
       <Migaja />
       <div className="cuerpo">
         {!enVistaEtiqueta && (
-          <Menu user={user} seccion={seccion} pendientes={pendientesReimpresion}
+          <Menu user={user} seccion={seccion} pendientes={pendientesReimpresion} pendientesCatalogo={pendientesCatalogo}
             colapsado={menuColapsado} setColapsado={cambiarColapso}
             movilAbierto={menuMovil} cerrarMovil={() => setMenuMovil(false)} />
         )}
@@ -285,9 +298,9 @@ export default function App() {
           <Route path="/reimpresiones" element={<SoloConAcceso modulo="embarques"><ReimpresionesPanel toast={toast} /></SoloConAcceso>} />
           <Route path="/analisis" element={api.esJefeEn('embarques') ? <Analisis toast={toast} /> : <Navigate to="/" replace />} />
           <Route path="/admin" element={(user?.es_admin || api.esGerenteAlguno()) ? <AdminPanel toast={toast} esAdmin={!!user?.es_admin} /> : <Navigate to="/" replace />} />
-          <Route path="/catalogo" element={<SoloConAcceso modulo={['embarques', 'refacciones']}><Catalogo toast={toast} /></SoloConAcceso>} />
-          <Route path="/catalogo/odoo" element={<SoloConAcceso modulo={['embarques', 'refacciones']}><CatalogoOdoo toast={toast} /></SoloConAcceso>} />
-          <Route path="/catalogo/:sku" element={<SoloConAcceso modulo={['embarques', 'refacciones']}><CatalogoDetalle toast={toast} /></SoloConAcceso>} />
+          <Route path="/catalogo" element={<SoloConAcceso modulo="catalogo"><Catalogo toast={toast} /></SoloConAcceso>} />
+          <Route path="/catalogo/odoo" element={<SoloConAcceso modulo="catalogo"><CatalogoOdoo toast={toast} /></SoloConAcceso>} />
+          <Route path="/catalogo/:sku" element={<SoloConAcceso modulo="catalogo"><CatalogoDetalle toast={toast} /></SoloConAcceso>} />
           <Route path="/cargas" element={(user?.es_admin || api.esGerenteAlguno()) ? <Cargas toast={toast} /> : <Navigate to="/" replace />} />
           <Route path="/acomodo" element={<SoloConAcceso modulo="inventario"><Acomodo toast={toast} /></SoloConAcceso>} />
           <Route path="/ov" element={<SoloConAcceso modulo="refacciones"><ControlOV toast={toast} /></SoloConAcceso>} />

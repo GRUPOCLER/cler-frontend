@@ -1,4 +1,4 @@
-// Calculadora de Pesos y Medidas: usa el catálogo del sistema; recomienda unidad y exporta Excel para Carta Porte 3.1.
+// Cálculo de unidad (antes Calculadora de Pesos y Medidas): usa el catálogo del sistema; recomienda unidad y exporta Excel para Carta Porte 3.1.
 import React, { useEffect, useState, useRef } from 'react'
 import * as api from './api'
 import { nf } from './util'
@@ -141,7 +141,7 @@ export default function Calculadora({ toast }) {
 
   return (
     <div className="contenedor">
-      <div className="titulo-pag">Pesos y Medidas</div>
+      <div className="titulo-pag">Cálculo de unidad</div>
       {jefe && <div className="cal-tabs">
         <button className={'cal-tab' + (vista === 'calc' ? ' on' : '')} onClick={() => setVista('calc')}>Calculadora</button>
         <button className={'cal-tab' + (vista === 'unidades' ? ' on' : '')} onClick={() => setVista('unidades')}>Unidades de transporte</button>

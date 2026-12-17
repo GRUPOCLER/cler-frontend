@@ -1,4 +1,3 @@
-import { tieneModulo } from './api.js'
 // Modulos del sistema (espejo de services/permisos.py en el backend).
 // El backend es quien decide el acceso; esto solo ordena la interfaz.
 export const MODULOS = [
@@ -17,7 +16,10 @@ export const MODULOS = [
   { id: 'comercial',   nombre: 'Ventas y Seguimiento',     ruta: '/comercial', disponible: true,
     desc: 'Precios y ofertas de rehabilitados, rastreo de OV y guías.',
     roles: ['vendedor', 'comercial', 'gerente_comercial', 'garantias'] },
-  { id: 'calculadora', nombre: 'Pesos y Medidas',         ruta: '/calculadora', disponible: true,
+  { id: 'catalogo',    nombre: 'Catálogo de Pesos y Medidas', ruta: '/catalogo', disponible: true,
+    desc: 'Pesos, medidas y caja master de cada SKU, completados con Odoo.',
+    roles: ['operador', 'gerente'] },
+  { id: 'calculadora', nombre: 'Cálculo de unidad',        ruta: '/calculadora', disponible: true,
     desc: 'Peso, volumen y unidad de transporte, con Excel para Carta Porte.',
     roles: ['operador', 'gerente'] },
   { id: 'portal_ov',   nombre: 'Consulta de OV',           ruta: '/portal', disponible: true,
@@ -44,6 +46,24 @@ export const ROLES = {
   admin:       { nombre: 'Administrador', desc: 'Acceso total a todos los módulos y a la administración' },
 }
 
+// Perfiles: combinaciones de acceso de uso comun. Al elegir uno se llena la matriz de módulos y se puede ajustar antes de guardar.
+export const PERFILES = [
+  { id: 'op_embarques',  nombre: 'Operador de Embarques',  modulos: { embarques: 'operador', calculadora: 'operador' } },
+  { id: 'jefe_embarques', nombre: 'Jefe de Embarques',     modulos: { embarques: 'gerente', calculadora: 'gerente', catalogo: 'gerente' } },
+  { id: 'op_refacciones', nombre: 'Operador de Refacciones', modulos: { refacciones: 'operador' } },
+  { id: 'jefe_refacciones', nombre: 'Jefe de Refacciones',  modulos: { refacciones: 'gerente', catalogo: 'gerente' } },
+  { id: 'sap',           nombre: 'Encargado SAP',           modulos: { refacciones: 'sap' } },
+  { id: 'facturacion',   nombre: 'Facturación',             modulos: { refacciones: 'facturacion' } },
+  { id: 'auditor',       nombre: 'Auditor de inventario',   modulos: { inventario: 'auditor' } },
+  { id: 'almacen',       nombre: 'Jefe de almacén',         modulos: { rehab: 'almacen', inventario: 'operador' } },
+  { id: 'sy',            nombre: 'Servicio y Garantía',     modulos: { rehab: 'sy', comercial: 'garantias' } },
+  { id: 'comercial',     nombre: 'Comercial',               modulos: { comercial: 'comercial', portal_ov: 'vendedor' } },
+  { id: 'gerente_com',   nombre: 'Gerente comercial',       modulos: { comercial: 'gerente_comercial', portal_ov: 'vendedor' } },
+  { id: 'vendedor',      nombre: 'Vendedor',                modulos: { comercial: 'vendedor', portal_ov: 'vendedor' } },
+  { id: 'sucursal',      nombre: 'Sucursal Raiker',         modulos: { portal_ov: 'sucursal' } },
+  { id: 'consulta',      nombre: 'Consulta (solo lectura en todo)', modulos: Object.fromEntries(MODULOS.map(m => [m.id, 'visualizador'])) },
+]
+
 export const nombreRol = (r) => (ROLES[r] && ROLES[r].nombre) || r
 export const moduloPorId = (id) => MODULOS.find(m => m.id === id)
 
@@ -56,11 +76,7 @@ export function moduloDeRuta(pathname) {
   if (pathname.startsWith('/comercial')) return 'comercial'
   if (pathname.startsWith('/calculadora')) return 'calculadora'
   if (pathname.startsWith('/rehabilitados')) return 'rehab'
-  if (pathname.startsWith('/catalogo')) {
-    // El catalogo es compartido: quien solo tiene Refacciones lo ve dentro de ese modulo
-    const refac = tieneModulo('refacciones') && (!tieneModulo('embarques') || /linea=refacciones/.test(window.location.search))
-    return refac ? 'refacciones' : 'embarques'
-  }
+  if (pathname.startsWith('/catalogo')) return 'catalogo'
   if (pathname.startsWith('/inventario') || pathname.startsWith('/acomodo')) return 'inventario'
   if (pathname.startsWith('/admin') || pathname.startsWith('/cargas')) return 'admin'
   return 'embarques'

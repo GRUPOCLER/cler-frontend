@@ -106,3 +106,22 @@
 @media (prefers-reduced-motion:reduce){.lateral,.lat-flecha .ico,.lat-colapsar .ico{transition:none;}}
 @media print{.lateral,.barra,.lat-velo{display:none!important;}}
 .lat-nav>.lat-item{flex:none;}
+.cg-pend{margin-bottom:16px;background:var(--warning-soft);border-color:var(--warning);display:flex;flex-direction:column;gap:10px;}
+.cg-pend .tabla{background:var(--surface);}
+
+/* pestañas dentro de una pantalla (antes vivían en la barra oscura) */
+.contenido .topbar-nav{display:flex;flex-wrap:wrap;gap:4px;margin-left:0;border-bottom:1px solid var(--border);}
+.contenido .topbar-nav .nav-btn{color:var(--ink-2);border-radius:var(--radius-md) var(--radius-md) 0 0;}
+.contenido .topbar-nav .nav-btn:hover{color:var(--ink);background:var(--surface-sunken);}
+.contenido .topbar-nav .nav-btn.activo{color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent);}
+
+/* Administración: perfiles y filtros */
+.adm-perfiles{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;}
+.adm-perfil{padding:6px 12px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer;}
+.adm-perfil:hover{background:var(--surface-sunken);}
+.adm-perfil.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);}
+.adm-fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 12px;}
+.adm-fila .inp{flex:1 1 200px;}
+.adm-clave{display:flex;gap:8px;}
+.adm-clave .inp{flex:1;}
+.adm-ayuda{font-size:12px;color:var(--ink-3);margin:4px 0 12px;}

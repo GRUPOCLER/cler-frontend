@@ -4,7 +4,7 @@ import * as api from './api.js'
 import Icono from './Iconos.jsx'
 
 // Estructura del menu. 'ver' decide si el elemento aparece; el servidor sigue siendo quien autoriza.
-function armarMenu(user, pendientes) {
+function armarMenu(user, pendientes, pendCatalogo) {
   const p = (ruta) => ruta
   const secciones = []
   if (api.tieneModulo('embarques')) secciones.push({
@@ -12,7 +12,6 @@ function armarMenu(user, pendientes) {
     hijos: [
       { nombre: 'Entregas', icono: 'lista', ruta: '/embarques', exacta: true },
       { nombre: 'Nueva entrega', icono: 'mas', ruta: '/nueva', exacta: true },
-      { nombre: 'Catálogo', icono: 'catalogo', ruta: '/catalogo', prefijo: true },
       api.esJefeEn('embarques') && { nombre: 'Análisis', icono: 'analisis', ruta: '/analisis', exacta: true },
       api.esJefeEn('embarques') && { nombre: 'Autorizaciones', icono: 'candado', ruta: '/reimpresiones', exacta: true, aviso: pendientes },
     ].filter(Boolean),
@@ -28,13 +27,11 @@ function armarMenu(user, pendientes) {
   if (api.tieneModulo('rehab')) secciones.push({ id: 'rehab', nombre: 'Rehabilitados', icono: 'rehab', ruta: '/rehabilitados', hijos: [] })
   if (api.tieneModulo('refacciones')) secciones.push({
     id: 'refacciones', nombre: 'Refacciones', icono: 'refacciones', ruta: '/ov',
-    hijos: [
-      { nombre: 'Control de OV', icono: 'lista', ruta: '/ov', exacta: true },
-      { nombre: 'Catálogo', icono: 'catalogo', ruta: '/catalogo?linea=refacciones', prefijo: '/catalogo' },
-    ],
+    hijos: [],
   })
   if (api.tieneModulo('comercial')) secciones.push({ id: 'comercial', nombre: 'Ventas y Seguimiento', icono: 'comercial', ruta: '/comercial', hijos: [] })
-  if (api.tieneModulo('calculadora')) secciones.push({ id: 'calculadora', nombre: 'Pesos y Medidas', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
+  if (api.tieneModulo('catalogo')) secciones.push({ id: 'catalogo', nombre: 'Catálogo de Pesos y Medidas', icono: 'catalogo', ruta: '/catalogo', hijos: [], aviso: pendCatalogo })
+  if (api.tieneModulo('calculadora')) secciones.push({ id: 'calculadora', nombre: 'Cálculo de unidad', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
   if (api.tieneModulo('portal_ov')) secciones.push({ id: 'portal_ov', nombre: 'Consulta de OV', icono: 'portal', ruta: '/portal', hijos: [] })
   const admin = []
   if (user?.es_admin || api.esGerenteAlguno()) {
@@ -51,10 +48,10 @@ function activo(it, pathname, search) {
   return pathname === it.ruta || pathname.startsWith(it.ruta + '/')
 }
 
-export default function Menu({ user, seccion, pendientes = 0, colapsado, setColapsado, movilAbierto, cerrarMovil }) {
+export default function Menu({ user, seccion, pendientes = 0, pendientesCatalogo = 0, colapsado, setColapsado, movilAbierto, cerrarMovil }) {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
-  const { secciones, admin } = armarMenu(user, pendientes)
+  const { secciones, admin } = armarMenu(user, pendientes, pendientesCatalogo)
   const [abiertos, setAbiertos] = useState(() => new Set([seccion]))
   useEffect(() => { setAbiertos(a => (a.has(seccion) ? a : new Set([...a, seccion]))) }, [seccion])
   const ir = (ruta) => { navigate(ruta); cerrarMovil() }
@@ -96,6 +93,7 @@ export default function Menu({ user, seccion, pendientes = 0, colapsado, setCola
                     onClick={() => { ir(s.ruta); if (s.hijos.length) setAbiertos(a => new Set([...a, s.id])) }}>
                     <Icono n={s.icono} />
                     <span className="lat-txt">{s.nombre}</span>
+                    {s.aviso > 0 && <span className="lat-badge" title="Productos por registrar" aria-label={s.aviso + ' productos por registrar'}>{s.aviso}</span>}
                   </button>
                   {s.hijos.length > 0 && !colapsado && (
                     <button type="button" className={'lat-flecha' + (abierto ? ' abierto' : '')} aria-expanded={abierto}
