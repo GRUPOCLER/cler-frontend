@@ -50,7 +50,7 @@ function Ofertas({ gerencia, toast, rol }) {
           <button type="button" className="btn-sec" onClick={() => bajar('csv')}>Descargar CSV</button>
           {elegidas.length > 0 && <button type="button" className="btn-sec" onClick={() => setSel({})}>Quitar selección</button>}
         </div>
-        <div className="sub-pag">{nf(d.totales.equipos)} equipos · valor a precio de lista {$(d.totales.valor)}. Una tarima se ofrece cuando está en almacén, validada, con unidad de negocio y todos sus equipos tienen precio.</div>
+        <div className="sub-pag">{nf(d.totales.equipos)} equipos · valor a precio de lista {$(d.totales.valor)}. Se ofertan las tarimas en almacén, validadas y con precio en todos sus equipos.</div>
         {tarimas.length === 0 && <div className="sub-pag">No hay tarimas ofertadas con ese filtro.</div>}
         {tarimas.map(t => (
           <div key={t.tarima} className="panel" style={{ marginTop: 8 }}>
@@ -131,7 +131,7 @@ function Reglas({ toast }) {
   return (
     <section className="panel">
       <div className="panel-titulo">Reglas de venta</div>
-      <div className="sub-pag">El precio de lista de cada equipo parte de la lista costo + 15 (costo de Odoo ÷ 0.85, sin IVA) menos el descuento de su clasificación; si queda bajo el costo se usa costo + 1 %, y termina en 5 o 9. Una clasificación sin descuento no tiene precio y no se oferta ni se vende (hasta que se defina).</div>
+      <div className="sub-pag">Precio = costo de Odoo ÷ 0.85, menos el descuento de la clasificación; si queda bajo el costo, costo ÷ 0.99. Sin IVA y terminado en 5 o 9. Sin descuento definido, el equipo no se oferta.</div>
       <div className="reh-fila">
         {['AA', 'A', 'B', 'C'].map(g => (
           <label className="an-campo" key={g}>Descuento clasificación {g} (%)
@@ -144,10 +144,10 @@ function Reglas({ toast }) {
         <label className="an-campo">Divisor del piso si queda bajo costo (costo ÷ …)
           <input className="inp" type="number" min="0.01" max="1" step="0.01" style={{ width: 110 }} value={c.piso_div} onChange={e => setC({ ...c, piso_div: e.target.value })} /></label>
       </div>
-      <div className="sub-pag">0.85 = lista costo + 15 (como la hoja); 0.99 = piso costo + 1 %.</div>
+      <div className="sub-pag">0.85 = costo + 15 %. 0.99 = piso de costo + 1 %.</div>
       <div className="an-campo"><label>Descuento al comprar la tarima completa (%)</label>
         <input className="inp" type="number" min="0" max="100" step="0.5" value={c.desc_tarima} onChange={e => setC({ ...c, desc_tarima: e.target.value })} />
-        <div className="sub-pag">Se aplica sobre el total de la tarima (suma de los precios de sus equipos). Equipos sueltos o tarima incompleta: precio de lista.</div></div>
+        <div className="sub-pag">Sobre el total de la tarima completa; equipos sueltos van a precio de lista.</div></div>
       <div className="an-campo"><label>Días de apartado por defecto (máximo {c.apartado_max})</label>
         <input className="inp" type="number" min="1" max={c.apartado_max} value={c.apartado_dias} onChange={e => setC({ ...c, apartado_dias: e.target.value })} /></div>
       <button className="btn-principal" disabled={ocupado} onClick={guardar}>Guardar reglas</button>
@@ -242,7 +242,7 @@ function Guias({ gerencia }) {
           )}
           <button className="btn-principal" disabled={carga}>{carga ? 'Buscando…' : 'Buscar'}</button>
         </form>
-        <div className="sub-pag">Haz clic en el número de guía para abrir el rastreo oficial de la paquetería. El estatus de entrega lo muestra la paquetería.</div>
+        <div className="sub-pag">Abre el número de guía para ver el rastreo oficial de la paquetería.</div>
         <Err t={err} />
       </section>
       {d && (

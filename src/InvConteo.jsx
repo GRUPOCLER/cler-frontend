@@ -120,7 +120,7 @@ function ModalCaptura({ id, codigo, toast, onClose, onGuardada }) {
   const setEx = (i, k, v) => setExtras(x => x.map((e, j) => j === i ? { ...e, [k]: v } : e))
   return (
     <Modal titulo={codigo} sub={[u.grupo, u.estado === 'reconteo' ? `Reconteo ${u.ronda}${u.modo_reco === 'previo' ? ' (con cuenta previa)' : ' (a ciegas)'}` : ''].filter(Boolean).join(' - ')} onClose={onClose}>
-      {u.lineas.length === 0 && <div className="sub-pag">El sistema no tiene productos en esta ubicacion. Si encuentras algo, agregalo abajo.</div>}
+      {u.lineas.length === 0 && <div className="sub-pag">Sin productos en el sistema; agrega lo que encuentres.</div>}
       <div className="inv-lineas">
         {u.lineas.map(l => (
           <div key={l.producto} className="inv-linea">

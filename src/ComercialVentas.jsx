@@ -38,7 +38,7 @@ export function PreciosCodigo({ toast }) {
           <button className="btn-sec" onClick={() => com.listaPrecios(grado).catch(e => toast(e.message, 'error'))}>Descargar Excel</button>
           <button className="btn-sec" disabled={ocupado} onClick={actualizar}>{ocupado ? 'Consultando Odoo...' : 'Actualizar costos de Odoo'}</button>
         </span></div>
-      <div className="sub-pag">El precio ya no se captura: se parte de la lista costo + 15 (costo ÷ 0.85, sin IVA) y se le quita el descuento de la clasificación ({reglas || 'sin descuentos definidos'}). Si queda por debajo del costo se usa costo + 1 % (costo ÷ 0.99). El resultado termina en 5 o 9. Los descuentos por clasificación y el de tarima completa se cambian en Reglas. Los costos se guardan y se renuevan solos cada 12 horas.{d.costos_actualizado ? ` Última lectura de Odoo: ${fh(d.costos_actualizado)}.` : ''}</div>
+      <div className="sub-pag">Descuentos por clasificación: {reglas || 'sin definir'}. Se cambian en Reglas. Los costos de Odoo se renuevan cada 12 horas.{d.costos_actualizado ? ` Última lectura: ${fh(d.costos_actualizado)}.` : ''}</div>
       {!d.odoo_conectado && <div className="ov-aviso">Sin conexión a Odoo: se usan los últimos costos guardados.</div>}
       {d.odoo_conectado && d.sin_odoo > 0 && <div className="ov-aviso">{d.sin_odoo} código(s) no se encontraron en Odoo (se muestra la descripción de Servicio, marcada con *). Revisa que el modelo coincida con la referencia interna del producto.</div>}
       <div className="reh-fila">
@@ -78,7 +78,7 @@ export function ValorTarimas() {
   const totD = filas.reduce((a, t) => a + t.valor_con_descuento, 0)
   return (
     <>
-      <div className="sub-pag">Valor de cada tarima a precio de lista (costo de Odoo + margen de cada equipo). Si se compra la tarima completa se aplica {d.descuento_tarima}% sobre el total de la tarima; ese porcentaje se cambia en Reglas.</div>
+      <div className="sub-pag">Comprar la tarima completa tiene {d.descuento_tarima} % de descuento (se cambia en Reglas).</div>
       <div className="reh-fila">
         <input className="inp" placeholder="Buscar tarima" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar tarima" />
         <span className="an-nota">{filas.length} tarima(s) · lista {mx(tot)} · tarimas completas <b>{mx(totD)}</b></span>
@@ -190,7 +190,7 @@ export function Venta({ toast, puedeCancelar }) {
     <>
       <section className="panel">
         <div className="panel-titulo">Registrar una venta</div>
-        <div className="sub-pag">Elige las tarimas completas o los equipos vendidos, el precio sale del costo de Odoo; la tarima completa lleva el descuento de las Reglas. Captura el folio de la factura o nota de venta. Al registrar, los equipos salen del inventario.</div>
+        <div className="sub-pag">Elige tarimas o equipos y captura el folio de la factura o nota de venta. Al registrar, salen del inventario.</div>
         <div className="reh-fila">
           <div className="seg-ctl" role="tablist">{[['tarima', 'Por tarima'], ['equipo', 'Por equipo']].map(([k, x]) => <button key={k} role="tab" aria-selected={modo === k} className={'seg-btn' + (modo === k ? ' on' : '')} onClick={() => setModo(k)}>{x}</button>)}</div>
           <input className="inp" placeholder="Buscar tarima, código o descripción" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" />

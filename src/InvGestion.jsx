@@ -71,7 +71,7 @@ function Reconteo({ id, toast, onCambio }) {
     <>
       <div className="panel">
         <div className="panel-titulo">Elegir ubicaciones para recontar</div>
-        <div className="sub-pag">Se recuenta por otra persona. A ciegas = no ve la cuenta anterior. La cuenta anterior queda en el historial.</div>
+        <div className="sub-pag">Lo recuenta otra persona; “a ciegas” no ve la cuenta anterior.</div>
         <div className="inv-fila">
           <input className="inp" placeholder="Buscar por producto (opcional)" value={prod} onChange={e => setProd(e.target.value)} />
           <select className="inp" value={quien} onChange={e => setQuien(e.target.value)}><option value="">Sin asignar</option>{us.map(u => <option key={u.usuario} value={u.usuario}>{u.nombre}</option>)}</select>
