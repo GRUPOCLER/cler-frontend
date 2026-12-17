@@ -18,8 +18,9 @@ function armarMenu(user, pendientes, pendCatalogo) {
   if (api.tieneModulo('inventario')) secciones.push({
     id: 'inventario', nombre: 'Inventario y Operaciones', icono: 'inventario', ruta: '/inventario',
     hijos: api.nivelInv() >= 2 ? [
-      { nombre: 'Mapa y existencias', icono: 'inventario', ruta: '/inventario', excluye: ['/inventario/conteos', '/inventario/admin'] },
+      { nombre: 'Mapa y existencias', icono: 'inventario', ruta: '/inventario', excluye: ['/inventario/conteos', '/inventario/admin', '/inventario/movimientos-odoo'] },
       { nombre: 'Conteos', icono: 'ok', ruta: '/inventario/conteos', prefijo: true },
+      ...(api.nivelInv() >= 3 ? [{ nombre: 'Movimientos Odoo', icono: 'analisis', ruta: '/inventario/movimientos-odoo', exacta: true }] : []),
     ] : [],
   })
   const rr = api.rolEn('rehab')

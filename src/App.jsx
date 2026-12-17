@@ -12,6 +12,7 @@ import Asignacion from './Asignacion.jsx'
 import Tiempos from './Tiempos.jsx'
 import Reportes from './Reportes.jsx'
 import Catalogo, { CatalogoDetalle } from './Catalogo.jsx'
+import MovOdoo from './MovOdoo'
 import Inventario from './Inventario'
 import RehabPagina from './Rehab'
 import Calculadora from './Calculadora.jsx'
@@ -317,6 +318,7 @@ export default function App() {
           <Route path="/ov/:id/packing" element={<SoloConAcceso modulo="refacciones"><OVPacking toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/:id/etiquetas" element={<SoloConAcceso modulo="refacciones"><OVEtiquetas toast={toast} /></SoloConAcceso>} />
           <Route path="/rehabilitados" element={<SoloConAcceso modulo="rehab"><RehabPagina toast={toast} /></SoloConAcceso>} />
+          <Route path="/inventario/movimientos-odoo" element={<SoloConAcceso modulo="inventario"><MovOdoo toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario/conteos/:id" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />
           <Route path="/inventario/:seccion" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />

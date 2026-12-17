@@ -591,3 +591,5 @@ export async function guardarCuenta(nombre, email) {
 }
 export const cambiarPassword = (actual, nueva) =>
   req('/api/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ actual, nueva }) })
+
+export const movOdoo = (sku, desde, hasta) => req(`/api/inventario/movimientos-odoo?sku=${encodeURIComponent(sku)}&desde=${desde || ''}&hasta=${hasta || ''}`)
