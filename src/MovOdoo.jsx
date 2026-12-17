@@ -60,6 +60,30 @@ export default function MovOdoo({ toast }) {
             )}
           </div>
 
+          {((r.rehabilitados && r.rehabilitados.length > 0) || (r.rehab_movimientos && r.rehab_movimientos.length > 0)) && (
+            <div className="panel">
+              <div className="panel-titulo">Rehabilitados (ubicación asignada en la plataforma, fuera de Odoo)</div>
+              {r.rehabilitados.length > 0 && (
+                <table className="tabla">
+                  <thead><tr><th>Folio</th><th>Serie</th><th>Clase</th><th>Estado</th><th>Ubicación</th><th>Asignada desde</th><th>Por / cuándo</th></tr></thead>
+                  <tbody>{r.rehabilitados.map(e => (
+                    <tr key={e.folio}><td>{e.folio}</td><td>{e.serie}</td><td>{e.grado}</td><td>{e.estado}</td><td className="cg-mono">{e.ubicacion}</td>
+                      <td>{e.asignada_desde}</td><td>{e.asignada_por}{e.asignada_en && <div className="an-nota">{fechaHora(e.asignada_en)}</div>}</td></tr>
+                  ))}</tbody>
+                </table>
+              )}
+              {r.rehab_movimientos.length > 0 && (
+                <>
+                  <div className="panel-titulo">Movimientos de Rehabilitados en el periodo</div>
+                  <table className="tabla">
+                    <thead><tr><th>Fecha</th><th>Folio</th><th>Acción</th><th>Detalle</th><th>Usuario</th></tr></thead>
+                    <tbody>{r.rehab_movimientos.map((m, i) => <tr key={i}><td>{fechaHora(m.fecha)}</td><td>{m.folio}</td><td>{m.accion}</td><td>{m.detalle}</td><td>{m.usuario}</td></tr>)}</tbody>
+                  </table>
+                </>
+              )}
+            </div>
+          )}
+
           {r.documentos && r.documentos.length > 0 && (
             <div className="panel">
               <div className="panel-titulo">Por OV: de dónde se tomó</div>
