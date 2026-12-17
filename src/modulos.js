@@ -79,7 +79,8 @@ export function moduloDeRuta(pathname) {
   if (pathname.startsWith('/calculadora')) return 'calculadora'
   if (pathname.startsWith('/rehabilitados')) return 'rehab'
   if (pathname.startsWith('/catalogo')) return 'catalogo'
-  if (pathname.startsWith('/inventario') || pathname.startsWith('/acomodo')) return 'inventario'
+  if (pathname.startsWith('/acomodo')) return 'recepcion'
+  if (pathname.startsWith('/inventario')) return 'inventario'
   if (pathname.startsWith('/admin') || pathname.startsWith('/cargas')) return 'admin'
   return 'embarques'
 }

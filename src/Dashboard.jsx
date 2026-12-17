@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import * as api from './api.js'
+import { useNavigate } from 'react-router-dom'
 
 // ── DASHBOARD ────────────────────────────────────────────
 // Un solo color para toda fusion — la adyacencia fisica de filas ya distingue
@@ -43,6 +44,7 @@ export function agruparPorMes(entregas) {
 }
 
 export function Dashboard({ irDetalle, onFusionar }) {
+  const navegar = useNavigate()
   const [stats, setStats] = useState(null)
   const [entregas, setEntregas] = useState(null)
   const [filtros, setFiltros] = useState({ estatus: '', sistema: '', fuente: '', desde: '', hasta: '', buscar: '' })
@@ -77,7 +79,10 @@ export function Dashboard({ irDetalle, onFusionar }) {
 
   return (
     <div className="contenedor">
-      <div className="titulo-pag">Embarques</div>
+      <div className="cg-cab" style={{ alignItems: 'center' }}>
+        <div className="titulo-pag" style={{ margin: 0 }}>Embarques</div>
+        <button className="btn-principal" onClick={() => navegar('/nueva')}>Nueva entrega</button>
+      </div>
 
       <div className="stats">
         <div className="stat">

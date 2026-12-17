@@ -1,10 +1,11 @@
 // Recepcion y acomodo de maquinaria: sugerido de ubicacion, medidas de racks y avance de clases.
 // Todo vive en la plataforma; no se escribe nada en Odoo.
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import * as api from './api'
 import { Modal } from './compartido.jsx'
 import { PorAcomodar, Supervisor, semOpcion, CHIP_OP, TXT_OP } from './Recepcion.jsx'
+import { PorRecibir } from './Rehab.jsx'
 
 const CLASES = ['ORO', 'PLATA', 'BRONCE']
 const Clase = ({ c }) => c ? <span className={'chip chip-clase chip-clase--' + c.toLowerCase()}>{c}</span> : <span className="chip chip-warn">Sin clase</span>
@@ -164,23 +165,29 @@ function Clases({ toast, gestor }) {
 export default function Acomodo({ toast }) {
   // La pestaña vive en la URL (?tab=racks) para que el refresh no regrese al inicio
   const [sp, setSp] = useSearchParams()
-  const TABS_OK = ['operar', 'supervisor', 'sugerir', 'racks', 'clases']
-  const tab = TABS_OK.includes(sp.get('tab')) ? sp.get('tab') : 'operar'
-  const setTab = (k) => setSp(k === 'operar' ? {} : { tab: k })
+  const veInv = api.tieneModulo('inventario')                       // mercancía nueva: traslados y compras
+  const rr = api.rolEn('rehab')
+  const veReh = rr === 'admin' || rr === 'almacen'                  // equipos rehabilitados que llegan de Servicio y Garantía
+  const TABS_OK = [...(veInv ? ['operar', 'supervisor', 'sugerir', 'racks', 'clases'] : []), ...(veReh ? ['rehab'] : [])]
+  const porDefecto = veInv ? 'operar' : 'rehab'
+  const tab = TABS_OK.includes(sp.get('tab')) ? sp.get('tab') : porDefecto
+  const setTab = (k) => setSp(k === porDefecto ? {} : { tab: k })
   const gestor = api.nivelInv() >= 3
   const [alc, setAlc] = useState(null)
-  useEffect(() => { api.acoAlcance().then(setAlc).catch(() => {}) }, [])
+  useEffect(() => { if (veInv) api.acoAlcance().then(setAlc).catch(() => {}) }, [veInv])
   useEffect(() => { document.title = 'Recepción y acomodo' }, [])
+  if (!veInv && !veReh) return <Navigate to="/" replace />
   return (
     <div className="contenedor">
-      <h1 className="ov-num" style={{ fontSize: 22 }}>Recepción y acomodo de maquinaria</h1>
+      <h1 className="ov-num" style={{ fontSize: 22 }}>Recepción y acomodo</h1>
       {alc && alc.restringido && <div className="ov-aviso" role="status">Estás viendo solo tus almacenes: <b>{alc.almacenes.join(', ') || 'sin nombre'}</b>.</div>}
       <div className="tabs" role="tablist">
-        {[['operar', 'Por acomodar'], ['sugerir', 'Consultar ubicación'], ...(gestor ? [['supervisor', 'Supervisor']] : []), ['racks', 'Racks'], ['clases', 'Clases']].map(([k, t]) => (
+        {[...(veInv ? [['operar', 'Mercancía nueva'], ['sugerir', 'Consultar ubicación'], ...(gestor ? [['supervisor', 'Supervisor']] : []), ['racks', 'Racks'], ['clases', 'Clases']] : []), ...(veReh ? [['rehab', 'Rehabilitados']] : [])].map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' tab--activo' : '')} onClick={() => setTab(k)}>{t}</button>
         ))}
       </div>
       {tab === 'operar' && <PorAcomodar toast={toast} />}
+      {tab === 'rehab' && veReh && <PorRecibir toast={toast} puedeRecibir />}
       {tab === 'supervisor' && gestor && <Supervisor toast={toast} ir={setTab} />}
       {tab === 'sugerir' && <Sugerir toast={toast} />}
       {tab === 'racks' && <Racks toast={toast} gestor={gestor} />}

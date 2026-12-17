@@ -24,7 +24,6 @@ import { NuevaEntrega } from './NuevaEntrega.jsx'
 import { Detalle } from './DetalleEntrega.jsx'
 import { VistaEtiquetas, VistaEtiquetasSueltas, VistaPacking } from './VistasImpresion.jsx'
 import { useToast } from './compartido.jsx'
-import Cargas from './Cargas.jsx'
 import Acomodo from './Acomodo.jsx'
 import Cuadrillas from './Cuadrillas.jsx'
 import AlertasOV from './AlertasOV.jsx'
@@ -37,7 +36,7 @@ import MiCuenta from './MiCuenta.jsx'
 function tituloPagina(pathname, seccion) {
   if (pathname === '/') return 'Inicio'
   if (pathname.startsWith('/cuenta')) return 'Mi cuenta'
-  if (seccion === 'admin') return pathname.startsWith('/cargas') ? 'Cargas masivas' : 'Administración'
+  if (seccion === 'admin') return 'Administración'
   if (pathname.startsWith('/acomodo')) return 'Recepción y acomodo'
   return MODULOS.find(m => m.id === seccion)?.nombre || 'Embarques'
 }
@@ -59,7 +58,7 @@ function Migaja() {
   let partes
   if (seccion === 'hub') partes = ['Inicio']
   else if (seccion === 'cuenta') partes = ['Mi cuenta']
-  else if (seccion === 'admin') partes = [pathname.startsWith('/cargas') ? 'Cargas masivas' : 'Administración']
+  else if (seccion === 'admin') partes = ['Administración']
   else if (seccion === 'refacciones') {
     partes = ['Refacciones']
     if (seg[1]) partes.push('OV ' + seg[1])
@@ -72,7 +71,8 @@ function Migaja() {
     if (seg[1] === 'odoo') partes.push('Odoo contra hoja')
     else if (seg[1]) partes.push(decodeURIComponent(seg[1]))
   }
-  else if (seccion === 'inventario') partes = pathname.startsWith('/acomodo') ? ['Recepción y acomodo'] : ['Inventario y Operaciones']
+  else if (seccion === 'recepcion') partes = ['Recepción y acomodo']
+  else if (seccion === 'inventario') partes = ['Inventario y Operaciones']
   else {
     partes = ['Embarques']
     if (pathname === '/nueva') partes.push('Nueva entrega')
@@ -301,8 +301,8 @@ export default function App() {
           <Route path="/catalogo" element={<SoloConAcceso modulo="catalogo"><Catalogo toast={toast} /></SoloConAcceso>} />
           <Route path="/catalogo/odoo" element={<SoloConAcceso modulo="catalogo"><CatalogoOdoo toast={toast} /></SoloConAcceso>} />
           <Route path="/catalogo/:sku" element={<SoloConAcceso modulo="catalogo"><CatalogoDetalle toast={toast} /></SoloConAcceso>} />
-          <Route path="/cargas" element={(user?.es_admin || api.esGerenteAlguno()) ? <Cargas toast={toast} /> : <Navigate to="/" replace />} />
-          <Route path="/acomodo" element={<SoloConAcceso modulo="inventario"><Acomodo toast={toast} /></SoloConAcceso>} />
+          <Route path="/cargas" element={(user?.es_admin || api.esGerenteAlguno()) ? <AdminPanel key="cargas" toast={toast} esAdmin={!!user?.es_admin} tabInicial="cargas" /> : <Navigate to="/" replace />} />
+          <Route path="/acomodo" element={<SoloConAcceso modulo={['inventario', 'rehab']}><Acomodo toast={toast} /></SoloConAcceso>} />
           <Route path="/ov" element={<SoloConAcceso modulo="refacciones"><ControlOV toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/cuadrillas" element={<SoloConAcceso modulo="refacciones"><Cuadrillas toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/incidencias" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />

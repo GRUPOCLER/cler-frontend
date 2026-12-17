@@ -9,20 +9,22 @@ function armarMenu(user, pendientes, pendCatalogo) {
   const secciones = []
   if (api.tieneModulo('embarques')) secciones.push({
     id: 'embarques', nombre: 'Embarques', icono: 'embarques', ruta: '/embarques',
-    hijos: [
-      { nombre: 'Entregas', icono: 'lista', ruta: '/embarques', exacta: true },
-      { nombre: 'Nueva entrega', icono: 'mas', ruta: '/nueva', exacta: true },
-      api.esJefeEn('embarques') && { nombre: 'Análisis', icono: 'analisis', ruta: '/analisis', exacta: true },
-      api.esJefeEn('embarques') && { nombre: 'Autorizaciones', icono: 'candado', ruta: '/reimpresiones', exacta: true, aviso: pendientes },
-    ].filter(Boolean),
+    hijos: api.esJefeEn('embarques') ? [
+      { nombre: 'Entregas', icono: 'lista', ruta: '/embarques', prefijo: true, tambien: ['/nueva', '/entregas'] },
+      { nombre: 'Análisis', icono: 'analisis', ruta: '/analisis', exacta: true },
+      { nombre: 'Autorizaciones', icono: 'candado', ruta: '/reimpresiones', exacta: true, aviso: pendientes },
+    ] : [],
   })
   if (api.tieneModulo('inventario')) secciones.push({
     id: 'inventario', nombre: 'Inventario y Operaciones', icono: 'inventario', ruta: '/inventario',
-    hijos: [
+    hijos: api.nivelInv() >= 2 ? [
       { nombre: 'Mapa y existencias', icono: 'inventario', ruta: '/inventario', excluye: ['/inventario/conteos', '/inventario/admin'] },
-      { nombre: 'Recepción y acomodo', icono: 'embarques', ruta: '/acomodo', prefijo: true },
-      api.nivelInv() >= 2 && { nombre: 'Conteos', icono: 'ok', ruta: '/inventario/conteos', prefijo: true },
-    ].filter(Boolean),
+      { nombre: 'Conteos', icono: 'ok', ruta: '/inventario/conteos', prefijo: true },
+    ] : [],
+  })
+  const rr = api.rolEn('rehab')
+  if (api.tieneModulo('inventario') || rr === 'admin' || rr === 'almacen') secciones.push({
+    id: 'recepcion', nombre: 'Recepción y acomodo', icono: 'recepcion', ruta: '/acomodo', hijos: [],
   })
   if (api.tieneModulo('rehab')) secciones.push({ id: 'rehab', nombre: 'Rehabilitados', icono: 'rehab', ruta: '/rehabilitados', hijos: [] })
   if (api.tieneModulo('refacciones')) secciones.push({
@@ -35,14 +37,14 @@ function armarMenu(user, pendientes, pendCatalogo) {
   if (api.tieneModulo('portal_ov')) secciones.push({ id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
   const admin = []
   if (user?.es_admin || api.esGerenteAlguno()) {
-    admin.push({ nombre: user?.es_admin ? 'Administración' : 'Registrar operador', icono: 'admin', ruta: '/admin', prefijo: true })
-    admin.push({ nombre: 'Cargas masivas', icono: 'cargas', ruta: '/cargas', prefijo: true })
+    admin.push({ nombre: 'Administración', icono: 'admin', ruta: '/admin', prefijo: true, tambien: ['/cargas'] })
   }
   return { secciones, admin, p }
 }
 
 function activo(it, pathname, search) {
   if (it.excluye && it.excluye.some(x => pathname.startsWith(x))) return false
+  if ((it.tambien || []).some(x => pathname.startsWith(x))) return true
   if (it.exacta) return pathname === it.ruta
   if (it.prefijo) return pathname.startsWith(typeof it.prefijo === 'string' ? it.prefijo : it.ruta.split('?')[0])
   return pathname === it.ruta || pathname.startsWith(it.ruta + '/')

@@ -285,7 +285,7 @@ function AltaManual({ toast, onListo, onVolver }) {
 }
 
 // ---------- por recibir ----------
-function PorRecibir({ toast, puedeRecibir }) {
+export function PorRecibir({ toast, puedeRecibir }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [id, setId] = useState(null)
@@ -665,12 +665,12 @@ export default function Rehab({ toast }) {
     ...(puedeSY ? [['cargar', 'Cargar relación']] : []),
     ...(puedeSY && sinSoc > 0 ? [['sinsoc', `Sin sociedad (${sinSoc})`]] : []),
     ...(puedeAud || puedeAlm ? [['validacion', 'Validación' + (pend ? ` (${pend})` : '')]] : []),
-    ...(rol === 'auditor' ? [] : [['recibir', puedeAlm ? 'Por recibir' : 'Envíos']]),
+    ...(rol === 'auditor' || puedeAlm ? [] : [['recibir', 'Envíos']]),   // el almacén recibe desde Recepción y acomodo
     ['inventario', 'Inventario'],
     ...(puedeAlm ? [['entregar', 'Por entregar' + (porEntregar ? ` (${porEntregar})` : '')]] : []),
     ...(admin || rol === 'auditor' ? [['bitacora', 'Bitácora']] : []),
   ]
-  const [t, setT] = useState(rol === 'auditor' ? 'validacion' : puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'recibir' : 'inventario')
+  const [t, setT] = useState(rol === 'auditor' ? 'validacion' : puedeSY && !puedeAlm ? 'cargar' : puedeAlm ? 'validacion' : 'inventario')
   return (
     <div className="contenedor inv-pag">
       <div className="titulo-pag">Rehabilitados <span className="chip chip-raiker">{admin ? 'Administrador' : nombreRol(rol)}</span></div>

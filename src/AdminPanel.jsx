@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import * as api from './api.js'
 import { Modal } from './compartido.jsx'
 import { MODULOS, ROLES, PERFILES, nombreRol } from './modulos.js'
+import Cargas from './Cargas.jsx'
 
 // Quien puede entrar a que, y con que rol (por modulo)
 function ChipsAcceso({ u }) {
@@ -411,8 +412,8 @@ function ModalAlmacenesUsuario({ usuario, onClose, toast }) {
   )
 }
 
-export default function AdminPanel({ toast, esAdmin }) {
-  const [tab, setTab] = useState('usuarios')
+export default function AdminPanel({ toast, esAdmin, tabInicial }) {
+  const [tab, setTab] = useState(tabInicial || (esAdmin ? 'usuarios' : 'operadores'))
   const [usuarios, setUsuarios] = useState(null)
   const [logs, setLogs] = useState(null)
   const [modalUsuario, setModalUsuario] = useState(undefined)
@@ -428,15 +429,20 @@ export default function AdminPanel({ toast, esAdmin }) {
     if (tab === 'logs' && !logs) cargarLogs()
   }, [tab])
 
-  // Un Gerente solo puede registrar operadores, sin ver listas
+  // Un Gerente registra operadores (sin ver listas) y hace cargas masivas
   if (!esAdmin) {
     return (
       <div className="contenedor">
-        <div className="titulo-pag">Registrar operador</div>
-        <div className="sub-pag">Como Gerente puedes dar de alta cuentas de Operador</div>
-        <div className="panel">
-          <button className="btn-principal" onClick={() => setModalUsuario(null)}>+ Registrar operador</button>
+        <div className="titulo-pag">Administración</div>
+        <div className="topbar-nav" style={{marginBottom:20}}>
+          <button className={'nav-btn' + (tab === 'operadores' ? ' activo' : '')} onClick={() => setTab('operadores')}>Registrar operador</button>
+          <button className={'nav-btn' + (tab === 'cargas' ? ' activo' : '')} onClick={() => setTab('cargas')}>Cargas masivas</button>
         </div>
+        {tab === 'cargas' ? <Cargas toast={toast} /> : (
+          <div className="panel">
+            <button className="btn-principal" onClick={() => setModalUsuario(null)}>+ Registrar operador</button>
+          </div>
+        )}
         {modalUsuario !== undefined && (
           <ModalUsuario usuarioActual={modalUsuario} esAdmin={esAdmin} toast={toast}
             onClose={() => setModalUsuario(undefined)}
@@ -448,16 +454,18 @@ export default function AdminPanel({ toast, esAdmin }) {
 
   return (
     <div className="contenedor">
-      <div className="titulo-pag">Administracion</div>
+      <div className="titulo-pag">Administración</div>
 
       <div className="topbar-nav" style={{marginBottom:20}}>
         <button className={'nav-btn' + (tab === 'usuarios' ? ' activo' : '')} onClick={() => setTab('usuarios')}>Usuarios</button>
         <button className={'nav-btn' + (tab === 'permisos' ? ' activo' : '')} onClick={() => setTab('permisos')}>Quién puede qué</button>
         <button className={'nav-btn' + (tab === 'almacenes' ? ' activo' : '')} onClick={() => setTab('almacenes')}>Almacenes de traspaso</button>
-        <button className={'nav-btn' + (tab === 'logs' ? ' activo' : '')} onClick={() => setTab('logs')}>Bitacora</button>
+        <button className={'nav-btn' + (tab === 'cargas' ? ' activo' : '')} onClick={() => setTab('cargas')}>Cargas masivas</button>
+        <button className={'nav-btn' + (tab === 'logs' ? ' activo' : '')} onClick={() => setTab('logs')}>Bitácora</button>
       </div>
 
       {tab === 'almacenes' && <PanelAlmacenes toast={toast} />}
+      {tab === 'cargas' && <Cargas toast={toast} />}
       {tab === 'permisos' && <PanelPermisos usuarios={usuarios} />}
 
       {tab === 'usuarios' && (
