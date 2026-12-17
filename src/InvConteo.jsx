@@ -68,7 +68,7 @@ function Capturar({ id, conteo, toast, onCambio }) {
   return (
     <div className="panel">
       <div className="panel-titulo">Contar ubicaciones</div>
-      {conteo.estatus === 'pausado' && <div className="ov-aviso ov-aviso--warn">El conteo esta en pausa. Un gestor debe reanudarlo para seguir capturando.</div>}
+      {conteo.estatus === 'pausado' && <div className="ov-aviso ov-aviso--warn">Conteo en pausa: un gestor debe reanudarlo para capturar.</div>}
       <form className="inv-fila" onSubmit={escaneo}>
         <input ref={scan} className="inp" autoFocus placeholder="Escanea o escribe la ubicacion" value={buscar} onChange={e => setBuscar(e.target.value)} />
         <button className="btn-principal" type="submit">Abrir</button>

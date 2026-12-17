@@ -290,7 +290,7 @@ function Admin({ toast }) {
     <>
       <div className="panel">
         <div className="panel-titulo">Existencias de Odoo</div>
-        <div className="sub-pag">Se leen de Odoo (solo lectura) y se actualizan solas. Usa el boton solo si necesitas el dato de este instante, por ejemplo justo antes de crear un conteo.</div>
+        <div className="sub-pag">Se leen de Odoo y se actualizan solas. Usa el botón solo si necesitas el dato de este instante, por ejemplo antes de crear un conteo.</div>
         <EstadoSync sync={sync} />
         {sync && sync.fecha && <div className="inv-datos"><div>Ultima sincronizacion: <b>{fh(sync.fecha)}</b> {sync.usuario === 'auto' ? '(automatica)' : 'por ' + sync.usuario}</div>
           <div>{nf(sync.quants)} existencias en {nf(sync.ubicaciones)} ubicaciones</div>
@@ -299,7 +299,7 @@ function Admin({ toast }) {
       </div>
       <div className="panel">
         <div className="panel-titulo">Plano de ubicaciones</div>
-        <div className="sub-pag">Sube el CSV del plano (codigo, bodega, rack, lado, tramo, nivel, zona, capacidad, x, y, ancho, alto, tipo). Reemplaza el plano actual; los conteos ya hechos no cambian.</div>
+        <div className="sub-pag">Sube el CSV del plano (codigo, bodega, rack, lado, tramo, nivel, zona, capacidad, x, y, ancho, alto, tipo). Reemplaza el plano actual; no cambia los conteos hechos.</div>
         <label className="btn-sec inv-archivo">{ocupado === 'plano' ? 'Importando...' : 'Elegir CSV del plano'}<input type="file" accept=".csv,text/csv" onChange={plano} hidden /></label>
         {res && <div className="sub-pag" style={{ marginTop: 10 }}>Se importaron {res.ubicaciones} ubicaciones.</div>}
       </div>
