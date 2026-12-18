@@ -1,12 +1,14 @@
 // Servicio y Garantía para Compras: cuántas veces se atendió cada producto, qué refacciones se usaron, 80/20 y errores de captura contra los catálogos.
 import { useEffect, useState } from 'react'
 import * as api from './api'
-import SygFicha from './SygFicha'
+import SygFicha, { Buscador } from './SygFicha'
+import { CurvaConcentracion, Cuadrante, MesesApilados, Calor } from './SygGraficas'
+import './syg.css'
 import CsvBtn from './CsvBtn'
 import { Kpi, Ranking, Columnas, TarjetaGrafica, Estado, nf } from './graficas'
 import { fechaHora } from './util'
 
-const TABS = [['resumen', 'Resumen'], ['ficha', 'Buscar producto'], ['equipos', 'Productos 80/20'], ['refacciones', 'Refacciones 80/20'], ['pendientes', 'Pendientes'], ['captura', 'Errores de captura']]
+const TABS = [['resumen', 'Panorama'], ['equipos', 'Productos'], ['refacciones', 'Refacciones'], ['pendientes', 'Seguimiento'], ['captura', 'Calidad de captura']]
 const pct = (v) => (v == null ? '-' : `${nf(v * 100, 1)} %`)
 const peso = (v) => (v == null ? '-' : '$' + nf(v, 0))
 const Clase = ({ c }) => <span className={'chip' + (c === 'A' ? ' chip-ok' : '')} title={c === 'A' ? 'Dentro del 80 % de la incidencia' : c === 'B' ? 'Del 80 al 95 %' : 'Último 5 %'}>{c}</span>
@@ -25,27 +27,34 @@ function Carga({ estado, alCargar, toast, puedeCargar }) {
   }
   const cal = (res && res.calidad) || (estado && estado.calidad)
   const NOM = { filas_sin_id_o_totales_descartadas: 'Renglones de total, vacíos o notas (descartados)', renglones_duplicados_descartados: 'Renglones duplicados (descartados)',
-    renglones_de_servicio_fuera_del_reporte: 'Renglones de mano de obra (su "Cantidad" va en pesos; fuera del conteo de piezas)', insumos_de_taller_reclasificados_a_consumible: 'Thinner, pintura, aceite, etc. clasificados como refacción (pasados a consumibles)',
+    renglones_de_servicio_guardados_aparte: 'Renglones de mano de obra (su "Cantidad" va en pesos): se muestran como servicio, no como piezas', insumos_de_taller_reclasificados_a_consumible: 'Thinner, pintura, aceite, etc. clasificados como refacción (pasados a consumibles)',
     servicios_o_genericos_que_no_son_refaccion: 'Servicios o genéricos (material de consumo, capacitación) clasificados como refacción', piezas_invalidas_tomadas_como_1: 'Equipos recibidos con un folio, fracción o texto en vez de número (tomados como 1)',
     or_sin_tipo_de_problema: 'ORs sin tipo de problema', or_sin_equipo: 'ORs sin equipo', renglones_sin_importe: 'Renglones de refacción sin importe', renglones_sin_cantidad_tomados_como_1: 'Renglones sin cantidad (tomados como 1)',
     cantidades_atipicas_mayores_a_100: 'Refacciones con cantidad mayor a 100 (revisar)', codigos_con_varias_descripciones: 'Códigos con más de una descripción (se usa la más frecuente)', renglones_cantidad_cero_o_negativa: 'Renglones con cantidad cero o negativa (tomados como 1)' }
   return (
-    <div className="panel">
-      <div className="panel-titulo">Base de ORs de Servicio y Garantía</div>
-      {estado && estado.cargada
-        ? <p className="an-nota">Cargada: <b>{estado.archivo}</b> · {nf(estado.ors)} ORs · {nf(estado.filas)} renglones · por {estado.por} el {fechaHora(estado.en)}</p>
-        : <p className="an-nota">Aún no se carga la base. Sube el Excel exportado (hoja "ors").</p>}
-      {puedeCargar
-        ? <label className="btn-principal" style={{ display: 'inline-block', cursor: 'pointer', marginTop: 8, padding: '8px 16px' }}>{subiendo ? 'Cargando…' : 'Cargar Excel'}<input type="file" accept=".xlsx" hidden disabled={subiendo} onChange={subir} /></label>
-        : <p className="an-nota">Solo un gerente o el administrador carga la base.</p>}
+    <>
+      <div className="sg-base">
+        {estado && estado.cargada
+          ? <span title={estado.archivo}><b>{nf(estado.ors)}</b> ORs · base del {fechaHora(estado.en)}</span>
+          : <span>Aún no se carga la base (Excel, hoja "ors")</span>}
+        {puedeCargar
+          ? <label className="btn-sec">{subiendo ? 'Cargando…' : estado && estado.cargada ? 'Actualizar base' : 'Cargar Excel'}<input type="file" accept=".xlsx" hidden disabled={subiendo} onChange={subir} /></label>
+          : <span>Solo un gerente o el administrador carga la base</span>}
+      </div>
       {cal && cal.conteos && Object.keys(cal.conteos).length > 0 && (
-        <details style={{ marginTop: 10 }}><summary>Lo que se corrigió o marcó al cargar</summary>
+        <details style={{ flexBasis: '100%' }}><summary className="an-nota" style={{ cursor: 'pointer' }}>Lo que se corrigió o marcó al cargar la base</summary>
           <table className="tabla"><thead><tr><th>Corrección</th><th>Renglones</th><th>Ejemplos</th></tr></thead>
             <tbody>{Object.entries(cal.conteos).filter(([, n]) => n > 0).map(([k, n]) => <tr key={k}><td>{NOM[k] || k}</td><td>{nf(n)}</td><td className="an-nota">{((cal.ejemplos || {})[k] || []).join(' · ')}</td></tr>)}</tbody></table>
         </details>)}
-    </div>
+    </>
   )
 }
+
+const hoyISO = (dd = 0) => { const d = new Date(); d.setDate(d.getDate() - dd); return d.toISOString().slice(0, 10) }
+const PERIODOS = [['6 meses', () => ({ desde: hoyISO(182), hasta: '' })], ['12 meses', () => ({ desde: hoyISO(365), hasta: '' })], ['Este año', () => ({ desde: `${new Date().getFullYear()}-01-01`, hasta: '' })], ['Todo', () => ({ desde: '2000-01-01', hasta: '' })]]
+const PERFILES = [['Falla de fábrica recurrente', 'rojo', '⚠'], ['Reparación lenta', '', '⏱'], ['Al alza', '', '↗'], ['Con ORs abiertas', '', '•']]
+
+const Seccion = ({ n, titulo, sub }) => <div className="sg-sec"><span>{n}</span><h3>{titulo}</h3>{sub && <small>{sub}</small>}</div>
 
 export default function SygCompras({ toast }) {
   const [tab, setTab] = useState('resumen')
@@ -55,6 +64,10 @@ export default function SygCompras({ toast }) {
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
   const [val, setVal] = useState(null)
+  const [sku, setSku] = useState('')
+  const [perfil, setPerfil] = useState('')
+  const [limEq, setLimEq] = useState(25)
+  const [limPend, setLimPend] = useState(25)
   const puedeCargar = ['admin', 'gerente'].includes(api.rolEn('compras_syg'))
 
   const leerEstado = () => api.sygEstado().then(setEstado).catch(e => setError(e.message))
@@ -68,150 +81,184 @@ export default function SygCompras({ toast }) {
   }, [estado && estado.id, estado && estado.en, f.desde, f.hasta, f.area, f.problema, f.fallas])
   useEffect(() => { setVal(null) }, [estado && estado.en])
   useEffect(() => { if (tab === 'captura' && estado && estado.cargada && !val) api.sygValidacion().then(setVal).catch(e => setVal({ error: e.message })) }, [tab, estado, val])
-  const [sku, setSku] = useState('')
-  const abrirEquipo = (x) => { setSku(x); setTab('ficha') }
+  const abrirEquipo = (x) => { setSku(x); setTab('ficha'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const k = r && r.kpis
-  const [perfil, setPerfil] = useState('')
   const cuenta = (t) => (r ? r.equipos.filter(e => e.perfil.includes(t)).length : 0)
-  const nRec = cuenta('Falla de fábrica recurrente'), nLento = cuenta('Reparación lenta'), nAlza = cuenta('Al alza')
+  const verPerfil = (t) => { setPerfil(t); setTab('equipos') }
+  const tabs = [...TABS.slice(0, 4), ['ficha', sku ? `Ficha · ${sku}` : 'Ficha de producto'], TABS[4]]
+  const conFiltros = ['resumen', 'equipos', 'refacciones', 'pendientes'].includes(tab)
+  const periodoActivo = PERIODOS.findIndex(([, g]) => { const p = g(); return p.desde === f.desde && !f.hasta })
+  const promMes = r && r.por_mes.length ? Math.round(k.ors / r.por_mes.length) : 0
+  const xyz = r ? ['X', 'Y', 'Z'].map(l => [l, r.refacciones.filter(x => x.xyz === l).length]) : []
 
   return (
-    <div className="contenedor">
-      <Carga estado={estado} alCargar={() => { setR(null); leerEstado() }} toast={toast} puedeCargar={puedeCargar} />
+    <div className="contenedor sg">
+      <div className="sg-head">
+        <Buscador onElegir={abrirEquipo} />
+        <Carga estado={estado} alCargar={() => { setR(null); leerEstado() }} toast={toast} puedeCargar={puedeCargar} />
+      </div>
+
       {estado && estado.cargada && (
         <>
-          <div className="panel">
-            {tab !== 'ficha' && tab !== 'captura' && <form className="cg-barra" onSubmit={e => e.preventDefault()} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+          <nav className="sg-tabs" aria-label="Secciones del reporte">{tabs.map(([id, t]) => <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{t}</button>)}</nav>
+
+          {conFiltros && (
+            <form className="sg-filtros" onSubmit={e => e.preventDefault()}>
+              <div className="sg-seg" role="group" aria-label="Periodo">{PERIODOS.map(([t, g], i) => <button key={t} type="button" className={periodoActivo === i ? 'on' : ''} onClick={() => setF({ ...f, ...g() })}>{t}</button>)}</div>
               <label>Desde <input className="inp" type="date" value={f.desde} onChange={e => setF({ ...f, desde: e.target.value })} /></label>
               <label>Hasta <input className="inp" type="date" value={f.hasta} onChange={e => setF({ ...f, hasta: e.target.value })} /></label>
-              <select className="inp" style={{ width: 'auto' }} value={f.area} onChange={e => setF({ ...f, area: e.target.value })}><option value="">Todas las áreas</option>{(r ? r.areas : []).map(a => <option key={a}>{a}</option>)}</select>
-              <select className="inp" style={{ width: 'auto' }} value={f.problema} disabled={f.fallas} onChange={e => setF({ ...f, problema: e.target.value })}><option value="">Todos los tipos de problema</option>{(r ? r.problemas : []).map(a => <option key={a}>{a}</option>)}</select>
-              <label title="Excluye rehabilitación, ensamble, devoluciones, atención en sitio, etc.: solo lo que fue una falla del producto"><input type="checkbox" checked={f.fallas} onChange={e => setF({ ...f, fallas: e.target.checked })} /> Solo fallas del producto</label>
-            </form>}
-            <div className="seg-ctl" style={{ marginTop: tab === 'ficha' || tab === 'captura' ? 0 : 12, display: 'flex', flexWrap: 'wrap', gap: 4, position: 'sticky', top: 0, zIndex: 5 }}>{TABS.map(([id, t]) => <button key={id} type="button" style={{ padding: '6px 14px' }} className={tab === id ? 'activo' : ''} onClick={() => setTab(id)}>{t}</button>)}</div>
-          </div>
-          {tab === 'ficha' && <SygFicha sku={sku} toast={toast} />}
-          {tab !== 'ficha' && <Estado cargando={cargando && !r} error={error} vacio={r && r.vacio}>
-            {r && !r.vacio && tab === 'resumen' && (
-              <>
-                <div className="panel">
-                  <div className="panel-titulo">Lo que dice la base · {r.periodo.desde} a {r.periodo.hasta}</div>
-                  <p style={{ fontSize: 15, lineHeight: 1.5, margin: '4px 0 10px' }}>
-                    Se recibieron <b>{nf(k.ors)} órdenes</b> ({nf(k.cerradas)} cerradas, {nf(k.abiertas)} abiertas, {nf(k.canceladas)} canceladas). La mitad se cierra en <b>{nf(k.dias_mediana)} días</b> o menos y 9 de cada 10 en {nf(k.dias_p90)}; solo {pct(k.pct_cerradas_30d)} cierra dentro de 30 días.{' '}
-                    <b>{pct(k.pct_defecto)}</b> de las atenciones fueron defecto de fábrica. <b>{nf(r.equipos_80)} de {nf(k.equipos_distintos)} productos</b> concentran el 80 % de las atenciones.
-                  </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {k.abiertas_mas_90d > 0 && <button type="button" className="chip" onClick={() => setTab('pendientes')}>⚠ {nf(k.abiertas_mas_90d)} ORs llevan más de 90 días abiertas</button>}
-                    {nRec > 0 && <button type="button" className="chip" onClick={() => { setPerfil('Falla de fábrica recurrente'); setTab('equipos') }}>⚠ {nf(nRec)} productos con falla de fábrica recurrente</button>}
-                    {nLento > 0 && <button type="button" className="chip" onClick={() => { setPerfil('Reparación lenta'); setTab('equipos') }}>⏱ {nf(nLento)} productos con reparación lenta</button>}
-                    {nAlza > 0 && <button type="button" className="chip" onClick={() => { setPerfil('Al alza'); setTab('equipos') }}>↗ {nf(nAlza)} productos al alza</button>}
+              <label>Área <select className="inp" value={f.area} onChange={e => setF({ ...f, area: e.target.value })}><option value="">Todas</option>{(r ? r.areas : []).map(a => <option key={a}>{a}</option>)}</select></label>
+              <label>Tipo de problema <select className="inp" value={f.problema} disabled={f.fallas} onChange={e => setF({ ...f, problema: e.target.value })}><option value="">Todos</option>{(r ? r.problemas : []).map(a => <option key={a}>{a}</option>)}</select></label>
+              <label style={{ flexDirection: 'row', alignItems: 'center', gap: 6, color: 'var(--ink)', paddingBottom: 8 }} title="Excluye rehabilitación, ensamble, devoluciones, atención en sitio, etc.: solo lo que fue una falla del producto"><input type="checkbox" checked={f.fallas} onChange={e => setF({ ...f, fallas: e.target.checked })} /> Solo fallas del producto</label>
+              {cargando && <span className="an-nota">Actualizando…</span>}
+            </form>)}
+
+          {tab === 'ficha' && <SygFicha sku={sku} populares={r ? r.equipos.slice(0, 8) : []} onElegir={abrirEquipo} />}
+
+          {conFiltros && (
+            <Estado cargando={cargando && !r} error={error} vacio={r && r.vacio}>
+              {r && !r.vacio && tab === 'resumen' && (
+                <>
+                  <div className="sg-hero">
+                    <div className="panel-titulo" style={{ marginBottom: 6 }}>Lo que dice la base · {r.periodo.desde} a {r.periodo.hasta}</div>
+                    <p>
+                      Se recibieron <b>{nf(k.ors)} órdenes</b> ({nf(k.cerradas)} cerradas, {nf(k.abiertas)} abiertas, {nf(k.canceladas)} canceladas). La mitad se cierra en <b>{nf(k.dias_mediana)} días</b> o menos y 9 de cada 10 en {nf(k.dias_p90)}; solo {pct(k.pct_cerradas_30d)} cierra dentro de 30 días.{' '}
+                      <b>{pct(k.pct_defecto)}</b> de las atenciones fueron defecto de fábrica y <b>{nf(r.equipos_80)} de {nf(k.equipos_distintos)} productos</b> concentran el 80 % de las atenciones.
+                    </p>
+                    <div className="sg-chips">
+                      {k.abiertas_mas_90d > 0 && <button type="button" className="sg-alerta rojo" onClick={() => setTab('pendientes')}>⚠ {nf(k.abiertas_mas_90d)} ORs llevan más de 90 días abiertas</button>}
+                      {PERFILES.slice(0, 3).map(([t, c, ic]) => cuenta(t) > 0 && <button key={t} type="button" className={'sg-alerta ' + c} onClick={() => verPerfil(t)}>{ic} {nf(cuenta(t))} productos: {t.toLowerCase()}</button>)}
+                    </div>
                   </div>
-                </div>
 
-                <h3 className="panel-titulo" style={{ margin: '18px 4px 4px' }}>1 · ¿Cuánto trabajo entra?</h3>
-                <div className="an-kpis">
-                  <Kpi titulo="Órdenes recibidas" valor={nf(k.ors)} nota={`${nf(k.canceladas)} canceladas · ${nf(k.ors - k.canceladas)} atenciones`} heroe />
-                  <Kpi titulo="Productos distintos atendidos" valor={nf(k.equipos_distintos)} nota={k.ors_sin_equipo ? `${k.ors_sin_equipo} ORs sin equipo capturado no se cuentan` : 'todas las ORs traen equipo'} />
-                </div>
-                <div className="an-grid">
-                  <TarjetaGrafica ancho="3" titulo="Órdenes por mes" sub="Por fecha de creación" csv="syg_ordenes_por_mes" tabla={{ cols: ['Mes', 'Cerradas', 'Abiertas', 'Canceladas'], filas: r.por_mes.map(m => [m.mes, m.cerrado, m.abierto, m.cancelado]) }}>
-                    <Columnas datos={r.por_mes.map(m => ({ etq: m.mes.slice(2), valor: m.cerrado + m.abierto + m.cancelado }))} />
-                  </TarjetaGrafica>
-                </div>
+                  <Seccion n="1" titulo="¿Cuánto trabajo entra?" sub={`unas ${nf(promMes)} órdenes al mes`} />
+                  <div className="sg-grid">
+                    <div className="sg-c2"><TarjetaGrafica titulo="Órdenes por mes" sub="Por fecha de creación y estatus actual" csv="syg_ordenes_por_mes" tabla={{ cols: ['Mes', 'Cerradas', 'Abiertas', 'Canceladas'], filas: r.por_mes.map(m => [m.mes, m.cerrado, m.abierto, m.cancelado]) }}><MesesApilados meses={r.por_mes} /></TarjetaGrafica></div>
+                    <TarjetaGrafica titulo={`${r.causas[0].problema.charAt(0) + r.causas[0].problema.slice(1).toLowerCase()}: ${pct(r.causas[0].pct)} de las órdenes`} sub="Motivo de la atención (tipo de problema capturado)" csv="syg_motivos" tabla={{ cols: ['Motivo', 'ORs', '% del total'], filas: r.causas.map(c => [c.problema, c.ors, nf(c.pct * 100, 1)]) }}>
+                      <Ranking filas={r.causas.slice(0, 8).map(c => ({ nombre: c.problema, valor: c.ors, nota: pct(c.pct) }))} unidad="ORs" />
+                    </TarjetaGrafica>
+                  </div>
 
-                <h3 className="panel-titulo" style={{ margin: '18px 4px 4px' }}>2 · ¿Qué tan rápido las resolvemos?</h3>
-                <div className="an-kpis">
-                  <Kpi titulo="Tasa de cierre" valor={pct(k.tasa_cierre)} nota="cerradas / (total - canceladas)" heroe />
-                  <Kpi titulo="Mediana de días" valor={nf(k.dias_mediana)} nota={`promedio ${k.dias_prom == null ? '-' : nf(k.dias_prom, 1)} (lo jalan pocas ORs muy largas)`} />
-                  <Kpi titulo="9 de cada 10 en" valor={nf(k.dias_p90)} unidad="días" nota="el 10 % más lento tarda más que esto" />
-                  <Kpi titulo="Cerradas en 30 días o menos" valor={pct(k.pct_cerradas_30d)} nota="de las ORs cerradas" />
-                  <Kpi titulo="Abiertas más de 90 días" valor={nf(k.abiertas_mas_90d)} nota="ver pestaña Pendientes" />
-                </div>
-                <div className="an-grid">
-                  <TarjetaGrafica ancho="3" titulo="Días promedio de cierre por mes de creación" sub="Solo ORs ya cerradas: los meses recientes se ven más rápidos porque las lentas siguen abiertas" csv="syg_dias_de_cierre_por_mes" tabla={{ cols: ['Mes', 'Días promedio'], filas: r.por_mes.map(m => [m.mes, m.dias_prom == null ? '' : m.dias_prom]) }}>
-                    <Columnas datos={r.por_mes.filter(m => m.dias_prom != null).map(m => ({ etq: m.mes.slice(2), valor: m.dias_prom }))} />
-                  </TarjetaGrafica>
-                </div>
+                  <Seccion n="2" titulo="¿Qué tan rápido las resolvemos?" />
+                  <div className="sg-kpis">
+                    <Kpi titulo="Tasa de cierre" valor={pct(k.tasa_cierre)} nota="cerradas / (total - canceladas)" heroe />
+                    <Kpi titulo="Mediana de días" valor={nf(k.dias_mediana)} nota={`promedio ${k.dias_prom == null ? '-' : nf(k.dias_prom, 1)}: lo jalan pocas ORs muy largas`} />
+                    <Kpi titulo="9 de cada 10 en" valor={nf(k.dias_p90)} unidad="días" nota="el 10 % más lento tarda más" />
+                    <Kpi titulo="Cerradas en 30 días o menos" valor={pct(k.pct_cerradas_30d)} nota="de las ORs cerradas" />
+                    <Kpi titulo="Abiertas más de 90 días" valor={nf(k.abiertas_mas_90d)} nota="ver Seguimiento" />
+                  </div>
+                  <div className="sg-grid dos">
+                    <TarjetaGrafica titulo="Cuánto tardan en cerrarse" sub="ORs cerradas por rango de días" csv="syg_tiempos_de_cierre" tabla={{ cols: ['Rango (días)', 'ORs'], filas: r.histograma_dias.map(h => [h.rango, h.ors]) }}>
+                      <Columnas datos={r.histograma_dias.map(h => ({ etq: h.rango, valor: h.ors }))} />
+                    </TarjetaGrafica>
+                    <div><TarjetaGrafica titulo="Días promedio de cierre por mes" sub="Solo ORs cerradas: los meses recientes se ven rápidos porque las lentas siguen abiertas" csv="syg_dias_de_cierre_por_mes" tabla={{ cols: ['Mes', 'Días promedio'], filas: r.por_mes.map(m => [m.mes, m.dias_prom ?? '']) }}>
+                      <Columnas datos={r.por_mes.filter(m => m.dias_prom != null).map(m => ({ etq: m.mes.slice(2), valor: m.dias_prom }))} />
+                    </TarjetaGrafica></div>
+                  </div>
 
-                <h3 className="panel-titulo" style={{ margin: '18px 4px 4px' }}>3 · ¿Qué falla y en qué productos?</h3>
-                <p className="an-nota" style={{ margin: '0 4px' }}>El % de defecto de fábrica se mide sobre las ORs atendidas. La tasa de falla por unidades vendidas no se puede calcular: esta base no trae ventas ni unidades en campo.</p>
-                <div className="an-grid">
-                  <TarjetaGrafica titulo="Motivo de la atención" sub="Tipo de problema capturado en la OR" csv="syg_motivos" tabla={{ cols: ['Motivo', 'ORs', '% del total'], filas: r.causas.map(c => [c.problema, c.ors, nf(c.pct * 100, 1)]) }}>
-                    <Ranking filas={r.causas.slice(0, 8).map(c => ({ nombre: c.problema, valor: c.ors, nota: pct(c.pct) }))} unidad="ORs" />
-                  </TarjetaGrafica>
-                  <TarjetaGrafica titulo="Productos con más atenciones" sub="Clic para abrir su ficha" csv="syg_top_productos" tabla={{ cols: ['Producto', 'Atenciones', '% defecto de fábrica', 'Días de cierre'], filas: r.equipos.slice(0, 10).map(e => [e.equipo, e.atenciones, nf(e.pct_defecto * 100, 1), e.dias_prom ?? '']) }}>
-                    <Ranking filas={r.equipos.slice(0, 10).map(e => ({ nombre: e.equipo, valor: e.atenciones, nota: pct(e.pct_defecto) + ' fábrica' }))} unidad="ORs" onClick={x => abrirEquipo(x.nombre)} />
-                  </TarjetaGrafica>
-                </div>
+                  <Seccion n="3" titulo="¿Dónde se concentra el problema?" sub="la tasa por unidades vendidas no se puede calcular: la base no trae ventas" />
+                  <div className="sg-grid">
+                    <TarjetaGrafica titulo={`${pct(r.equipos_pct_80)} de los productos hacen el 80 % de las atenciones`} sub="Curva de concentración (80/20)">
+                      <CurvaConcentracion curva={r.curva_equipos} n80={r.equipos_80} />
+                    </TarjetaGrafica>
+                    <div className="sg-c2"><TarjetaGrafica titulo="¿Qué productos atender primero?" sub="Volumen de atenciones contra % de defecto de fábrica">
+                      <Cuadrante equipos={r.equipos} onClick={abrirEquipo} />
+                    </TarjetaGrafica></div>
+                    <div className="sg-c2"><TarjetaGrafica titulo="Los 12 productos con más atenciones, mes a mes" sub="Más oscuro = más órdenes · clic en el nombre para abrir su ficha" csv="syg_top12_por_mes" tabla={{ cols: ['Producto', ...r.meses_tendencia], filas: r.equipos.slice(0, 12).map(e => [e.equipo, ...e.tendencia]) }}>
+                      <Calor cols={r.meses_tendencia} filas={r.equipos.slice(0, 12).map(e => ({ nombre: e.equipo, titulo: e.nombre, valores: e.tendencia }))} onClick={abrirEquipo} />
+                    </TarjetaGrafica></div>
+                    <TarjetaGrafica titulo="Productos con más atenciones" sub="Clic para abrir su ficha" csv="syg_top_productos" tabla={{ cols: ['Producto', 'Atenciones', '% defecto de fábrica', 'Días de cierre'], filas: r.equipos.slice(0, 10).map(e => [e.equipo, e.atenciones, nf(e.pct_defecto * 100, 1), e.dias_prom ?? '']) }}>
+                      <Ranking filas={r.equipos.slice(0, 10).map(e => ({ nombre: e.equipo, valor: e.atenciones, nota: pct(e.pct_defecto) + ' fábrica' }))} unidad="ORs" onClick={x => abrirEquipo(x.nombre)} />
+                    </TarjetaGrafica>
+                  </div>
 
-                <h3 className="panel-titulo" style={{ margin: '18px 4px 4px' }}>4 · ¿Qué necesita Compras?</h3>
-                <div className="an-kpis">
-                  <Kpi titulo="Refacciones usadas" valor={nf(k.refacciones_unidades)} unidad="piezas" nota={`${nf(k.refacciones_distintas)} códigos · ${peso(k.refacciones_importe)} sin IVA`} heroe />
-                  <Kpi titulo="Códigos que hacen el 80 %" valor={nf(r.refacciones_80)} nota={`de ${nf(r.refacciones_total)} códigos distintos`} />
-                </div>
-                <div className="an-grid">
-                  <TarjetaGrafica titulo="Refacciones más usadas" sub="Piezas en el periodo" csv="syg_top_refacciones" tabla={{ cols: ['Refacción', 'Descripción', 'Piezas', 'Importe'], filas: r.refacciones.slice(0, 10).map(x => [x.item, x.descripcion, x.unidades, x.importe]) }}>
-                    <Ranking filas={r.refacciones.slice(0, 10).map(x => ({ nombre: x.item, valor: x.unidades, nota: x.descripcion }))} unidad="pzas" />
-                  </TarjetaGrafica>
-                </div>
-                {r.consumibles.length > 0 && <div className="panel"><div className="panel-titulo">Consumibles e insumos de taller (aceite, anticongelante, pintura…) <CsvBtn nombre="syg_consumibles" cols={['Código', 'Descripción', 'Cantidad', 'ORs', 'Importe']} filas={r.consumibles.map(c => [c.item, c.descripcion, c.unidades, c.ors, c.importe])} /></div>
-                  <table className="tabla"><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>ORs</th><th>Importe</th></tr></thead><tbody>{r.consumibles.map(c => <tr key={c.item}><td className="cg-mono">{c.item}</td><td>{c.descripcion}</td><td>{nf(c.unidades, 1)}</td><td>{nf(c.ors)}</td><td>{peso(c.importe)}</td></tr>)}</tbody></table></div>}
-              </>
-            )}
+                  <Seccion n="4" titulo="¿Qué necesita Compras?" />
+                  <div className="sg-kpis">
+                    <Kpi titulo="Refacciones usadas" valor={nf(k.refacciones_unidades)} unidad="piezas" nota={`${nf(k.refacciones_distintas)} códigos · ${peso(k.refacciones_importe)} sin IVA`} heroe />
+                    <Kpi titulo="Códigos que hacen el 80 %" valor={nf(r.refacciones_80)} nota={`de ${nf(r.refacciones_total)} códigos distintos`} />
+                  </div>
+                  <div className="sg-grid">
+                    <div className="sg-c2"><TarjetaGrafica titulo="Refacciones más usadas" sub="Piezas en el periodo" csv="syg_top_refacciones" tabla={{ cols: ['Refacción', 'Descripción', 'Piezas', 'Importe'], filas: r.refacciones.slice(0, 10).map(x => [x.item, x.descripcion, x.unidades, x.importe]) }}>
+                      <Ranking filas={r.refacciones.slice(0, 10).map(x => ({ nombre: x.item, valor: x.unidades, nota: x.descripcion }))} unidad="pzas" />
+                    </TarjetaGrafica></div>
+                    <TarjetaGrafica titulo={`${nf(r.refacciones_80)} códigos hacen el 80 % de las piezas`} sub="Curva de concentración de refacciones">
+                      <CurvaConcentracion curva={r.curva_refacciones} n80={r.refacciones_80} unidadX="refacciones" unidadY="piezas" />
+                    </TarjetaGrafica>
+                  </div>
+                  {r.consumibles.length > 0 && <div className="panel"><div className="panel-titulo">Consumibles e insumos de taller (aceite, anticongelante, pintura…) <CsvBtn nombre="syg_consumibles" cols={['Código', 'Descripción', 'Cantidad', 'ORs', 'Importe']} filas={r.consumibles.map(c => [c.item, c.descripcion, c.unidades, c.ors, c.importe])} /></div>
+                    <table className="tabla"><thead><tr><th>Código</th><th>Descripción</th><th>Cantidad</th><th>ORs</th><th>Importe</th></tr></thead><tbody>{r.consumibles.map(c => <tr key={c.item}><td className="cg-mono">{c.item}</td><td>{c.descripcion}</td><td>{nf(c.unidades, 1)}</td><td>{nf(c.ors)}</td><td>{peso(c.importe)}</td></tr>)}</tbody></table></div>}
+                </>
+              )}
 
-            {r && !r.vacio && tab === 'equipos' && (
-              <div className="panel">
-                <div className="panel-titulo">Productos por número de atenciones · {nf(r.equipos_80)} de {nf(r.equipos_total)} ({pct(r.equipos_pct_80)}) concentran el 80 %</div>
-                <p className="an-nota">Una atención = una OR no cancelada del producto. Clase A = el 80 % de las atenciones. Clic en un producto para ver qué refacciones se usaron.</p>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <select className="inp" style={{ width: 'auto' }} value={perfil} onChange={e => setPerfil(e.target.value)}><option value="">Todos los perfiles</option>{['Falla de fábrica recurrente', 'Reparación lenta', 'Al alza', 'Con ORs abiertas'].map(p => <option key={p}>{p}</option>)}</select>
-                  <button className="btn-mini" onClick={() => api.sygExportar('equipos', f)}>Descargar CSV completo</button>
-                </div>
-                <p className="an-nota"><b>Falla de fábrica recurrente</b>: clase A y 50 % o más de sus ORs son defecto de fábrica · <b>Reparación lenta</b>: 5+ atenciones y días de cierre 1.5 veces el promedio general · <b>Al alza</b>: 5+ ORs en los últimos 3 meses y 1.5 veces las 3 anteriores · <b>Con ORs abiertas</b>: 3 o más abiertas.</p>
-                <table className="tabla">
-                  <thead><tr><th>Producto</th><th>Atenciones</th><th>% / acum.</th><th>Clase</th><th>% defecto de fábrica</th><th>Días de cierre</th><th>Refacciones (pzas)</th><th>Por atención</th><th>Refacción principal</th><th>Últimos 6 meses</th><th>Perfil</th></tr></thead>
-                  <tbody>{r.equipos.filter(e => !perfil || e.perfil.includes(perfil)).map(e => (
-                    <tr key={e.equipo} className="an-clic" onClick={() => abrirEquipo(e.equipo)}>
-                      <td><b>{e.equipo}</b><div className="an-nota">{e.nombre}</div></td><td>{nf(e.atenciones)}</td><td>{pct(e.pct)} / {pct(e.acum)}</td><td><Clase c={e.clase} /></td><td>{pct(e.pct_defecto)}</td>
-                      <td>{e.dias_prom == null ? '-' : nf(e.dias_prom, 1)}</td><td>{nf(e.refacciones_unidades)}</td><td>{nf(e.refacciones_por_atencion, 1)}</td><td className="cg-mono">{e.refaccion_principal || '-'}</td><td><Tend v={e.tendencia} /></td><td>{e.perfil.map(t => <span key={t} className="chip" style={{ marginRight: 4 }}>{t}</span>)}</td></tr>))}</tbody>
-                </table>
-              </div>
-            )}
-
-            {r && !r.vacio && tab === 'refacciones' && (
-              <>
+              {r && !r.vacio && tab === 'equipos' && (
                 <div className="panel">
-                  <div className="panel-titulo">Refacciones principales de los {nf(r.equipos_80)} productos del 80 % <CsvBtn nombre="syg_refacciones_productos_A" cols={['Refacción', 'Descripción', 'Piezas', 'ORs', 'Importe', 'Clase', 'Productos']} filas={r.refacciones_de_equipos_a.map(x => [x.item, x.descripcion, x.unidades, x.ors, x.importe, x.clase, x.equipos])} /></div>
-                  <p className="an-nota">Lo que más se consume al atender los productos con más incidencia: es lo que conviene tener disponible primero.</p>
-                  <table className="tabla"><thead><tr><th>Refacción</th><th>Descripción</th><th>Piezas</th><th>ORs</th><th>Importe</th><th>% / acum.</th><th>Clase</th><th>Productos</th></tr></thead>
-                    <tbody>{r.refacciones_de_equipos_a.slice(0, 40).map(x => <tr key={x.item}><td className="cg-mono">{x.item}</td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{peso(x.importe)}</td><td>{pct(x.pct)} / {pct(x.acum)}</td><td><Clase c={x.clase} /></td><td>{x.equipos}</td></tr>)}</tbody></table>
+                  <div className="panel-titulo">Productos por número de atenciones · {nf(r.equipos_80)} de {nf(r.equipos_total)} ({pct(r.equipos_pct_80)}) concentran el 80 %</div>
+                  <p className="an-nota">Una atención = una OR no cancelada del producto. Clase A = el 80 % de las atenciones. Clic en un producto para abrir su ficha.</p>
+                  <div className="sg-chips" style={{ margin: '8px 0' }}>
+                    <button type="button" className="sg-alerta" style={{ background: !perfil ? 'var(--primary)' : '', color: !perfil ? '#fff' : '' }} onClick={() => setPerfil('')}>Todos ({nf(r.equipos.length)})</button>
+                    {PERFILES.map(([t, c, ic]) => <button key={t} type="button" className={'sg-alerta ' + c} style={perfil === t ? { outline: '2px solid var(--ink)' } : null} onClick={() => setPerfil(perfil === t ? '' : t)}>{ic} {t} ({nf(cuenta(t))})</button>)}
+                    <button className="btn-mini" onClick={() => api.sygExportar('equipos', f)}>Descargar CSV completo</button>
+                  </div>
+                  <details><summary className="an-nota" style={{ cursor: 'pointer' }}>¿Cómo se asigna cada perfil?</summary>
+                    <p className="an-nota"><b>Falla de fábrica recurrente</b>: clase A y 50 % o más de sus ORs son defecto de fábrica · <b>Reparación lenta</b>: 5+ atenciones y días de cierre 1.5 veces el promedio general · <b>Al alza</b>: 5+ ORs en los últimos 3 meses y 1.5 veces las 3 anteriores · <b>Con ORs abiertas</b>: 3 o más abiertas.</p></details>
+                  <table className="tabla">
+                    <thead><tr><th>Producto</th><th>Atenciones</th><th style={{ whiteSpace: 'nowrap' }}>% / acum.</th><th>Clase</th><th>% defecto de fábrica</th><th>Días de cierre</th><th>Refacciones (pzas)</th><th>Por atención</th><th>Refacción principal</th><th>Últimos 6 meses</th><th>Perfil</th></tr></thead>
+                    <tbody>{r.equipos.filter(e => !perfil || e.perfil.includes(perfil)).slice(0, limEq).map(e => (
+                      <tr key={e.equipo} className="an-clic" onClick={() => abrirEquipo(e.equipo)}>
+                        <td><b>{e.equipo}</b><div className="an-nota">{e.nombre}</div></td><td>{nf(e.atenciones)}</td><td style={{ whiteSpace: 'nowrap' }}>{pct(e.pct)} / {pct(e.acum)}</td><td><Clase c={e.clase} /></td><td>{pct(e.pct_defecto)}</td>
+                        <td>{e.dias_prom == null ? '-' : nf(e.dias_prom, 1)}</td><td>{nf(e.refacciones_unidades)}</td><td>{nf(e.refacciones_por_atencion, 1)}</td><td className="cg-mono">{e.refaccion_principal || '-'}</td><td><Tend v={e.tendencia} /></td><td>{e.perfil.map(t => <span key={t} className="sg-perfil">{t}</span>)}</td></tr>))}</tbody>
+                  </table>
+                  {r.equipos.filter(e => !perfil || e.perfil.includes(perfil)).length > limEq && <button type="button" className="btn-mini" style={{ marginTop: 8 }} onClick={() => setLimEq(limEq + 50)}>Ver más productos</button>}
                 </div>
-                <div className="panel">
-                  <div className="panel-titulo">Todas las refacciones · {nf(r.refacciones_80)} de {nf(r.refacciones_total)} concentran el 80 % de las piezas</div>
-                  <button className="btn-mini" onClick={() => api.sygExportar('refacciones', f)}>Descargar CSV completo</button>
-                  <p className="an-nota">Clase A/B/C = peso en piezas (80 / 95 / 100 %). Consumo X/Y/Z = regularidad mensual en {r.meses_xyz} meses: X estable (conviene tener stock fijo), Y variable, Z irregular (comprar bajo pedido o con colchón).</p>
-                  <table className="tabla"><thead><tr><th>Refacción</th><th>Descripción</th><th>Piezas</th><th>ORs</th><th>Productos</th><th>Importe</th><th>Precio unit.</th><th>Clase</th><th title="Qué tan regular es el consumo mes a mes">Consumo</th><th>% defecto</th><th>Últimos 6 meses</th><th>Producto principal</th></tr></thead>
-                    <tbody>{r.refacciones.slice(0, 100).map(x => <tr key={x.item}><td className="cg-mono">{x.item}</td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{nf(x.equipos)}</td><td>{peso(x.importe)}</td><td>{x.precio_unit == null ? '-' : '$' + nf(x.precio_unit, 2)}</td><td><Clase c={x.clase} /></td><td><span className="chip" title={x.xyz === 'X' ? 'Estable: consumo parejo cada mes' : x.xyz === 'Y' ? 'Variable' : 'Irregular: se consume a golpes'}>{x.xyz}</span></td><td>{pct(x.pct_defecto)}</td><td><Tend v={x.tendencia} /></td><td>{x.equipo_principal}</td></tr>)}</tbody></table>
-                  {r.refacciones.length >= 100 && <p className="an-nota">Se muestran las 100 primeras; el CSV trae hasta 200.</p>}
-                </div>
-              </>
-            )}
+              )}
 
-            {r && !r.vacio && tab === 'pendientes' && (
-              <>
-                <div className="panel">
-                  <div className="panel-titulo">Demanda inmediata: refacciones de ORs abiertas ({nf(r.pendientes_total)} ORs · {Object.entries(r.pendientes_por_estatus).map(([e, n]) => `${e} ${n}`).join(' · ')})</div>
-                  {r.pendientes_refacciones.length === 0 ? <div className="vacio">Las ORs abiertas no traen refacciones capturadas</div> : (
-                    <table className="tabla"><thead><tr><th>Refacción</th><th>Descripción</th><th>Piezas</th><th>ORs</th></tr></thead><tbody>{r.pendientes_refacciones.map(x => <tr key={x.item}><td className="cg-mono">{x.item}</td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{x.ors}</td></tr>)}</tbody></table>)}
-                </div>
-                <div className="panel"><div className="panel-titulo">ORs abiertas, de la más antigua a la más reciente <CsvBtn nombre="syg_ors_abiertas" cols={['OR', 'Producto', 'Estatus', 'Motivo', 'Días abierta', 'Refacciones']} filas={r.pendientes.map(p => [p.or, p.equipo, p.estatus, p.problema, p.dias_abierta, p.refacciones.map(x => `${x.item} x${x.cantidad}`).join(' | ')])} /></div>
-                  <table className="tabla"><thead><tr><th>OR</th><th>Producto</th><th>Estatus</th><th>Motivo</th><th>Días abierta</th><th>Refacciones</th></tr></thead>
-                    <tbody>{r.pendientes.map(p => <tr key={p.or}><td>{p.or}</td><td className="an-clic" onClick={() => abrirEquipo(p.equipo)}><b>{p.equipo}</b></td><td>{p.estatus}</td><td>{p.problema}</td><td>{nf(p.dias_abierta)}</td><td className="an-nota">{p.refacciones.map(x => `${x.item} ×${nf(x.cantidad, 0)}`).join(' · ') || '-'}</td></tr>)}</tbody></table>
-                  {r.pendientes_total > 100 && <p className="an-nota">Se muestran las 100 más antiguas de {nf(r.pendientes_total)}.</p>}
-                </div>
-              </>
-            )}
-          </Estado>}
+              {r && !r.vacio && tab === 'refacciones' && (
+                <>
+                  <div className="sg-grid dos">
+                    <TarjetaGrafica titulo={`${nf(r.refacciones_80)} de ${nf(r.refacciones_total)} códigos hacen el 80 % de las piezas`} sub="Curva de concentración"><CurvaConcentracion curva={r.curva_refacciones} n80={r.refacciones_80} unidadX="refacciones" unidadY="piezas" /></TarjetaGrafica>
+                    <div className="panel" style={{ margin: 0 }}>
+                      <div className="panel-titulo">Regularidad del consumo (X / Y / Z)</div>
+                      <p className="an-nota">Qué tan parejo es el consumo mes a mes en {r.meses_xyz} meses, sobre las 200 refacciones más usadas.</p>
+                      <Ranking filas={xyz.map(([l, n]) => ({ nombre: l === 'X' ? 'X · estable' : l === 'Y' ? 'Y · variable' : 'Z · irregular', valor: n }))} unidad="códigos" enfasis={3} />
+                    </div>
+                  </div>
+                  <div className="panel">
+                    <div className="panel-titulo">Refacciones principales de los {nf(r.equipos_80)} productos del 80 % <CsvBtn nombre="syg_refacciones_productos_A" cols={['Refacción', 'Descripción', 'Piezas', 'ORs', 'Importe', 'Clase', 'Productos']} filas={r.refacciones_de_equipos_a.map(x => [x.item, x.descripcion, x.unidades, x.ors, x.importe, x.clase, x.equipos])} /></div>
+                    <p className="an-nota">Lo que más se consume al atender los productos con más incidencia: es lo que conviene tener disponible primero.</p>
+                    <table className="tabla"><thead><tr><th>Refacción</th><th>Descripción</th><th>Piezas</th><th>ORs</th><th>Importe</th><th>% / acum.</th><th>Clase</th><th>Productos</th></tr></thead>
+                      <tbody>{r.refacciones_de_equipos_a.slice(0, 40).map(x => <tr key={x.item}><td className="cg-mono">{x.item}</td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{peso(x.importe)}</td><td>{pct(x.pct)} / {pct(x.acum)}</td><td><Clase c={x.clase} /></td><td>{x.equipos}</td></tr>)}</tbody></table>
+                  </div>
+                  <div className="panel">
+                    <div className="panel-titulo">Todas las refacciones <button className="btn-mini" onClick={() => api.sygExportar('refacciones', f)}>Descargar CSV completo</button></div>
+                    <p className="an-nota">Clase A/B/C = peso en piezas (80 / 95 / 100 %). Consumo X/Y/Z = regularidad mensual: X estable, Y variable, Z irregular.</p>
+                    <table className="tabla"><thead><tr><th>Refacción</th><th>Descripción</th><th>Piezas</th><th>ORs</th><th>Productos</th><th>Importe</th><th>Precio unit.</th><th>Clase</th><th>Consumo</th><th>% defecto</th><th>Últimos 6 meses</th><th>Producto principal</th></tr></thead>
+                      <tbody>{r.refacciones.slice(0, 100).map(x => <tr key={x.item}><td className="cg-mono">{x.item}</td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{nf(x.equipos)}</td><td>{peso(x.importe)}</td><td>{x.precio_unit == null ? '-' : '$' + nf(x.precio_unit, 2)}</td><td><Clase c={x.clase} /></td><td><span className="chip" title={x.xyz === 'X' ? 'Estable: consumo parejo cada mes' : x.xyz === 'Y' ? 'Variable' : 'Irregular: se consume a golpes'}>{x.xyz}</span></td><td>{pct(x.pct_defecto)}</td><td><Tend v={x.tendencia} /></td><td className="an-clic" onClick={() => abrirEquipo(x.equipo_principal)}>{x.equipo_principal}</td></tr>)}</tbody></table>
+                    {r.refacciones.length >= 100 && <p className="an-nota">Se muestran las 100 primeras; el CSV trae hasta 200.</p>}
+                  </div>
+                </>
+              )}
+
+              {r && !r.vacio && tab === 'pendientes' && (
+                <>
+                  <div className="sg-kpis">
+                    <Kpi titulo="ORs abiertas" valor={nf(r.pendientes_total)} nota="no cerradas ni canceladas en el periodo" heroe />
+                    <Kpi titulo="Abiertas más de 90 días" valor={nf(k.abiertas_mas_90d)} nota="las que más urge revisar" />
+                  </div>
+                  <div className="sg-grid dos">
+                    <TarjetaGrafica titulo="En qué etapa están" sub="Estatus de las ORs abiertas"><Ranking filas={Object.entries(r.pendientes_por_estatus).map(([e, n]) => ({ nombre: e, valor: n }))} unidad="ORs" enfasis={1} /></TarjetaGrafica>
+                    <TarjetaGrafica titulo="Demanda inmediata de refacciones" sub="Piezas de las ORs abiertas" csv="syg_demanda_inmediata" tabla={{ cols: ['Refacción', 'Descripción', 'Piezas', 'ORs'], filas: r.pendientes_refacciones.map(x => [x.item, x.descripcion, x.unidades, x.ors]) }}>
+                      {r.pendientes_refacciones.length === 0 ? <div className="sg-vacio">Las ORs abiertas no traen refacciones capturadas</div> : <Ranking filas={r.pendientes_refacciones.slice(0, 8).map(x => ({ nombre: x.item, valor: x.unidades, nota: x.descripcion }))} unidad="pzas" />}
+                    </TarjetaGrafica>
+                  </div>
+                  <div className="panel"><div className="panel-titulo">ORs abiertas, de la más antigua a la más reciente <CsvBtn nombre="syg_ors_abiertas" cols={['OR', 'Producto', 'Estatus', 'Motivo', 'Días abierta', 'Refacciones']} filas={r.pendientes.map(p => [p.or, p.equipo, p.estatus, p.problema, p.dias_abierta, p.refacciones.map(x => `${x.item} x${x.cantidad}`).join(' | ')])} /></div>
+                    <table className="tabla"><thead><tr><th>OR</th><th>Producto</th><th>Estatus</th><th>Motivo</th><th>Días abierta</th><th>Refacciones</th></tr></thead>
+                      <tbody>{r.pendientes.slice(0, limPend).map(p => <tr key={p.or}><td>{p.or}</td><td className="an-clic" onClick={() => abrirEquipo(p.equipo)}><b>{p.equipo}</b></td><td>{p.estatus}</td><td>{p.problema}</td><td style={p.dias_abierta > 90 ? { color: 'var(--danger)', fontWeight: 700 } : null}>{nf(p.dias_abierta)}</td><td className="an-nota">{p.refacciones.map(x => `${x.item} ×${nf(x.cantidad, 0)}`).join(' · ') || '-'}</td></tr>)}</tbody></table>
+                    {r.pendientes.length > limPend && <button type="button" className="btn-mini" style={{ marginTop: 8 }} onClick={() => setLimPend(limPend + 50)}>Ver más ORs</button>}
+                    {r.pendientes_total > 100 && <p className="an-nota">La lista trae las 100 más antiguas de {nf(r.pendientes_total)}; el CSV incluye esas 100.</p>}
+                  </div>
+                </>
+              )}
+            </Estado>)}
 
           {tab === 'captura' && (
             <div className="panel">
@@ -230,7 +277,6 @@ export default function SygCompras({ toast }) {
           )}
         </>
       )}
-
     </div>
   )
 }
