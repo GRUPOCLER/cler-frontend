@@ -2,13 +2,14 @@
 import { useEffect, useState } from 'react'
 import * as api from './api'
 import SygFicha, { Buscador } from './SygFicha'
-import { CurvaConcentracion, Cuadrante, MesesApilados, Calor } from './SygGraficas'
+import SygTickets from './SygTickets'
+import { CurvaConcentracion, Cuadrante, MesesApilados, Calor, AlertaCaptura } from './SygGraficas'
 import './syg.css'
 import CsvBtn from './CsvBtn'
 import { Kpi, Ranking, Columnas, TarjetaGrafica, Estado, nf } from './graficas'
 import { fechaHora } from './util'
 
-const TABS = [['resumen', 'Panorama'], ['equipos', 'Productos'], ['refacciones', 'Refacciones'], ['pendientes', 'Seguimiento'], ['captura', 'Calidad de captura']]
+const TABS = [['resumen', 'Panorama'], ['equipos', 'Productos'], ['refacciones', 'Refacciones'], ['pendientes', 'Seguimiento'], ['tickets', 'Tickets Korei'], ['captura', 'Calidad de captura']]
 const pct = (v) => (v == null ? '-' : `${nf(v * 100, 1)} %`)
 const peso = (v) => (v == null ? '-' : '$' + nf(v, 0))
 const Clase = ({ c }) => <span className={'chip' + (c === 'A' ? ' chip-ok' : '')} title={c === 'A' ? 'Dentro del 80 % de la incidencia' : c === 'B' ? 'Del 80 al 95 %' : 'Último 5 %'}>{c}</span>
@@ -67,6 +68,7 @@ export default function SygCompras({ toast }) {
   const [sku, setSku] = useState('')
   const [perfil, setPerfil] = useState('')
   const [limEq, setLimEq] = useState(25)
+  const [soloAlerta, setSoloAlerta] = useState(false)
   const [limPend, setLimPend] = useState(25)
   const puedeCargar = ['admin', 'gerente'].includes(api.rolEn('compras_syg'))
 
@@ -85,7 +87,9 @@ export default function SygCompras({ toast }) {
   const k = r && r.kpis
   const cuenta = (t) => (r ? r.equipos.filter(e => e.perfil.includes(t)).length : 0)
   const verPerfil = (t) => { setPerfil(t); setTab('equipos') }
-  const tabs = [...TABS.slice(0, 4), ['ficha', sku ? `Ficha · ${sku}` : 'Ficha de producto'], TABS[4]]
+  const revisar = (x) => (x.revisar || []).join(' | ')
+  const verAlertas = () => { setSoloAlerta(true); setTab('refacciones') }
+  const tabs = [...TABS.slice(0, 4), ['ficha', sku ? `Ficha · ${sku}` : 'Ficha de producto'], TABS[4], TABS[5]]
   const conFiltros = ['resumen', 'equipos', 'refacciones', 'pendientes'].includes(tab)
   const periodoActivo = PERIODOS.findIndex(([, g]) => { const p = g(); return p.desde === f.desde && !f.hasta })
   const promMes = r && r.por_mes.length ? Math.round(k.ors / r.por_mes.length) : 0
@@ -176,10 +180,11 @@ export default function SygCompras({ toast }) {
                   <div className="sg-kpis">
                     <Kpi titulo="Refacciones usadas" valor={nf(k.refacciones_unidades)} unidad="piezas" nota={`${nf(k.refacciones_distintas)} códigos · ${peso(k.refacciones_importe)} sin IVA`} heroe />
                     <Kpi titulo="Códigos que hacen el 80 %" valor={nf(r.refacciones_80)} nota={`de ${nf(r.refacciones_total)} códigos distintos`} />
+                    {k.refs_con_alerta > 0 && <button type="button" className="sg-kpi-btn" onClick={verAlertas} title="Siguen contando en todas las cifras; solo hay que validar su captura"><Kpi titulo="⚠ Refacciones por revisar" valor={nf(k.refs_con_alerta)} nota={`códigos con la captura dudosa (${pct(k.pct_piezas_con_alerta)} de las piezas) · clic para verlos`} /></button>}
                   </div>
                   <div className="sg-grid">
-                    <div className="sg-c2"><TarjetaGrafica titulo="Refacciones más usadas" sub="Piezas en el periodo" csv="syg_top_refacciones" tabla={{ cols: ['Refacción', 'Descripción', 'Piezas', 'Importe'], filas: r.refacciones.slice(0, 10).map(x => [x.item, x.descripcion, x.unidades, x.importe]) }}>
-                      <Ranking filas={r.refacciones.slice(0, 10).map(x => ({ nombre: x.item, valor: x.unidades, nota: x.descripcion }))} unidad="pzas" />
+                    <div className="sg-c2"><TarjetaGrafica titulo="Refacciones más usadas" sub="Piezas en el periodo" csv="syg_top_refacciones" tabla={{ cols: ['Refacción', 'Descripción', 'Piezas', 'Importe', 'Revisar captura'], filas: r.refacciones.slice(0, 10).map(x => [x.item, x.descripcion, x.unidades, x.importe, revisar(x)]) }}>
+                      <Ranking filas={r.refacciones.slice(0, 10).map(x => ({ nombre: x.item, valor: x.unidades, nota: (x.revisar && x.revisar.length ? '⚠ revisar captura · ' : '') + x.descripcion }))} unidad="pzas" />
                     </TarjetaGrafica></div>
                     <TarjetaGrafica titulo={`${nf(r.refacciones_80)} códigos hacen el 80 % de las piezas`} sub="Curva de concentración de refacciones">
                       <CurvaConcentracion curva={r.curva_refacciones} n80={r.refacciones_80} unidadX="refacciones" unidadY="piezas" />
@@ -217,22 +222,25 @@ export default function SygCompras({ toast }) {
                   <div className="sg-grid dos">
                     <TarjetaGrafica titulo={`${nf(r.refacciones_80)} de ${nf(r.refacciones_total)} códigos hacen el 80 % de las piezas`} sub="Curva de concentración"><CurvaConcentracion curva={r.curva_refacciones} n80={r.refacciones_80} unidadX="refacciones" unidadY="piezas" /></TarjetaGrafica>
                     <div className="panel" style={{ margin: 0 }}>
-                      <div className="panel-titulo">Regularidad del consumo (X / Y / Z)</div>
+                      <div className="panel-titulo">Captura por revisar</div>
+                      <p style={{ margin: '4px 0 8px' }}><b>{nf(k.refs_con_alerta)}</b> de {nf(r.refacciones_total)} códigos ({pct(k.pct_piezas_con_alerta)} de las piezas) traen algo raro en su captura. <b>Siguen sumando en todas las cifras</b>; la insignia <AlertaCaptura motivos={['ejemplo']} /> indica qué validar.</p>
+                      <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={soloAlerta} onChange={e => setSoloAlerta(e.target.checked)} /> Ver solo las que tienen alerta</label>
+                      <div className="panel-titulo" style={{ marginTop: 14 }}>Regularidad del consumo (X / Y / Z)</div>
                       <p className="an-nota">Qué tan parejo es el consumo mes a mes en {r.meses_xyz} meses, sobre las 200 refacciones más usadas.</p>
                       <Ranking filas={xyz.map(([l, n]) => ({ nombre: l === 'X' ? 'X · estable' : l === 'Y' ? 'Y · variable' : 'Z · irregular', valor: n }))} unidad="códigos" enfasis={3} />
                     </div>
                   </div>
                   <div className="panel">
-                    <div className="panel-titulo">Refacciones principales de los {nf(r.equipos_80)} productos del 80 % <CsvBtn nombre="syg_refacciones_productos_A" cols={['Refacción', 'Descripción', 'Piezas', 'ORs', 'Importe', 'Clase', 'Productos']} filas={r.refacciones_de_equipos_a.map(x => [x.item, x.descripcion, x.unidades, x.ors, x.importe, x.clase, x.equipos])} /></div>
+                    <div className="panel-titulo">Refacciones principales de los {nf(r.equipos_80)} productos del 80 % <CsvBtn nombre="syg_refacciones_productos_A" cols={['Refacción', 'Descripción', 'Piezas', 'ORs', 'Importe', 'Clase', 'Productos', 'Revisar captura']} filas={r.refacciones_de_equipos_a.map(x => [x.item, x.descripcion, x.unidades, x.ors, x.importe, x.clase, x.equipos, revisar(x)])} /></div>
                     <p className="an-nota">Lo que más se consume al atender los productos con más incidencia: es lo que conviene tener disponible primero.</p>
                     <table className="tabla"><thead><tr><th>Refacción</th><th>Descripción</th><th>Piezas</th><th>ORs</th><th>Importe</th><th>% / acum.</th><th>Clase</th><th>Productos</th></tr></thead>
-                      <tbody>{r.refacciones_de_equipos_a.slice(0, 40).map(x => <tr key={x.item}><td className="cg-mono">{x.item}</td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{peso(x.importe)}</td><td>{pct(x.pct)} / {pct(x.acum)}</td><td><Clase c={x.clase} /></td><td>{x.equipos}</td></tr>)}</tbody></table>
+                      <tbody>{r.refacciones_de_equipos_a.filter(x => !soloAlerta || (x.revisar || []).length).slice(0, 40).map(x => <tr key={x.item}><td className="cg-mono">{x.item}<div><AlertaCaptura motivos={x.revisar} /></div></td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{peso(x.importe)}</td><td>{pct(x.pct)} / {pct(x.acum)}</td><td><Clase c={x.clase} /></td><td>{x.equipos}</td></tr>)}</tbody></table>
                   </div>
                   <div className="panel">
                     <div className="panel-titulo">Todas las refacciones <button className="btn-mini" onClick={() => api.sygExportar('refacciones', f)}>Descargar CSV completo</button></div>
                     <p className="an-nota">Clase A/B/C = peso en piezas (80 / 95 / 100 %). Consumo X/Y/Z = regularidad mensual: X estable, Y variable, Z irregular.</p>
                     <table className="tabla"><thead><tr><th>Refacción</th><th>Descripción</th><th>Piezas</th><th>ORs</th><th>Productos</th><th>Importe</th><th>Precio unit.</th><th>Clase</th><th>Consumo</th><th>% defecto</th><th>Últimos 6 meses</th><th>Producto principal</th></tr></thead>
-                      <tbody>{r.refacciones.slice(0, 100).map(x => <tr key={x.item}><td className="cg-mono">{x.item}</td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{nf(x.equipos)}</td><td>{peso(x.importe)}</td><td>{x.precio_unit == null ? '-' : '$' + nf(x.precio_unit, 2)}</td><td><Clase c={x.clase} /></td><td><span className="chip" title={x.xyz === 'X' ? 'Estable: consumo parejo cada mes' : x.xyz === 'Y' ? 'Variable' : 'Irregular: se consume a golpes'}>{x.xyz}</span></td><td>{pct(x.pct_defecto)}</td><td><Tend v={x.tendencia} /></td><td className="an-clic" onClick={() => abrirEquipo(x.equipo_principal)}>{x.equipo_principal}</td></tr>)}</tbody></table>
+                      <tbody>{r.refacciones.filter(x => !soloAlerta || (x.revisar || []).length).slice(0, 100).map(x => <tr key={x.item}><td className="cg-mono">{x.item}<div><AlertaCaptura motivos={x.revisar} /></div></td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{nf(x.equipos)}</td><td>{peso(x.importe)}</td><td>{x.precio_unit == null ? '-' : '$' + nf(x.precio_unit, 2)}</td><td><Clase c={x.clase} /></td><td><span className="chip" title={x.xyz === 'X' ? 'Estable: consumo parejo cada mes' : x.xyz === 'Y' ? 'Variable' : 'Irregular: se consume a golpes'}>{x.xyz}</span></td><td>{pct(x.pct_defecto)}</td><td><Tend v={x.tendencia} /></td><td className="an-clic" onClick={() => abrirEquipo(x.equipo_principal)}>{x.equipo_principal}</td></tr>)}</tbody></table>
                     {r.refacciones.length >= 100 && <p className="an-nota">Se muestran las 100 primeras; el CSV trae hasta 200.</p>}
                   </div>
                 </>
@@ -246,8 +254,8 @@ export default function SygCompras({ toast }) {
                   </div>
                   <div className="sg-grid dos">
                     <TarjetaGrafica titulo="En qué etapa están" sub="Estatus de las ORs abiertas"><Ranking filas={Object.entries(r.pendientes_por_estatus).map(([e, n]) => ({ nombre: e, valor: n }))} unidad="ORs" enfasis={1} /></TarjetaGrafica>
-                    <TarjetaGrafica titulo="Demanda inmediata de refacciones" sub="Piezas de las ORs abiertas" csv="syg_demanda_inmediata" tabla={{ cols: ['Refacción', 'Descripción', 'Piezas', 'ORs'], filas: r.pendientes_refacciones.map(x => [x.item, x.descripcion, x.unidades, x.ors]) }}>
-                      {r.pendientes_refacciones.length === 0 ? <div className="sg-vacio">Las ORs abiertas no traen refacciones capturadas</div> : <Ranking filas={r.pendientes_refacciones.slice(0, 8).map(x => ({ nombre: x.item, valor: x.unidades, nota: x.descripcion }))} unidad="pzas" />}
+                    <TarjetaGrafica titulo="Demanda inmediata de refacciones" sub="Piezas de las ORs abiertas" csv="syg_demanda_inmediata" tabla={{ cols: ['Refacción', 'Descripción', 'Piezas', 'ORs', 'Revisar captura'], filas: r.pendientes_refacciones.map(x => [x.item, x.descripcion, x.unidades, x.ors, revisar(x)]) }}>
+                      {r.pendientes_refacciones.length === 0 ? <div className="sg-vacio">Las ORs abiertas no traen refacciones capturadas</div> : <Ranking filas={r.pendientes_refacciones.slice(0, 8).map(x => ({ nombre: x.item, valor: x.unidades, nota: (x.revisar && x.revisar.length ? '⚠ revisar captura · ' : '') + x.descripcion }))} unidad="pzas" />}
                     </TarjetaGrafica>
                   </div>
                   <div className="panel"><div className="panel-titulo">ORs abiertas, de la más antigua a la más reciente <CsvBtn nombre="syg_ors_abiertas" cols={['OR', 'Producto', 'Estatus', 'Motivo', 'Días abierta', 'Refacciones']} filas={r.pendientes.map(p => [p.or, p.equipo, p.estatus, p.problema, p.dias_abierta, p.refacciones.map(x => `${x.item} x${x.cantidad}`).join(' | ')])} /></div>
@@ -259,6 +267,8 @@ export default function SygCompras({ toast }) {
                 </>
               )}
             </Estado>)}
+
+          {tab === 'tickets' && <SygTickets puedeCargar={puedeCargar} toast={toast} hayOrs={!!(estado && estado.cargada)} />}
 
           {tab === 'captura' && (
             <div className="panel">
