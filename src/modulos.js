@@ -20,6 +20,9 @@ export const MODULOS = [
   { id: 'calculadora', nombre: 'Pesos y Medidas',         ruta: '/calculadora', disponible: true,
     desc: 'Peso, volumen y unidad recomendada de un envío, con Excel para Carta Porte 3.1, a partir del catálogo del sistema.',
     roles: ['operador', 'gerente'] },
+  { id: 'compras_syg', nombre: 'Servicio y Garantía para Compras', ruta: '/compras-syg', disponible: true,
+    desc: 'Incidencias por producto, refacciones utilizadas, 80/20 y revisión de errores de captura contra los catálogos.',
+    roles: ['compras', 'gerente'] },
   { id: 'portal_ov',   nombre: 'Consulta de OV',           ruta: '/portal', disponible: true,
     desc: 'Vendedores: busca tu OV y sigue su avance. Sucursal Raiker: confirma lo recibido y reporta diferencias.',
     roles: ['vendedor', 'sucursal'] },
@@ -34,6 +37,7 @@ export const ROLES = {
   gerente:     { nombre: 'Gerente',       desc: 'Jefatura del módulo: autoriza, reabre, reimprime y registra operadores' },
   sap:         { nombre: 'Encargado SAP', desc: 'Carga las OV y registra la entrega en SAP' },
   vendedor:    { nombre: 'Vendedor',      desc: 'Consulta el avance de una OV por su número' },
+  compras:     { nombre: 'Compras', desc: 'Consulta el reporte de Servicio y Garantía: incidencias, refacciones y errores de captura' },
   sucursal:    { nombre: 'Sucursal Raiker', desc: 'Confirma lo recibido de sus OV y reporta diferencias con evidencia' },
   sy:          { nombre: 'Servicio y Garantía', desc: 'Carga la relación de equipos rehabilitados con su unidad de negocio y registra las ventas' },
   almacen:     { nombre: 'Jefe de almacén', desc: 'Valida lo que llega, toma evidencia, asigna ubicación y da las salidas con factura' },
@@ -52,6 +56,7 @@ export function moduloDeRuta(pathname) {
   if (pathname === '/' ) return 'hub'
   if (pathname.startsWith('/ov')) return 'refacciones'
   if (pathname.startsWith('/portal')) return 'portal_ov'
+  if (pathname.startsWith('/compras-syg')) return 'compras_syg'
   if (pathname.startsWith('/comercial')) return 'comercial'
   if (pathname.startsWith('/calculadora')) return 'calculadora'
   if (pathname.startsWith('/rehabilitados')) return 'rehab'
