@@ -601,5 +601,7 @@ export const sygEstado = () => req(`${SYG}/estado`)
 export const sygCargar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(`${SYG}/cargar`, fd) }
 export const sygResumen = (f) => req(`${SYG}/resumen?${sygQ(f)}`)
 export const sygEquipo = (sku, f) => req(`${SYG}/equipo?sku=${encodeURIComponent(sku)}&${sygQ(f)}`)
+export const sygBuscar = (q) => req(`${SYG}/buscar?q=${encodeURIComponent(q)}`)
+export const sygProducto = (sku, f = {}) => req(`${SYG}/producto?sku=${encodeURIComponent(sku)}&desde=${f.desde || ''}&hasta=${f.hasta || ''}`)
 export const sygValidacion = () => req(`${SYG}/validacion`)
 export const sygExportar = async (que, f) => { const r = await reqRaw(`${SYG}/exportar?que=${que}&${sygQ(f)}`); descargar(`syg_${que}.csv`, 'text/csv;charset=utf-8', new Uint8Array(await r.arrayBuffer())) }
