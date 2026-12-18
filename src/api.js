@@ -593,3 +593,13 @@ export const cambiarPassword = (actual, nueva) =>
   req('/api/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ actual, nueva }) })
 
 export const movOdoo = (sku, desde, hasta) => req(`/api/inventario/movimientos-odoo?sku=${encodeURIComponent(sku)}&desde=${desde || ''}&hasta=${hasta || ''}`)
+
+// ── Servicio y Garantía para Compras (pruebas) ──
+const SYG = '/api/syg-compras'
+const sygQ = (f = {}) => `desde=${f.desde || ''}&hasta=${f.hasta || ''}&area=${encodeURIComponent(f.area || '')}&problema=${encodeURIComponent(f.problema || '')}&fallas=${f.fallas ? 'true' : 'false'}`
+export const sygEstado = () => req(`${SYG}/estado`)
+export const sygCargar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(`${SYG}/cargar`, fd) }
+export const sygResumen = (f) => req(`${SYG}/resumen?${sygQ(f)}`)
+export const sygEquipo = (sku, f) => req(`${SYG}/equipo?sku=${encodeURIComponent(sku)}&${sygQ(f)}`)
+export const sygValidacion = () => req(`${SYG}/validacion`)
+export const sygExportar = async (que, f) => { const r = await reqRaw(`${SYG}/exportar?que=${que}&${sygQ(f)}`); descargar(`syg_${que}.csv`, 'text/csv;charset=utf-8', new Uint8Array(await r.arrayBuffer())) }

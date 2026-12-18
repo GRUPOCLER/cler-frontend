@@ -17,6 +17,7 @@ import Inventario from './Inventario'
 import RehabPagina from './Rehab'
 import Calculadora from './Calculadora.jsx'
 import Comercial from './Comercial'
+import SygCompras from './SygCompras'
 import CatalogoOdoo from './CatalogoOdoo.jsx'
 import { AvisoPendiente, ModalFusion } from './modales.jsx'
 import { Login } from './Login.jsx'
@@ -66,6 +67,7 @@ function Migaja() {
     if (seg[2] === 'etiquetas') partes.push('Etiquetas')
   } else if (seccion === 'rehab') partes = ['Rehabilitados']
   else if (seccion === 'comercial') partes = ['Ventas de rehabilitados']
+  else if (seccion === 'compras_syg') partes = ['Servicio y Garantía para Compras']
   else if (seccion === 'calculadora') partes = ['Cálculo de unidad']
   else if (seccion === 'catalogo') {
     partes = ['Catálogo de Pesos y Medidas']
@@ -309,6 +311,7 @@ export default function App() {
           <Route path="/ov/incidencias" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/incidencias/:id" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/calculadora" element={<SoloConAcceso modulo="calculadora"><Calculadora toast={toast} /></SoloConAcceso>} />
+          <Route path="/compras-syg" element={<SoloConAcceso modulo="compras_syg"><SygCompras toast={toast} /></SoloConAcceso>} />
           <Route path="/comercial" element={<SoloConAcceso modulo="comercial"><Comercial toast={toast} /></SoloConAcceso>} />
           <Route path="/portal" element={<SoloConAcceso modulo="portal_ov"><Portal toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/asignacion" element={<SoloConAcceso modulo="refacciones"><Asignacion toast={toast} /></SoloConAcceso>} />
