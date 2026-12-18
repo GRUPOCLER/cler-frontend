@@ -91,8 +91,8 @@ export default function SygCompras({ toast }) {
                 <div className="an-kpis">
                   <Kpi titulo="Atenciones (ORs)" valor={nf(k.ors)} nota={`${nf(k.cerradas)} cerradas · ${nf(k.abiertas)} abiertas · ${nf(k.canceladas)} canceladas`} heroe />
                   <Kpi titulo="Tasa de cierre" valor={pct(k.tasa_cierre)} nota="cerradas / (total - canceladas)" />
-                  <Kpi titulo="Días promedio de cierre" valor={k.dias_prom == null ? '-' : nf(k.dias_prom, 1)} />
-                  <Kpi titulo="Productos distintos atendidos" valor={nf(k.equipos_distintos)} nota={`${nf(r.equipos_80)} generan el 80 % de las atenciones`} />
+                  <Kpi titulo="Días promedio de cierre" valor={k.dias_prom == null ? '-' : nf(k.dias_prom, 1)} nota="promedio por OR cerrada (el PDF promedia por renglón)" />
+                  <Kpi titulo="Productos distintos atendidos" valor={nf(k.equipos_distintos)} nota={`${nf(r.equipos_80)} generan el 80 % de las atenciones${k.ors_sin_equipo ? ` · ${k.ors_sin_equipo} ORs sin equipo capturado no se cuentan` : ''}`} />
                   <Kpi titulo="Refacciones usadas" valor={nf(k.refacciones_unidades)} unidad="piezas" nota={`${nf(k.refacciones_distintas)} códigos · ${peso(k.refacciones_importe)} sin IVA`} />
                 </div>
                 <div className="an-grid">
