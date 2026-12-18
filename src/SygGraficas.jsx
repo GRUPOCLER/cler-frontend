@@ -111,3 +111,9 @@ export function Calor({ filas, cols, onClick }) {
         ...f.valores.map((v, i) => <span key={f.nombre + i} className="c" title={`${f.nombre} · ${cols[i]}: ${v}`} style={{ background: v ? `color-mix(in srgb, var(--chart-1) ${Math.round(12 + 70 * v / mx)}%, var(--surface))` : 'var(--surface-sunken)' }}>{v || ''}</span>)])}
     </div>)
 }
+
+// Insignia de alerta de captura: la refacción SIGUE contando en las cifras; solo pide validar que su captura sea correcta.
+export function AlertaCaptura({ motivos }) {
+  if (!motivos || !motivos.length) return null
+  return <span className="sg-revisar" title={'Revisar captura:\n• ' + motivos.join('\n• ')}>⚠ Revisar captura{motivos.length > 1 ? ` (${motivos.length})` : ''}</span>
+}

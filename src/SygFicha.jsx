@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as api from './api'
 import CsvBtn from './CsvBtn'
 import { Kpi, Ranking, Columnas, TarjetaGrafica, Estado, nf } from './graficas'
-import { MesesApilados } from './SygGraficas'
+import { MesesApilados, AlertaCaptura } from './SygGraficas'
 
 const pct = (v) => (v == null ? '-' : `${nf(v * 100, 1)} %`)
 const peso = (v) => (v == null ? '-' : '$' + nf(v, 0))
@@ -98,6 +98,7 @@ export default function SygFicha({ sku, populares = [], onElegir }) {
                   Recibió <b>{nf(k.ors_asignadas)} órdenes</b> ({nf(k.cerradas)} cerradas, {nf(k.abiertas)} abiertas), lugar <b>#{nf(k.lugar)} de {nf(k.de_productos)}</b> por incidencia. <b>{pct(k.pct_defecto)}</b> fueron defecto de fábrica ({pct(k.pct_defecto_general)} en general).{' '}
                   Tarda <b>{dia(k.dias_prom)} días</b> en promedio (mediana {dia(k.dias_mediana)}), {peor ? 'más lento' : mejor ? 'más rápido' : 'similar'} que el resto de productos ({dia(k.dias_prom_general)}). Cada atención usa {dia(k.refacciones_por_atencion)} piezas.
                 </p>)}
+              {p.refs_con_alerta > 0 && <p style={{ margin: '0 0 8px' }}><span className="sg-revisar">⚠ {nf(p.refs_con_alerta)} refacciones por revisar</span> <span className="an-nota">siguen contando en las cifras; mira la insignia bajo el código en la tabla de refacciones.</span></p>}
               <div className="an-nota">Primera OR {p.primera_or} · última {p.ultima_or} · {p.aviso_serie}</div>
             </div>
             {k.ors_asignadas > 0 && (
@@ -121,10 +122,10 @@ export default function SygFicha({ sku, populares = [], onElegir }) {
                 </div>
 
                 <div className="panel">
-                  <div className="panel-titulo">Refacciones usadas · {nf(p.refacciones_total)} códigos en {nf(k.ors_con_refacciones)} de {nf(k.atenciones)} atenciones <CsvBtn nombre={`syg_${p.equipo}_refacciones`} cols={['Refacción', 'Descripción', 'Piezas', 'ORs', '% de las atenciones', 'Importe', 'Clase']} filas={p.refacciones.map(x => [x.item, x.descripcion, x.unidades, x.ors, x.pct_atenciones, x.importe, x.clase])} /></div>
+                  <div className="panel-titulo">Refacciones usadas · {nf(p.refacciones_total)} códigos en {nf(k.ors_con_refacciones)} de {nf(k.atenciones)} atenciones <CsvBtn nombre={`syg_${p.equipo}_refacciones`} cols={['Refacción', 'Descripción', 'Piezas', 'ORs', '% de las atenciones', 'Importe', 'Clase', 'Revisar captura']} filas={p.refacciones.map(x => [x.item, x.descripcion, x.unidades, x.ors, x.pct_atenciones, x.importe, x.clase, (x.revisar || []).join(' | ')])} /></div>
                   {p.refacciones.length === 0 ? <div className="sg-vacio">Sin refacciones capturadas en el periodo</div> : (
                     <table className="tabla"><thead><tr><th>Refacción</th><th>Descripción</th><th>Piezas</th><th>ORs</th><th>% de las atenciones</th><th>Importe</th><th>Clase</th></tr></thead>
-                      <tbody>{(todas ? p.refacciones : p.refacciones.slice(0, 15)).map(x => <tr key={x.item}><td className="cg-mono">{x.item}</td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{pct(x.pct_atenciones)}</td><td>{peso(x.importe)}</td><td><span className={'chip' + (x.clase === 'A' ? ' chip-ok' : '')} title="A = el 80 % de las piezas de este producto">{x.clase}</span></td></tr>)}</tbody></table>)}
+                      <tbody>{(todas ? p.refacciones : p.refacciones.slice(0, 15)).map(x => <tr key={x.item}><td className="cg-mono">{x.item}<div><AlertaCaptura motivos={x.revisar} /></div></td><td>{x.descripcion}</td><td>{nf(x.unidades, 1)}</td><td>{nf(x.ors)}</td><td>{pct(x.pct_atenciones)}</td><td>{peso(x.importe)}</td><td><span className={'chip' + (x.clase === 'A' ? ' chip-ok' : '')} title="A = el 80 % de las piezas de este producto">{x.clase}</span></td></tr>)}</tbody></table>)}
                   {p.refacciones.length > 15 && <button type="button" className="btn-mini" style={{ marginTop: 8 }} onClick={() => setTodas(!todas)}>{todas ? 'Mostrar solo las 15 principales' : `Ver las ${nf(p.refacciones.length)} refacciones${p.refacciones_total > p.refacciones.length ? ` (de ${nf(p.refacciones_total)}; el CSV trae las ${nf(p.refacciones.length)})` : ''}`}</button>}
                 </div>
 
