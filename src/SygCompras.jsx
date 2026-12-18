@@ -2,13 +2,14 @@
 import { useEffect, useState } from 'react'
 import * as api from './api'
 import SygFicha, { Buscador } from './SygFicha'
+import SygTickets from './SygTickets'
 import { CurvaConcentracion, Cuadrante, MesesApilados, Calor, AlertaCaptura } from './SygGraficas'
 import './syg.css'
 import CsvBtn from './CsvBtn'
 import { Kpi, Ranking, Columnas, TarjetaGrafica, Estado, nf } from './graficas'
 import { fechaHora } from './util'
 
-const TABS = [['resumen', 'Panorama'], ['equipos', 'Productos'], ['refacciones', 'Refacciones'], ['pendientes', 'Seguimiento'], ['captura', 'Calidad de captura']]
+const TABS = [['resumen', 'Panorama'], ['equipos', 'Productos'], ['refacciones', 'Refacciones'], ['pendientes', 'Seguimiento'], ['tickets', 'Tickets Korei'], ['captura', 'Calidad de captura']]
 const pct = (v) => (v == null ? '-' : `${nf(v * 100, 1)} %`)
 const peso = (v) => (v == null ? '-' : '$' + nf(v, 0))
 const Clase = ({ c }) => <span className={'chip' + (c === 'A' ? ' chip-ok' : '')} title={c === 'A' ? 'Dentro del 80 % de la incidencia' : c === 'B' ? 'Del 80 al 95 %' : 'Último 5 %'}>{c}</span>
@@ -88,7 +89,7 @@ export default function SygCompras({ toast }) {
   const verPerfil = (t) => { setPerfil(t); setTab('equipos') }
   const revisar = (x) => (x.revisar || []).join(' | ')
   const verAlertas = () => { setSoloAlerta(true); setTab('refacciones') }
-  const tabs = [...TABS.slice(0, 4), ['ficha', sku ? `Ficha · ${sku}` : 'Ficha de producto'], TABS[4]]
+  const tabs = [...TABS.slice(0, 4), ['ficha', sku ? `Ficha · ${sku}` : 'Ficha de producto'], TABS[4], TABS[5]]
   const conFiltros = ['resumen', 'equipos', 'refacciones', 'pendientes'].includes(tab)
   const periodoActivo = PERIODOS.findIndex(([, g]) => { const p = g(); return p.desde === f.desde && !f.hasta })
   const promMes = r && r.por_mes.length ? Math.round(k.ors / r.por_mes.length) : 0
@@ -266,6 +267,8 @@ export default function SygCompras({ toast }) {
                 </>
               )}
             </Estado>)}
+
+          {tab === 'tickets' && <SygTickets puedeCargar={puedeCargar} toast={toast} hayOrs={!!(estado && estado.cargada)} />}
 
           {tab === 'captura' && (
             <div className="panel">
