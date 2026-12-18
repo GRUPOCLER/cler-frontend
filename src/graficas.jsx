@@ -5,13 +5,14 @@
 //  y toda tarjeta puede verse como tabla.
 // ============================================================
 import { useState, useMemo } from 'react'
+import { bajarCsv } from './CsvBtn'
 
 export const nf = (n, dec = 0) =>
   (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: dec, maximumFractionDigits: dec })
 export const fechaCorta = (iso) => { const [, m, d] = (iso || '').split('-'); return d && m ? `${d}/${m}` : '' }
 
 // ── Tarjeta de grafica: titulo = el hallazgo, subtitulo = que se mide; boton Ver tabla ──
-export function TarjetaGrafica({ titulo, sub, children, tabla, ancho }) {
+export function TarjetaGrafica({ titulo, sub, children, tabla, ancho, csv }) {
   const [verTabla, setVerTabla] = useState(false)
   return (
     <section className={'an-card' + (ancho ? ' an-card--' + ancho : '')}>
@@ -21,9 +22,12 @@ export function TarjetaGrafica({ titulo, sub, children, tabla, ancho }) {
           {sub && <div className="an-card-sub">{sub}</div>}
         </div>
         {tabla && (
-          <button className="btn-mini an-ver-tabla" onClick={() => setVerTabla(v => !v)} aria-pressed={verTabla}>
-            {verTabla ? 'Ver gráfica' : 'Ver tabla'}
-          </button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {csv && <button className="btn-mini" onClick={() => bajarCsv(csv, tabla.cols, tabla.filas)}>CSV</button>}
+            <button className="btn-mini an-ver-tabla" onClick={() => setVerTabla(v => !v)} aria-pressed={verTabla}>
+              {verTabla ? 'Ver gráfica' : 'Ver tabla'}
+            </button>
+          </div>
         )}
       </header>
       {verTabla && tabla ? (
