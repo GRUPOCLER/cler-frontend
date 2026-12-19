@@ -15,11 +15,12 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
   const [error, setError] = useState('')
   const [subiendo, setSubiendo] = useState(false)
   const [res, setRes] = useState(null)
+  const [val, setVal] = useState(null)
   const leer = () => api.sygTicketsEstado().then(setEstado).catch(e => setError(e.message))
   useEffect(() => { leer() }, [])
   useEffect(() => {
     if (!estado || !estado.cargada) return
-    setR(null); api.sygTicketsResumen().then(setR).catch(e => setError(e.message))
+    setR(null); setVal(null); api.sygTicketsResumen().then(setR).catch(e => setError(e.message)); api.sygTicketsValidacion().then(setVal).catch(() => setVal({ sin_ors: true }))
   }, [estado && estado.en])
   async function subir(e) {
     const f = e.target.files[0]; e.target.value = ''
@@ -39,6 +40,25 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
       <p className="an-nota">Respaldo propio: se guarda en la base del sistema y se actualiza por folio, así que el reporte no depende de korei.mx. {estado && estado.cargada ? <>Última carga: <b>{estado.archivo}</b>, {fechaHora(estado.en)} · {nf(estado.total)} tickets.</> : 'Aún no se cargan tickets.'}</p>
       {cal && cal.conteos && Object.keys(cal.conteos).length > 0 && (
         <ul className="an-nota">{Object.entries(cal.conteos).map(([c, n]) => <li key={c}>{nf(n)} · {NOM[c] || c}{cal.ejemplos && cal.ejemplos[c] ? ` (ej. ${cal.ejemplos[c].slice(0, 3).join(', ')})` : ''}</li>)}</ul>)}
+      {val && !val.vacio && (val.sin_ors
+        ? <p className="an-nota">Para ligar los tickets con las ORs falta cargar la base de ORs de SyG.</p>
+        : <div className="panel">
+          <div className="panel-titulo">Validación del cruce: folio de la OR contra los tickets cargados</div>
+          <p className="an-nota">Primero se toma el folio KMX de cada OR, se busca entre los {nf(val.tickets_cargados)} tickets cargados (folios {val.rango_folios_cargados[0]} a {val.rango_folios_cargados[1]}) y después se ligan.</p>
+          <div className="sg-kpis">
+            <Kpi titulo="ORs con folio" valor={nf(val.ors_con_folio)} nota={`${nf(val.ors_sin_folio)} ORs no traen folio válido (no se pueden ligar)`} />
+            <Kpi titulo="ORs ligadas a un ticket" valor={nf(val.ors_ligadas)} nota={`${nf(val.folios_ligados)} tickets distintos · ${nf(val.tickets_con_varias_ors)} con más de una OR`} heroe />
+            <Kpi titulo="Folios no encontrados" valor={nf(val.folios_no_encontrados)} nota={`${nf(val.ors_no_ligadas)} ORs · ${nf(val.folios_fuera_del_rango_cargado)} fuera del rango cargado`} />
+            <Kpi titulo="Tickets sin OR" valor={nf(val.tickets_sin_or)} nota="cargados pero ninguna OR los menciona" />
+          </div>
+          {val.folios_no_encontrados > 0 && <>
+            <div className="panel-titulo">Folios de OR que no están en los tickets cargados <CsvBtn nombre="syg_folios_no_encontrados" cols={['Folio', 'ORs', 'Fuera del rango cargado']} filas={val.no_encontrados.map(x => [x.folio, x.ors.join(' | '), x.fuera_de_rango ? 'Sí' : 'No'])} /></div>
+            <table className="tabla"><thead><tr><th>Folio</th><th>ORs</th><th>¿Fuera del rango cargado?</th></tr></thead>
+              <tbody>{val.no_encontrados.slice(0, 15).map(x => <tr key={x.folio}><td className="cg-mono">{x.folio}</td><td>{x.ors.join(', ')}</td><td>{x.fuera_de_rango ? 'Sí: falta ese tramo del CSV' : 'No: revisar el folio'}</td></tr>)}</tbody></table>
+            {val.folios_no_encontrados > 15 && <p className="an-nota">Se muestran 15 de {nf(val.folios_no_encontrados)}; el CSV trae hasta 200.</p>}
+          </>}
+          <p className="an-nota">{val.lectura}</p>
+        </div>)}
       <Estado cargando={estado && estado.cargada && !r && !error} error={error}>
         {r && !r.vacio && (
           <>
