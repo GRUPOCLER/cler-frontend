@@ -16,12 +16,15 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
   const [subiendo, setSubiendo] = useState(false)
   const [res, setRes] = useState(null)
   const [val, setVal] = useState(null)
+  const [coh, setCoh] = useState(null)
+  const [desdeCoh, setDesdeCoh] = useState('2025-12-30')
   const leer = () => api.sygTicketsEstado().then(setEstado).catch(e => setError(e.message))
   useEffect(() => { leer() }, [])
   useEffect(() => {
     if (!estado || !estado.cargada) return
     setR(null); setVal(null); api.sygTicketsResumen().then(setR).catch(e => setError(e.message)); api.sygTicketsValidacion().then(setVal).catch(() => setVal({ sin_ors: true }))
   }, [estado && estado.en])
+  useEffect(() => { if (estado && estado.cargada) { setCoh(null); api.sygTicketsCoherencia(desdeCoh).then(setCoh).catch(() => setCoh({ sin_ors: true })) } }, [estado && estado.en, desdeCoh])
   async function subir(e) {
     const f = e.target.files[0]; e.target.value = ''
     if (!f) return
@@ -64,6 +67,18 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
             {val.folios_no_encontrados > 15 && <p className="an-nota">Se muestran 15 de {nf(val.folios_no_encontrados)}; el CSV trae hasta 200.</p>}
           </>}
           <p className="an-nota">{val.lectura}</p>
+        </div>)}
+      {coh && !coh.vacio && !coh.sin_ors && (
+        <div className="panel">
+          <div className="panel-titulo">La OR contra su ticket de plataforma</div>
+          <nav className="sg-chips" aria-label="Periodo">{[['2025-12-30', 'Desde que entró la política'], ['', 'Toda la base']].map(([v, t]) => <button key={v} type="button" className={'chip' + (desdeCoh === v ? ' chip-ok' : '')} onClick={() => setDesdeCoh(v)}>{t}</button>)}</nav>
+          <p className="an-nota">El ticket es la fuente de verdad (GUI-ECO-SYG-003). De {nf(coh.ors_ligadas)} ORs ligadas, <b>{nf(coh.ors_con_observacion)}</b> ({pct(coh.pct)}) tienen algo que revisar.</p>
+          <div className="sg-kpis">{coh.reglas.map(x => <Kpi key={x.regla} titulo={x.regla === 'modelo_distinto' ? 'Producto distinto al del ticket' : x.regla === 'distribuidor_distinto' ? 'Socio distinto al distribuidor' : x.regla === 'or_antes_del_ticket' ? 'OR anterior al ticket' : x.regla === 'ticket_cerrado_or_abierta' ? 'Ticket cerrado, OR abierta' : 'OR cerrada, ticket abierto'} valor={nf(x.ors)} nota={x.texto} />)}</div>
+          {coh.lista.length > 0 && <>
+            <div className="panel-titulo">Detalle <CsvBtn nombre="syg_coherencia_or_ticket" cols={['OR', 'Ticket', 'Qué revisar', 'Detalle', 'Estatus OR', 'Creada']} filas={coh.lista.map(x => [x.or, x.ticket, (coh.reglas.find(g => g.regla === x.regla) || {}).texto, x.detalle, x.estatus, x.creada])} /></div>
+            <table className="tabla"><thead><tr><th>OR</th><th>Ticket</th><th>Qué revisar</th><th>Detalle</th></tr></thead>
+              <tbody>{coh.lista.slice(0, 12).map((x, i) => <tr key={x.or + x.regla + i}><td>{x.or}</td><td className="cg-mono">{x.ticket}</td><td>{(coh.reglas.find(g => g.regla === x.regla) || {}).texto}</td><td>{x.detalle}</td></tr>)}</tbody></table>
+            <p className="an-nota">Se muestran 12; el CSV trae hasta 500. Son observaciones, no errores confirmados.</p></>}
         </div>)}
       <Estado cargando={estado && estado.cargada && !r && !error} error={error}>
         {r && !r.vacio && (
