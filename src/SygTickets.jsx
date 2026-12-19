@@ -46,11 +46,17 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
           <div className="panel-titulo">Validación del cruce: folio de la OR contra los tickets cargados</div>
           <p className="an-nota">Primero se toma el folio KMX de cada OR, se busca entre los {nf(val.tickets_cargados)} tickets cargados (folios {val.rango_folios_cargados[0]} a {val.rango_folios_cargados[1]}) y después se ligan.</p>
           <div className="sg-kpis">
-            <Kpi titulo="ORs con folio" valor={nf(val.ors_con_folio)} nota={`${nf(val.ors_sin_folio)} ORs no traen folio válido (no se pueden ligar)`} />
+            <Kpi titulo="ORs de garantía sin folio" valor={nf(val.ors_deben_sin_folio)} nota={`de ${nf(val.ors_deben_traer_ticket)} que deben traerlo (defecto de fábrica, reparación con costo, paquetería, incompleta) · ${nf(val.ors_internas_sin_folio)} internas sin folio son correctas`} />
             <Kpi titulo="ORs ligadas a un ticket" valor={nf(val.ors_ligadas)} nota={`${nf(val.folios_ligados)} tickets distintos · ${nf(val.tickets_con_varias_ors)} con más de una OR`} heroe />
             <Kpi titulo="Folios no encontrados" valor={nf(val.folios_no_encontrados)} nota={`${nf(val.ors_no_ligadas)} ORs · ${nf(val.folios_fuera_del_rango_cargado)} fuera del rango cargado`} />
             <Kpi titulo="Tickets sin OR" valor={nf(val.tickets_sin_or)} nota="cargados pero ninguna OR los menciona" />
           </div>
+          {val.deben_sin_folio_lista.length > 0 && <>
+            <div className="panel-titulo">ORs que según la política deben traer ticket y no lo traen <CsvBtn nombre="syg_ors_sin_ticket" cols={['OR', 'Tipo de problema', 'Estatus', 'Producto', 'Creada']} filas={val.deben_sin_folio_lista.map(x => [x.or, x.problema, x.estatus, x.equipo, x.creada])} /></div>
+            <table className="tabla"><thead><tr><th>OR</th><th>Tipo de problema</th><th>Estatus</th><th>Producto</th><th>Creada</th></tr></thead>
+              <tbody>{val.deben_sin_folio_lista.slice(0, 10).map(x => <tr key={x.or}><td>{x.or}</td><td>{x.problema}</td><td>{x.estatus}</td><td>{x.equipo}</td><td>{x.creada}</td></tr>)}</tbody></table>
+            <p className="an-nota">Política de captura GUI-ECO-SYG-003: el ticket va en la OR de garantía para ligarla con la plataforma. Se muestran 10 de {nf(val.ors_deben_sin_folio)}; el CSV trae hasta 200.</p>
+          </>}
           {val.folios_no_encontrados > 0 && <>
             <div className="panel-titulo">Folios de OR que no están en los tickets cargados <CsvBtn nombre="syg_folios_no_encontrados" cols={['Folio', 'ORs', 'Fuera del rango cargado']} filas={val.no_encontrados.map(x => [x.folio, x.ors.join(' | '), x.fuera_de_rango ? 'Sí' : 'No'])} /></div>
             <table className="tabla"><thead><tr><th>Folio</th><th>ORs</th><th>¿Fuera del rango cargado?</th></tr></thead>
@@ -67,7 +73,7 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
               <Kpi titulo="Tasa de cierre" valor={pct(k.tasa_cierre)} nota="los tickets recientes aún están en proceso, por eso baja" />
               <Kpi titulo="Días al cierre (mediana)" valor={k.dias_mediana == null ? '-' : nf(k.dias_mediana, 1)} nota={`9 de cada 10 en ${k.dias_p90 == null ? '-' : nf(k.dias_p90, 0)} días`} />
               <Kpi titulo="Tickets sin OR" valor={nf(k.sin_or)} nota={`${pct(k.pct_sin_or)} de los tickets`} />
-              <Kpi titulo="ORs sin ticket" valor={hayOrs ? nf(k.ors_sin_ticket) : '-'} nota={hayOrs ? `${nf(k.ors_con_ticket)} ORs sí traen ticket · ${nf(k.ors_ticket_no_encontrado)} apuntan a un ticket que no está cargado` : 'Carga la base de ORs'} />
+              <Kpi titulo="ORs de garantía sin ticket" valor={hayOrs ? nf(k.ors_garantia_sin_ticket) : '-'} nota={hayOrs ? `Son las que según la política deben traerlo. Las internas (rehabilitación, ensamble…) no llevan ticket` : 'Carga la base de ORs'} />
             </div>
             <div className="sg-grid dos">
               <TarjetaGrafica titulo="Tickets por mes" sub="Recibidos y cerrados · el último mes aún no cierra" csv="syg_tickets_por_mes" tabla={{ cols: ['Mes', 'Tickets', 'Cerrados', 'Tasa de cierre', 'Mediana días'], filas: r.por_mes.map(m => [m.mes, m.tickets, m.cerrados, pct(m.tasa_cierre), m.dias_mediana ?? '']) }}>
