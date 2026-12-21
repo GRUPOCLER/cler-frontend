@@ -117,7 +117,7 @@ function TablaOcupacion({ items }) {
       ))}</tbody></table></div>
   )
 }
-const tituloDe = (i) => [i.c, i.b, i.z && 'Zona ' + i.z, i.n > 0 ? `${i.n} producto(s), ${nf(i.s)} pzas` : (!i.t || i.t === 'rack' ? 'Vacia' : '')].filter(Boolean).join(' - ')
+const tituloDe = (i) => [i.c, i.b, i.z && 'Zona ' + i.z, i.n > 0 ? `${i.n} producto(s)${i.s == null ? '' : ', ' + nf(i.s) + ' pzas'}` : (!i.t || i.t === 'rack' ? 'Vacia' : '')].filter(Boolean).join(' - ')
 // ---------- MAPA con existencias ----------
 function Mapa({ toast }) {
   const [d, setD] = useState(null)
@@ -245,11 +245,19 @@ function ModalNuevo({ toast, onClose, onCreado }) {
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
   const crear = async () => {
     setOcupado(true)
-    try { const r = await inv.post('/conteos', f); toast('Conteo creado con ' + r.progreso.ubicaciones + ' ubicaciones', 'ok'); onCreado(r.id) }
-    catch (e) { toast(e.message, 'error'); setOcupado(false) }
+    try {
+      let r
+      try { r = await inv.post('/conteos', f) }
+      catch (e) {
+        if (!String(e.message).startsWith('SYNC:')) throw e
+        if (!window.confirm(e.message.slice(5) + '\n\n¿Crear el conteo de todos modos? (Aceptar = sí, con las existencias que hay · Cancelar = esperar a que Odoo responda)')) { setOcupado(false); return }
+        r = await inv.post('/conteos', { ...f, forzar: true })
+      }
+      toast('Conteo creado con ' + r.progreso.ubicaciones + ' ubicaciones', 'ok'); onCreado(r.id)
+    } catch (e) { toast(e.message, 'error'); setOcupado(false) }
   }
   return (
-    <Modal titulo="Nuevo conteo" sub="Se arma con las existencias de Odoo de la ultima sincronizacion. Odoo no se modifica." onClose={onClose}>
+    <Modal titulo="Nuevo conteo" sub="Al crearlo se sincronizan las existencias de Odoo y de ahi sale lo esperado. Odoo no se modifica." onClose={onClose}>
       <div className="inv-form">
         <label>Nombre<input className="inp" value={f.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Ej. Conteo ciclico bodega 1" /></label>
         <label>Bodega<select className="inp" value={f.bodega} onChange={e => set('bodega', e.target.value)}><option value="">Todas</option>{(filtros.bodegas || []).map(b => <option key={b}>{b}</option>)}</select></label>
