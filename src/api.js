@@ -508,7 +508,8 @@ export const reh = {
   fotoUrl: (id, mini = true) => _blob('r' + id + mini, `${REH}/fotos/${id}${mini ? '?mini=true' : ''}`),
   plantilla: async () => { const r = await reqRaw(REH + '/plantilla'); descargar('plantilla_relacion_rehabilitados.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
 }
-export const nivelInv = () => ({ admin: 3, gerente: 3, auditor: 2, operador: 1 }[rolEn('inventario')] || 0)
+export const nivelInv = () => ({ admin: 3, gerente: 3, auditor_lider: 2, auditor: 2, operador: 1 }[rolEn('inventario')] || 0)
+export const puedeCiclicoInv = () => ['admin', 'gerente', 'auditor_lider'].includes(rolEn('inventario'))
 
 // ── Seguimiento para el cliente (liga publica por OV) ──
 export const ovEnlaceVer = (id) => req(`/api/ov/${id}/enlace`)

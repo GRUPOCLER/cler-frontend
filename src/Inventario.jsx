@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as api from './api'
 import { Modal } from './ControlOV'
+import ModalCiclico from './InvCiclico'
 import { useSondeo } from './compartido'
 import { nf } from './util'
 import ConteoDetalle from './InvConteo'
@@ -219,6 +220,7 @@ function Conteos({ toast }) {
   const gestor = api.esJefeEn('inventario')
   const [lista, setLista] = useState(null)
   const [nuevo, setNuevo] = useState(false)
+  const [ciclico, setCiclico] = useState(false)
   const cargar = useCallback(() => inv.get('/conteos').then(setLista).catch(e => toast(e.message, 'error')), [toast])
   useEffect(() => { cargar() }, [cargar])
   if (!lista) return <div className="cargando">Cargando conteos...</div>
@@ -226,7 +228,10 @@ function Conteos({ toast }) {
     <div className="panel">
       <div className="inv-fila" style={{ justifyContent: 'space-between' }}>
         <div className="panel-titulo" style={{ margin: 0 }}>Conteos de inventario</div>
-        {gestor && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo conteo</button>}
+        <div className="inv-fila">
+          {api.puedeCiclicoInv() && <button className={gestor ? 'btn-sec' : 'btn-principal'} onClick={() => setCiclico(true)}>Conteo cíclico</button>}
+          {gestor && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo conteo</button>}
+        </div>
       </div>
       {lista.length === 0 ? <div className="sub-pag" style={{ marginTop: 12 }}>{gestor ? 'Aun no hay conteos. Crea el primero.' : 'No tienes conteos abiertos por ahora.'}</div> : (
         <div className="lista-scroll"><table className="tabla"><thead><tr><th>Conteo</th><th>Alcance</th><th>Estatus</th><th>Avance</th>{!gestor && <th>Mis ubicaciones</th>}<th>Creado</th></tr></thead>
@@ -240,6 +245,7 @@ function Conteos({ toast }) {
               <td>{fh(c.fecha)}</td>
             </tr>))}</tbody></table></div>
       )}
+      {ciclico && <ModalCiclico toast={toast} onClose={() => setCiclico(false)} onCreado={(id) => { setCiclico(false); nav('/inventario/conteos/' + id) }} />}
       {nuevo && <ModalNuevo toast={toast} onClose={() => setNuevo(false)} onCreado={(id) => { setNuevo(false); nav('/inventario/conteos/' + id) }} />}
     </div>
   )
