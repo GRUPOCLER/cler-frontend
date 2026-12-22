@@ -288,6 +288,7 @@ function Final({ id, conteo, toast }) {
   const [firmas, setFirmas] = useState([{ nombre: '', cargo: '' }])
   const [ocupado, setOcupado] = useState(false)
   const [ne, setNe] = useState(null)
+  const [dic, setDic] = useState(null)
   const cargar = useCallback(async (actualizar = false) => {
     setOcupado(true)
     try { const x = await inv.get(`/conteos/${id}/final?actualizar_costos=${actualizar}&movimientos_=${op.mov}&ajustado=${op.ajustado}`); setR(x); if (x.firmas.length) setFirmas(x.firmas) } catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
@@ -304,7 +305,7 @@ function Final({ id, conteo, toast }) {
         <div className="inv-fila" style={{ justifyContent: 'space-between' }}>
           <div className="inv-fila"><label className="inv-chk"><input type="checkbox" checked={op.ajustado} onChange={e => setOp({ ...op, ajustado: e.target.checked })} /> Ajustar por comprometido y reconteo externo</label>
             <label className="inv-chk"><input type="checkbox" checked={op.mov} onChange={e => setOp({ ...op, mov: e.target.checked })} /> Incluir movimientos de Odoo</label></div>
-          <div className="inv-fila"><button className="btn-sec" disabled={ocupado} onClick={() => cargar(true)}>Actualizar costos desde Odoo</button><button className="btn-principal" onClick={() => window.print()}>Imprimir informe</button></div></div>
+          <div className="inv-fila"><button className="btn-sec" disabled={ocupado} onClick={() => cargar(true)}>Actualizar costos desde Odoo</button><button className="btn-sec" onClick={() => setDic({ unidad: '', ubicacion: '', ciudad: '', auditado: '' })}>Dictamen (Word)</button><button className="btn-principal" onClick={() => window.print()}>Imprimir informe</button></div></div>
         <div className="inv-fila" style={{ marginTop: 10 }}>{['valor', 'faltantes', 'inventario', 'compensados', 'defectuosos', 'movimientos', 'causas', 'otras_un'].map(s => <button key={s} className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/final/csv?seccion=${s}`).catch(e => toast(e.message, 'error'))}>CSV {s.replace('_', ' ')}</button>)}</div>
       </div>
       <div className="inv-informe">
@@ -328,6 +329,10 @@ function Final({ id, conteo, toast }) {
         <div className="panel inv-firmas"><div className="panel-titulo">Firmas de recibido</div>
           <div className="inv-firmas-grid">{firmas.map((f, i) => <div key={i} className="inv-firma"><div className="inv-firma-linea" /><div>{f.nombre || ' '}</div><div className="sub-pag" style={{ margin: 0 }}>{f.cargo}</div></div>)}</div></div>
       </div>
+      {dic && <Modal titulo="Dictamen de revisión de auditoría" sub="Formato F-CLE-AUD-12. Se llena con las cifras del conteo; lo demás lo completa el auditor en Word." onClose={() => setDic(null)}>
+        {[['unidad', 'Unidad de negocio'], ['ubicacion', 'Ubicación (dirección)'], ['ciudad', 'Ciudad de la firma'], ['auditado', 'Personal auditado']].map(([k, t]) => <label key={k} className="inv-fila" style={{ display: 'block', marginBottom: 8 }}>{t}<input className="inp" value={dic[k]} onChange={e => setDic({ ...dic, [k]: e.target.value })} /></label>)}
+        <div className="sub-pag">Las firmas salen de la lista "Firmas del informe". Los riesgos marcados son una sugerencia que el auditor confirma.</div>
+        <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={() => setDic(null)}>Cancelar</button><button className="btn-principal" onClick={async () => { try { const q = new URLSearchParams({ ...dic, movimientos_: op.mov }); await inv.docx(`/conteos/${id}/dictamen.docx?${q}`, `${id}_dictamen.docx`); setDic(null) } catch (e) { toast(e.message, 'error') } }}>Generar Word</button></div></Modal>}
       <div className="panel inv-no-print"><div className="panel-titulo">Firmas del informe (hasta 6)</div>
         {firmas.map((f, i) => <div key={i} className="inv-fila" style={{ marginBottom: 6 }}><input className="inp" placeholder="Nombre" value={f.nombre} onChange={e => setFirmas(firmas.map((x, j) => j === i ? { ...x, nombre: e.target.value } : x))} /><input className="inp" placeholder="Cargo" value={f.cargo} onChange={e => setFirmas(firmas.map((x, j) => j === i ? { ...x, cargo: e.target.value } : x))} /><button className="btn-sec" onClick={() => setFirmas(firmas.filter((_, j) => j !== i))}>Quitar</button></div>)}
         <div className="inv-fila">{firmas.length < 6 && <button className="btn-sec" onClick={() => setFirmas([...firmas, { nombre: '', cargo: '' }])}>Agregar persona</button>}<button className="btn-principal" onClick={guardaFirmas}>Guardar firmas</button></div></div>
