@@ -6,6 +6,7 @@ import { Modal } from './ControlOV'
 import { nf } from './util'
 import { fh, dinero } from './InvUI'
 import Sankey from './InvSankey'
+import { PorAcomodar } from './InvConsolidado'
 
 const inv = api.inv
 const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar']]
@@ -317,6 +318,7 @@ function Final({ id, conteo, toast }) {
         </div>
         <Analisis id={id} mov={op.mov} toast={toast} />
         <Familias r={r} id={id} />
+        <PorAcomodar r={r} />
         {r.movimientos && <div className="panel"><div className="panel-titulo">Flujo de la diferencia (Sankey): de qué viene lo que no cuadra</div><Sankey mv={r.movimientos} fmtV={dinero} fmtU={nf} /></div>}
         {real && <div className="panel"><div className="panel-titulo">Cifra real (despues de ajustes)</div>
           <table className="tabla"><tbody>{real.puente.map(p => <tr key={p.clave} style={{ cursor: 'default' }}><td><b>{p.etiqueta}</b><div className="sub-pag" style={{ margin: 0 }}>{p.detalle}</div></td><td style={{ textAlign: 'right' }}>{dinero(p.valor)}</td></tr>)}</tbody></table>

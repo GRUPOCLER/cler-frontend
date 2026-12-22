@@ -8,6 +8,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import * as api from './api'
 import { Modal } from './ControlOV'
 import ModalCiclico from './InvCiclico'
+import Consolidado from './InvConsolidado'
 import { useSondeo } from './compartido'
 import { nf } from './util'
 import ConteoDetalle from './InvConteo'
@@ -221,22 +222,27 @@ function Conteos({ toast }) {
   const [lista, setLista] = useState(null)
   const [nuevo, setNuevo] = useState(false)
   const [ciclico, setCiclico] = useState(false)
+  const [sel, setSel] = useState([])
+  const [cons, setCons] = useState(null)
   const cargar = useCallback(() => inv.get('/conteos').then(setLista).catch(e => toast(e.message, 'error')), [toast])
   useEffect(() => { cargar() }, [cargar])
   if (!lista) return <div className="cargando">Cargando conteos...</div>
+  if (cons) return <Consolidado ids={cons} toast={toast} onClose={() => setCons(null)} />
   return (
     <div className="panel">
       <div className="inv-fila" style={{ justifyContent: 'space-between' }}>
         <div className="panel-titulo" style={{ margin: 0 }}>Conteos de inventario</div>
         <div className="inv-fila">
+          {gestor && lista.length > 1 && <button className="btn-sec" disabled={sel.length < 2} title="Marca 2 o mas conteos en la lista" onClick={() => setCons(sel)}>Consolidar conteos{sel.length ? ` (${sel.length})` : ''}</button>}
           {api.puedeCiclicoInv() && <button className={gestor ? 'btn-sec' : 'btn-principal'} onClick={() => setCiclico(true)}>Conteo cíclico</button>}
           {gestor && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo conteo</button>}
         </div>
       </div>
       {lista.length === 0 ? <div className="sub-pag" style={{ marginTop: 12 }}>{gestor ? 'Aun no hay conteos. Crea el primero.' : 'No tienes conteos abiertos por ahora.'}</div> : (
-        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Conteo</th><th>Alcance</th><th>Estatus</th><th>Avance</th>{!gestor && <th>Mis ubicaciones</th>}<th>Creado</th></tr></thead>
+        <div className="lista-scroll"><table className="tabla"><thead><tr>{gestor && <th title="Para consolidar"></th>}<th>Conteo</th><th>Alcance</th><th>Estatus</th><th>Avance</th>{!gestor && <th>Mis ubicaciones</th>}<th>Creado</th></tr></thead>
           <tbody>{lista.map(c => (
             <tr key={c.id} onClick={() => nav('/inventario/conteos/' + c.id)}>
+              {gestor && <td onClick={e => e.stopPropagation()}><input type="checkbox" checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} /></td>}
               <td><b>{c.nombre}</b><div className="sub-pag" style={{ margin: 0 }}>{c.id}{c.tipo === 'producto' ? ' - por producto' : ''}</div></td>
               <td>{c.alcance}</td>
               <td><span className={'chip ' + (c.estatus === 'abierto' ? 'chip-ok' : c.estatus === 'pausado' ? 'chip-warn' : '')}>{c.estatus}</span></td>
