@@ -76,9 +76,9 @@ function Capturar({ id, conteo, toast, onCambio }) {
         <input ref={scan} className="inp" autoFocus placeholder="Escanea o escribe la ubicacion" value={buscar} onChange={e => setBuscar(e.target.value)} />
         <button className="btn-principal" type="submit">Abrir</button>
         <select className="inp" style={{ maxWidth: 190 }} value={ver} onChange={e => setVer(e.target.value)}><option value="pendiente">Pendientes de contar</option><option value="contada">Ya contadas</option><option value="todas">Todas</option></select>
-        <label className="inv-chk"><input type="checkbox" checked={mias} onChange={e => setMias(e.target.checked)} /> Solo las mias</label>
+        {api.esJefeEn('inventario') && <label className="inv-chk"><input type="checkbox" checked={mias} onChange={e => setMias(e.target.checked)} /> Solo las mias</label>}
       </form>
-      {!lista ? <div className="cargando">Cargando...</div> : lista.length === 0 ? <div className="sub-pag" style={{ marginTop: 12 }}>{mias ? 'No tienes ubicaciones asignadas que coincidan. Desmarca «Solo las mias» para ver todas.' : ver === 'pendiente' ? 'No hay ubicaciones pendientes.' : 'Sin ubicaciones.'}</div> : (
+      {!lista ? <div className="cargando">Cargando...</div> : lista.length === 0 ? <div className="sub-pag" style={{ marginTop: 12 }}>{mias ? 'No tienes ubicaciones asignadas que coincidan.' : ver === 'pendiente' ? 'No hay ubicaciones pendientes.' : 'Sin ubicaciones.'}</div> : (
         <div className="lista-scroll"><table className="tabla"><thead><tr><th>Ubicacion</th><th>Grupo</th><th>Estado</th><th>Asignada a</th></tr></thead>
           <tbody>{lista.slice(0, lim).map(u => (
             <tr key={u.codigo} onClick={() => !cerrada && abrir(u.codigo)}>
