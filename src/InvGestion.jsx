@@ -5,6 +5,7 @@ import * as api from './api'
 import { Modal } from './ControlOV'
 import { nf } from './util'
 import { fh, dinero } from './InvUI'
+import Sankey from './InvSankey'
 
 const inv = api.inv
 const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar']]
@@ -230,6 +231,31 @@ function RecoSku({ id, toast }) {
   )
 }
 
+
+// ---------- Analisis (hallazgos y recomendaciones; Claude opcional, solo en este modulo) ----------
+const PRIO = { Alta: 'chip-warn', Media: '', Baja: 'chip-ok' }
+function Analisis({ id, mov, toast }) {
+  const [a, setA] = useState(null)
+  const [ia, setIa] = useState(null)
+  const [pensando, setPensando] = useState(false)
+  useEffect(() => { setIa(null); inv.get(`/conteos/${id}/analisis?movimientos_=${mov}`).then(setA).catch(e => toast(e.message, 'error')) }, [id, mov, toast])
+  const pulir = async () => { setPensando(true); try { setIa(await inv.post(`/conteos/${id}/analisis/claude`, { movimientos: mov })) } catch (e) { toast(e.message, 'error') } finally { setPensando(false) } }
+  if (!a) return <div className="panel"><div className="cargando">Analizando...</div></div>
+  return (
+    <div className="panel">
+      <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Análisis y recomendaciones</div>
+        <button className="btn-principal inv-no-print" disabled={pensando || !a.claude_disponible} title={a.claude_disponible ? '' : 'Falta configurar ANTHROPIC_API_KEY en el servidor'} onClick={pulir}>{pensando ? 'Redactando...' : 'Pulir con Claude'}</button></div>
+      <p className="lead" style={{ fontWeight: 600 }}>{a.titular}</p>
+      <div className="sub-pag">Explicado: {a.explicado_pct}% de la diferencia del conteo.{!a.claude_disponible && ' Claude no está configurado; el análisis se genera con reglas.'}</div>
+      {ia && <div className="ov-aviso" style={{ whiteSpace: 'pre-wrap', margin: '10px 0' }}><b>Análisis redactado por Claude</b> <span className="sub-pag">({ia.modelo}; solo cifras agregadas, revísalo antes de usarlo)</span>{'\n\n'}{ia.texto}</div>}
+      <div className="panel-titulo" style={{ marginTop: 12 }}>Hallazgos</div>
+      <ul className="pasos">{a.hallazgos.map((h, i) => <li key={i}><b>{h.titulo}.</b> {h.texto}</li>)}{a.hallazgos.length === 0 && <li>Sin hallazgos relevantes.</li>}</ul>
+      <div className="panel-titulo" style={{ marginTop: 12 }}>Recomendaciones</div>
+      <table className="tabla"><tbody>{a.recomendaciones.map((r, i) => <tr key={i} style={{ cursor: 'default' }}><td style={{ width: 80 }}><span className={'chip ' + (PRIO[r.prioridad] || '')}>{r.prioridad}</span></td><td><b>{r.accion}</b><div className="sub-pag" style={{ margin: 0 }}>{r.motivo}</div></td></tr>)}</tbody></table>
+    </div>
+  )
+}
+
 // ---------- Reporte final + firmas + informe ----------
 function Final({ id, conteo, toast }) {
   const [r, setR] = useState(null)
@@ -263,6 +289,8 @@ function Final({ id, conteo, toast }) {
           <Avisos l={r.avisos} />{r.sin_costo.length > 0 && <div className="ov-aviso ov-aviso--warn">{r.sin_costo.length} productos sin costo en Odoo: {r.sin_costo.slice(0, 12).join(', ')}</div>}
           <div className="inv-kpis"><Kpi t="Valor sistema" v={dinero(v.valor_sistema)} /><Kpi t="Valor contado" v={dinero(v.valor_contado)} /><Kpi t="Diferencia" v={dinero(v.diferencia)} n={`faltante ${dinero(v.faltante)} / sobrante ${dinero(v.sobrante)}`} /><Kpi t="Incidencias" v={r.incidencias.total} n={`${r.incidencias.abiertas} abiertas`} /></div>
         </div>
+        <Analisis id={id} mov={op.mov} toast={toast} />
+        {r.movimientos && <div className="panel"><div className="panel-titulo">Flujo de la diferencia (Sankey): de qué viene lo que no cuadra</div><Sankey mv={r.movimientos} fmtV={dinero} fmtU={nf} /></div>}
         {real && <div className="panel"><div className="panel-titulo">Cifra real (despues de ajustes)</div>
           <table className="tabla"><tbody>{real.puente.map(p => <tr key={p.clave} style={{ cursor: 'default' }}><td><b>{p.etiqueta}</b><div className="sub-pag" style={{ margin: 0 }}>{p.detalle}</div></td><td style={{ textAlign: 'right' }}>{dinero(p.valor)}</td></tr>)}</tbody></table>
           <div className="sub-pag">Real: faltante {dinero(real.faltante)} ({nf(real.faltante_u)} piezas) / sobrante {dinero(real.sobrante)} ({nf(real.sobrante_u)} piezas). No vendible: {dinero(real.no_vendible)}.</div></div>}
