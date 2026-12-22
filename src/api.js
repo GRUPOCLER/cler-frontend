@@ -476,6 +476,7 @@ export const inv = {
   post: (p, body) => req(INV + p, { method: 'POST', body: JSON.stringify(body || {}) }),
   archivo: (p, archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(INV + p, fd) },
   csv: async (p) => { const r = await req(INV + p); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) },
+  xlsx: async (p, nombre) => { const r = await reqRaw(INV + p); descargar(nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
 }
 export const com = {
   get: (p) => req('/api/comercial' + p),

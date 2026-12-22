@@ -5,6 +5,7 @@ import * as api from './api'
 import { Modal } from './ControlOV'
 import { nf } from './util'
 import { fh, dinero } from './InvUI'
+import Sankey from './InvSankey'
 
 const inv = api.inv
 const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar']]
@@ -33,7 +34,7 @@ function Resumen({ id, toast }) {
       </div>
       <div className="panel">
         <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Diferencias ({r.diferencias.length})</div>
-          <div className="inv-fila"><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/reporte/csv`)}>CSV diferencias</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/reporte/csv?todas=true`)}>CSV completo</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/totales-sku/csv`)}>CSV por SKU</button></div></div>
+          <div className="inv-fila"><button className="btn-principal" onClick={() => inv.xlsx(`/conteos/${id}/resultados.xlsx`, `${id}_resultados.xlsx`).catch(e => toast(e.message, 'error'))}>Reporte completo (Excel)</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/reporte/csv`)}>CSV diferencias</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/reporte/csv?todas=true`)}>CSV completo</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/totales-sku/csv`)}>CSV por SKU</button></div></div>
         <div className="lista-scroll"><table className="tabla"><thead><tr><th>Ubicacion</th><th>Clave</th><th>Sistema</th><th>Contado</th><th>Dif.</th><th>Valor</th><th>Contado por</th></tr></thead>
           <tbody>{r.diferencias.slice(0, 300).map((d, i) => <tr key={i} style={{ cursor: 'default' }}><td>{d.codigo}</td><td><b>{d.producto}</b>{d.inesperado && <span className="chip chip-warn" style={{ marginLeft: 6 }}>no esperado</span>}<div className="sub-pag" style={{ margin: 0 }}>{d.descripcion}</div></td><td>{nf(d.esperado)}</td><td>{nf(d.contado)}</td><td><Num v={d.diferencia} /></td><td>{s.con_costos ? dinero(d.valor) : '-'}</td><td>{d.contado_por}</td></tr>)}</tbody></table></div>
       </div>
@@ -53,12 +54,14 @@ function Reconteo({ id, toast, onCambio }) {
   const [quien, setQuien] = useState('')
   const [modo, setModo] = useState('ciego')
   const [prod, setProd] = useState('')
+  const [todas, setTodas] = useState(false)
+  const [ubq, setUbq] = useState('')
   const [forzar, setForzar] = useState(null)
   const [dec, setDec] = useState(null)
   const [canc, setCanc] = useState(null)
   const cargar = useCallback(async () => {
-    try { const [c, s] = await Promise.all([inv.get(`/conteos/${id}/reconteo/candidatos?producto=${encodeURIComponent(prod)}`), inv.get(`/conteos/${id}/reconteo/seguimiento`)]); setCand(c); setSeg(s) } catch (e) { toast(e.message, 'error') }
-  }, [id, prod, toast])
+    try { const [c, s] = await Promise.all([inv.get(`/conteos/${id}/reconteo/candidatos?producto=${encodeURIComponent(prod)}&todas=${todas}&ubicacion=${encodeURIComponent(ubq)}`), inv.get(`/conteos/${id}/reconteo/seguimiento`)]); setCand(c); setSeg(s) } catch (e) { toast(e.message, 'error') }
+  }, [id, prod, todas, ubq, toast])
   useEffect(() => { cargar(); inv.get('/usuarios').then(setUs).catch(() => {}) }, [cargar])
   const crear = async (forz) => {
     const codigos = Object.keys(sel).filter(k => sel[k])
@@ -73,17 +76,20 @@ function Reconteo({ id, toast, onCambio }) {
         <div className="panel-titulo">Elegir ubicaciones para recontar</div>
         <div className="sub-pag">Se recuenta por otra persona. A ciegas = no ve la cuenta anterior. La cuenta anterior queda en el historial.</div>
         <div className="inv-fila">
+          <label className="inv-chk"><input type="checkbox" checked={todas} onChange={e => { setTodas(e.target.checked); setSel({}) }} /> Todas las ubicaciones contadas (no solo con diferencia)</label>
+          <input className="inp" placeholder="Buscar ubicacion" value={ubq} onChange={e => setUbq(e.target.value)} />
           <input className="inp" placeholder="Buscar por producto (opcional)" value={prod} onChange={e => setProd(e.target.value)} />
           <select className="inp" value={quien} onChange={e => setQuien(e.target.value)}><option value="">Sin asignar</option>{us.map(u => <option key={u.usuario} value={u.usuario}>{u.nombre}</option>)}</select>
           <select className="inp" value={modo} onChange={e => setModo(e.target.value)}><option value="ciego">A ciegas</option><option value="previo">Viendo la cuenta previa</option></select>
+          {todas && elegibles.length > 0 && <button className="btn-sec" onClick={() => setSel(Object.fromEntries(elegibles.slice(0, 300).map(u => [u.codigo, true])))}>Marcar visibles</button>}
           <button className="btn-principal" disabled={!Object.values(sel).some(Boolean)} onClick={() => crear(false)}>Mandar a reconteo</button>
         </div>
         <div className="lista-scroll"><table className="tabla"><thead><tr><th style={{ width: 40 }} /><th>Ubicacion</th><th>Lineas con dif.</th><th>Unidades</th><th>%</th><th>Detalle</th></tr></thead>
           <tbody>{elegibles.slice(0, 300).map(u => (
             <tr key={u.codigo} style={{ cursor: 'default' }}><td><input type="checkbox" aria-label={'Elegir ' + u.codigo} checked={!!sel[u.codigo]} onChange={e => setSel(s => ({ ...s, [u.codigo]: e.target.checked }))} /></td>
               <td><b>{u.codigo}</b><div className="sub-pag" style={{ margin: 0 }}>Ronda {u.ronda}</div></td><td>{u.lineas_dif}</td><td>{nf(u.unidades_dif)}</td><td>{u.pct === null ? '-' : u.pct + '%'}</td>
-              <td>{u.lineas.map(l => `${l.producto} ${l.esperado}/${l.contado === null ? '-' : l.contado}`).join(', ')}</td></tr>))}</tbody></table></div>
-        {elegibles.length === 0 && <div className="sub-pag">No hay ubicaciones contadas con diferencia.</div>}
+              <td>{(u.lineas.length ? u.lineas : []).map(l => `${l.producto} ${l.esperado}/${l.contado === null ? '-' : l.contado}`).join(', ')}</td></tr>))}</tbody></table></div>
+        {elegibles.length === 0 && <div className="sub-pag">{todas ? 'No hay ubicaciones contadas.' : 'No hay ubicaciones contadas con diferencia.'}</div>}
       </div>
       <div className="panel">
         <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Seguimiento de reconteos</div>
@@ -225,6 +231,56 @@ function RecoSku({ id, toast }) {
   )
 }
 
+
+// ---------- Analisis (hallazgos y recomendaciones; Claude opcional, solo en este modulo) ----------
+const PRIO = { Alta: 'chip-warn', Media: '', Baja: 'chip-ok' }
+function Analisis({ id, mov, toast }) {
+  const [a, setA] = useState(null)
+  const [ia, setIa] = useState(null)
+  const [pensando, setPensando] = useState(false)
+  useEffect(() => { setIa(null); inv.get(`/conteos/${id}/analisis?movimientos_=${mov}`).then(setA).catch(e => toast(e.message, 'error')) }, [id, mov, toast])
+  const pulir = async () => { setPensando(true); try { setIa(await inv.post(`/conteos/${id}/analisis/claude`, { movimientos: mov })) } catch (e) { toast(e.message, 'error') } finally { setPensando(false) } }
+  if (!a) return <div className="panel"><div className="cargando">Analizando...</div></div>
+  return (
+    <div className="panel">
+      <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Análisis y recomendaciones</div>
+        <button className="btn-principal inv-no-print" disabled={pensando || !a.claude_disponible} title={a.claude_disponible ? '' : 'Falta configurar ANTHROPIC_API_KEY en el servidor'} onClick={pulir}>{pensando ? 'Redactando...' : 'Pulir con Claude'}</button></div>
+      <p className="lead" style={{ fontWeight: 600 }}>{a.titular}</p>
+      <div className="sub-pag">Explicado: {a.explicado_pct}% de la diferencia del conteo.{!a.claude_disponible && ' Claude no está configurado; el análisis se genera con reglas.'}</div>
+      {ia && <div className="ov-aviso" style={{ whiteSpace: 'pre-wrap', margin: '10px 0' }}><b>Análisis redactado por Claude</b> <span className="sub-pag">({ia.modelo}; solo cifras agregadas, revísalo antes de usarlo)</span>{'\n\n'}{ia.texto}</div>}
+      <div className="panel-titulo" style={{ marginTop: 12 }}>Hallazgos</div>
+      <ul className="pasos">{a.hallazgos.map((h, i) => <li key={i}><b>{h.titulo}.</b> {h.texto}</li>)}{a.hallazgos.length === 0 && <li>Sin hallazgos relevantes.</li>}</ul>
+      <div className="panel-titulo" style={{ marginTop: 12 }}>Recomendaciones</div>
+      <table className="tabla"><tbody>{a.recomendaciones.map((r, i) => <tr key={i} style={{ cursor: 'default' }}><td style={{ width: 80 }}><span className={'chip ' + (PRIO[r.prioridad] || '')}>{r.prioridad}</span></td><td><b>{r.accion}</b><div className="sub-pag" style={{ margin: 0 }}>{r.motivo}</div></td></tr>)}</tbody></table>
+    </div>
+  )
+}
+
+// ---------- Por division y grupo (familias de producto; sirve para compensar por familia) ----------
+function Familias({ r, id }) {
+  const cl = r.clasificacion
+  const [por, setPor] = useState('division')
+  const [abierto, setAbierto] = useState(null)
+  if (!cl) return null
+  const filas = por === 'division' ? cl.por_division : cl.por_grupo
+  if (!cl.disponible) return <div className="panel"><div className="panel-titulo">Diferencias por división y grupo</div><div className="sub-pag">Ningún producto está en el maestro de categorías. Cárgalo en Control de OV (archivo CATEGORIAS) para ver esta vista.</div></div>
+  const campo = por === 'division' ? 'division' : 'grupo'
+  return (
+    <div className="panel">
+      <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Diferencias por {por === 'division' ? 'división' : 'grupo'} de producto</div>
+        <div className="inv-fila inv-no-print"><select className="inp" value={por} onChange={e => { setPor(e.target.value); setAbierto(null) }}><option value="division">Por división</option><option value="grupo">Por grupo</option></select>
+          <button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/final/csv?seccion=${por}`)}>CSV</button></div></div>
+      <div className="sub-pag">{cl.cobertura.clasificados} de {cl.cobertura.total} productos tienen clasificación. «Compensado» es lo que un faltante de la familia cubre con un sobrante de la misma familia.</div>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>{por === 'division' ? 'División' : 'Grupo'}</th><th>Prod.</th><th>Con dif.</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Faltante</th><th>Sobrante</th><th>Compensado</th><th>Falt. neto</th><th>Sobr. neto</th></tr></thead>
+        <tbody>{filas.map(g => <>
+          <tr key={g.nombre} style={{ cursor: 'pointer' }} onClick={() => setAbierto(abierto === g.nombre ? null : g.nombre)}><td><b>{g.nombre}</b>{g.division && <div className="sub-pag" style={{ margin: 0 }}>{g.division}</div>}</td><td>{g.productos}</td><td>{g.con_diferencia}</td><td>{dinero(g.sistema)}</td><td>{dinero(g.contado)}</td>
+            <td style={{ color: g.diferencia < 0 ? 'var(--er, #c0392b)' : g.diferencia > 0 ? 'var(--ok, #2e8b57)' : undefined }}>{dinero(g.diferencia)}</td><td>{dinero(g.faltante)}</td><td>{dinero(g.sobrante)}</td><td>{dinero(g.compensado)}</td><td>{dinero(g.faltante_neto)}</td><td>{dinero(g.sobrante_neto)}</td></tr>
+          {abierto === g.nombre && <tr key={g.nombre + '-d'} style={{ cursor: 'default' }}><td colSpan={11}><table className="tabla"><thead><tr><th>Clave</th><th>Descripción</th><th>Sistema</th><th>Contado</th><th>Dif.</th><th>Valor dif.</th></tr></thead>
+            <tbody>{r.inventario.filter(s => s[campo] === g.nombre && Math.abs(s.diferencia) > 0).sort((a, b) => Math.abs(b.valor_dif) - Math.abs(a.valor_dif)).map(s => <tr key={s.producto} style={{ cursor: 'default' }}><td><b>{s.producto}</b></td><td>{s.descripcion}</td><td>{nf(s.sistema)}</td><td>{nf(s.contado)}</td><td>{nf(s.diferencia)}</td><td>{dinero(s.valor_dif)}</td></tr>)}</tbody></table></td></tr>}</>)}</tbody></table></div>
+    </div>
+  )
+}
+
 // ---------- Reporte final + firmas + informe ----------
 function Final({ id, conteo, toast }) {
   const [r, setR] = useState(null)
@@ -258,6 +314,9 @@ function Final({ id, conteo, toast }) {
           <Avisos l={r.avisos} />{r.sin_costo.length > 0 && <div className="ov-aviso ov-aviso--warn">{r.sin_costo.length} productos sin costo en Odoo: {r.sin_costo.slice(0, 12).join(', ')}</div>}
           <div className="inv-kpis"><Kpi t="Valor sistema" v={dinero(v.valor_sistema)} /><Kpi t="Valor contado" v={dinero(v.valor_contado)} /><Kpi t="Diferencia" v={dinero(v.diferencia)} n={`faltante ${dinero(v.faltante)} / sobrante ${dinero(v.sobrante)}`} /><Kpi t="Incidencias" v={r.incidencias.total} n={`${r.incidencias.abiertas} abiertas`} /></div>
         </div>
+        <Analisis id={id} mov={op.mov} toast={toast} />
+        <Familias r={r} id={id} />
+        {r.movimientos && <div className="panel"><div className="panel-titulo">Flujo de la diferencia (Sankey): de qué viene lo que no cuadra</div><Sankey mv={r.movimientos} fmtV={dinero} fmtU={nf} /></div>}
         {real && <div className="panel"><div className="panel-titulo">Cifra real (despues de ajustes)</div>
           <table className="tabla"><tbody>{real.puente.map(p => <tr key={p.clave} style={{ cursor: 'default' }}><td><b>{p.etiqueta}</b><div className="sub-pag" style={{ margin: 0 }}>{p.detalle}</div></td><td style={{ textAlign: 'right' }}>{dinero(p.valor)}</td></tr>)}</tbody></table>
           <div className="sub-pag">Real: faltante {dinero(real.faltante)} ({nf(real.faltante_u)} piezas) / sobrante {dinero(real.sobrante)} ({nf(real.sobrante_u)} piezas). No vendible: {dinero(real.no_vendible)}.</div></div>}
