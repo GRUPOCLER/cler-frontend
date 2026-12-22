@@ -28,7 +28,9 @@ export default function ModalCiclico({ toast, onClose, onCreado }) {
   }, [q, modo])
   const elegida = sug.find(s => s.codigo.toUpperCase() === q.trim().toUpperCase())
   // aleatorio
-  const [a, setA] = useState({ n_ubicaciones: 10, n_productos: 0, bodega: '', zona: '', prefijo: '', dias_excluir: 30, incluir_vacias: false })
+  const [fam, setFam] = useState({ divisiones: [], grupos: [] })
+  useEffect(() => { inv.get('/familias').then(setFam).catch(() => {}) }, [])
+  const [a, setA] = useState({ n_ubicaciones: 10, n_productos: 0, bodega: '', zona: '', prefijo: '', division: '', grupo: '', dias_excluir: 30, incluir_vacias: false })
   const setAk = (k, v) => setA(x => ({ ...x, [k]: v }))
   const num = (v) => Math.max(0, Number(v) || 0)
 
@@ -67,6 +69,8 @@ export default function ModalCiclico({ toast, onClose, onCreado }) {
             <label>Productos (SKU) al azar<input className="inp" type="number" min="0" max="200" value={a.n_productos} onChange={e => setAk('n_productos', e.target.value)} /></label>
             <label>Bodega<select className="inp" value={a.bodega} onChange={e => setAk('bodega', e.target.value)}><option value="">Todas</option>{(filtros.bodegas || []).map(b => <option key={b}>{b}</option>)}</select></label>
             <label>Zona<select className="inp" value={a.zona} onChange={e => setAk('zona', e.target.value)}><option value="">Todas</option>{(filtros.zonas || []).map(b => <option key={b}>{b}</option>)}</select></label>
+            <label>División de producto<select className="inp" value={a.division} onChange={e => setA({ ...a, division: e.target.value, grupo: '' })}><option value="">Todas</option>{fam.divisiones.map(d => <option key={d}>{d}</option>)}</select></label>
+            <label>Grupo de producto<select className="inp" value={a.grupo} onChange={e => setAk('grupo', e.target.value)}><option value="">Todos</option>{fam.grupos.filter(g => !a.division || g.division.split(' / ').includes(a.division)).map(g => <option key={g.grupo} value={g.grupo}>{g.grupo}</option>)}</select></label>
             <label>Prefijo de ubicación (opcional)<input className="inp" value={a.prefijo} onChange={e => setAk('prefijo', e.target.value)} placeholder="Ej. ADIS1R" /></label>
             <label>No repetir lo contado en los últimos (días)<input className="inp" type="number" min="0" max="365" value={a.dias_excluir} onChange={e => setAk('dias_excluir', e.target.value)} /></label>
             <label className="inv-chk"><input type="checkbox" checked={a.incluir_vacias} onChange={e => setAk('incluir_vacias', e.target.checked)} /> Incluir ubicaciones vacías en el sorteo</label>

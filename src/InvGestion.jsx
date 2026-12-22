@@ -256,6 +256,31 @@ function Analisis({ id, mov, toast }) {
   )
 }
 
+// ---------- Por division y grupo (familias de producto; sirve para compensar por familia) ----------
+function Familias({ r, id }) {
+  const cl = r.clasificacion
+  const [por, setPor] = useState('division')
+  const [abierto, setAbierto] = useState(null)
+  if (!cl) return null
+  const filas = por === 'division' ? cl.por_division : cl.por_grupo
+  if (!cl.disponible) return <div className="panel"><div className="panel-titulo">Diferencias por división y grupo</div><div className="sub-pag">Ningún producto está en el maestro de categorías. Cárgalo en Control de OV (archivo CATEGORIAS) para ver esta vista.</div></div>
+  const campo = por === 'division' ? 'division' : 'grupo'
+  return (
+    <div className="panel">
+      <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Diferencias por {por === 'division' ? 'división' : 'grupo'} de producto</div>
+        <div className="inv-fila inv-no-print"><select className="inp" value={por} onChange={e => { setPor(e.target.value); setAbierto(null) }}><option value="division">Por división</option><option value="grupo">Por grupo</option></select>
+          <button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/final/csv?seccion=${por}`)}>CSV</button></div></div>
+      <div className="sub-pag">{cl.cobertura.clasificados} de {cl.cobertura.total} productos tienen clasificación. «Compensado» es lo que un faltante de la familia cubre con un sobrante de la misma familia.</div>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>{por === 'division' ? 'División' : 'Grupo'}</th><th>Prod.</th><th>Con dif.</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Faltante</th><th>Sobrante</th><th>Compensado</th><th>Falt. neto</th><th>Sobr. neto</th></tr></thead>
+        <tbody>{filas.map(g => <>
+          <tr key={g.nombre} style={{ cursor: 'pointer' }} onClick={() => setAbierto(abierto === g.nombre ? null : g.nombre)}><td><b>{g.nombre}</b>{g.division && <div className="sub-pag" style={{ margin: 0 }}>{g.division}</div>}</td><td>{g.productos}</td><td>{g.con_diferencia}</td><td>{dinero(g.sistema)}</td><td>{dinero(g.contado)}</td>
+            <td style={{ color: g.diferencia < 0 ? 'var(--er, #c0392b)' : g.diferencia > 0 ? 'var(--ok, #2e8b57)' : undefined }}>{dinero(g.diferencia)}</td><td>{dinero(g.faltante)}</td><td>{dinero(g.sobrante)}</td><td>{dinero(g.compensado)}</td><td>{dinero(g.faltante_neto)}</td><td>{dinero(g.sobrante_neto)}</td></tr>
+          {abierto === g.nombre && <tr key={g.nombre + '-d'} style={{ cursor: 'default' }}><td colSpan={11}><table className="tabla"><thead><tr><th>Clave</th><th>Descripción</th><th>Sistema</th><th>Contado</th><th>Dif.</th><th>Valor dif.</th></tr></thead>
+            <tbody>{r.inventario.filter(s => s[campo] === g.nombre && Math.abs(s.diferencia) > 0).sort((a, b) => Math.abs(b.valor_dif) - Math.abs(a.valor_dif)).map(s => <tr key={s.producto} style={{ cursor: 'default' }}><td><b>{s.producto}</b></td><td>{s.descripcion}</td><td>{nf(s.sistema)}</td><td>{nf(s.contado)}</td><td>{nf(s.diferencia)}</td><td>{dinero(s.valor_dif)}</td></tr>)}</tbody></table></td></tr>}</>)}</tbody></table></div>
+    </div>
+  )
+}
+
 // ---------- Reporte final + firmas + informe ----------
 function Final({ id, conteo, toast }) {
   const [r, setR] = useState(null)
@@ -290,6 +315,7 @@ function Final({ id, conteo, toast }) {
           <div className="inv-kpis"><Kpi t="Valor sistema" v={dinero(v.valor_sistema)} /><Kpi t="Valor contado" v={dinero(v.valor_contado)} /><Kpi t="Diferencia" v={dinero(v.diferencia)} n={`faltante ${dinero(v.faltante)} / sobrante ${dinero(v.sobrante)}`} /><Kpi t="Incidencias" v={r.incidencias.total} n={`${r.incidencias.abiertas} abiertas`} /></div>
         </div>
         <Analisis id={id} mov={op.mov} toast={toast} />
+        <Familias r={r} id={id} />
         {r.movimientos && <div className="panel"><div className="panel-titulo">Flujo de la diferencia (Sankey): de qué viene lo que no cuadra</div><Sankey mv={r.movimientos} fmtV={dinero} fmtU={nf} /></div>}
         {real && <div className="panel"><div className="panel-titulo">Cifra real (despues de ajustes)</div>
           <table className="tabla"><tbody>{real.puente.map(p => <tr key={p.clave} style={{ cursor: 'default' }}><td><b>{p.etiqueta}</b><div className="sub-pag" style={{ margin: 0 }}>{p.detalle}</div></td><td style={{ textAlign: 'right' }}>{dinero(p.valor)}</td></tr>)}</tbody></table>
