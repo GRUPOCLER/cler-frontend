@@ -33,7 +33,7 @@ function Resumen({ id, toast }) {
       </div>
       <div className="panel">
         <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Diferencias ({r.diferencias.length})</div>
-          <div className="inv-fila"><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/reporte/csv`)}>CSV diferencias</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/reporte/csv?todas=true`)}>CSV completo</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/totales-sku/csv`)}>CSV por SKU</button></div></div>
+          <div className="inv-fila"><button className="btn-principal" onClick={() => inv.xlsx(`/conteos/${id}/resultados.xlsx`, `${id}_resultados.xlsx`).catch(e => toast(e.message, 'error'))}>Reporte completo (Excel)</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/reporte/csv`)}>CSV diferencias</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/reporte/csv?todas=true`)}>CSV completo</button><button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/totales-sku/csv`)}>CSV por SKU</button></div></div>
         <div className="lista-scroll"><table className="tabla"><thead><tr><th>Ubicacion</th><th>Clave</th><th>Sistema</th><th>Contado</th><th>Dif.</th><th>Valor</th><th>Contado por</th></tr></thead>
           <tbody>{r.diferencias.slice(0, 300).map((d, i) => <tr key={i} style={{ cursor: 'default' }}><td>{d.codigo}</td><td><b>{d.producto}</b>{d.inesperado && <span className="chip chip-warn" style={{ marginLeft: 6 }}>no esperado</span>}<div className="sub-pag" style={{ margin: 0 }}>{d.descripcion}</div></td><td>{nf(d.esperado)}</td><td>{nf(d.contado)}</td><td><Num v={d.diferencia} /></td><td>{s.con_costos ? dinero(d.valor) : '-'}</td><td>{d.contado_por}</td></tr>)}</tbody></table></div>
       </div>
@@ -53,12 +53,14 @@ function Reconteo({ id, toast, onCambio }) {
   const [quien, setQuien] = useState('')
   const [modo, setModo] = useState('ciego')
   const [prod, setProd] = useState('')
+  const [todas, setTodas] = useState(false)
+  const [ubq, setUbq] = useState('')
   const [forzar, setForzar] = useState(null)
   const [dec, setDec] = useState(null)
   const [canc, setCanc] = useState(null)
   const cargar = useCallback(async () => {
-    try { const [c, s] = await Promise.all([inv.get(`/conteos/${id}/reconteo/candidatos?producto=${encodeURIComponent(prod)}`), inv.get(`/conteos/${id}/reconteo/seguimiento`)]); setCand(c); setSeg(s) } catch (e) { toast(e.message, 'error') }
-  }, [id, prod, toast])
+    try { const [c, s] = await Promise.all([inv.get(`/conteos/${id}/reconteo/candidatos?producto=${encodeURIComponent(prod)}&todas=${todas}&ubicacion=${encodeURIComponent(ubq)}`), inv.get(`/conteos/${id}/reconteo/seguimiento`)]); setCand(c); setSeg(s) } catch (e) { toast(e.message, 'error') }
+  }, [id, prod, todas, ubq, toast])
   useEffect(() => { cargar(); inv.get('/usuarios').then(setUs).catch(() => {}) }, [cargar])
   const crear = async (forz) => {
     const codigos = Object.keys(sel).filter(k => sel[k])
@@ -73,17 +75,20 @@ function Reconteo({ id, toast, onCambio }) {
         <div className="panel-titulo">Elegir ubicaciones para recontar</div>
         <div className="sub-pag">Lo recuenta otra persona; “a ciegas” no ve la cuenta anterior.</div>
         <div className="inv-fila">
+          <label className="inv-chk"><input type="checkbox" checked={todas} onChange={e => { setTodas(e.target.checked); setSel({}) }} /> Todas las ubicaciones contadas (no solo con diferencia)</label>
+          <input className="inp" placeholder="Buscar ubicacion" value={ubq} onChange={e => setUbq(e.target.value)} />
           <input className="inp" placeholder="Buscar por producto (opcional)" value={prod} onChange={e => setProd(e.target.value)} />
           <select className="inp" value={quien} onChange={e => setQuien(e.target.value)}><option value="">Sin asignar</option>{us.map(u => <option key={u.usuario} value={u.usuario}>{u.nombre}</option>)}</select>
           <select className="inp" value={modo} onChange={e => setModo(e.target.value)}><option value="ciego">A ciegas</option><option value="previo">Viendo la cuenta previa</option></select>
+          {todas && elegibles.length > 0 && <button className="btn-sec" onClick={() => setSel(Object.fromEntries(elegibles.slice(0, 300).map(u => [u.codigo, true])))}>Marcar visibles</button>}
           <button className="btn-principal" disabled={!Object.values(sel).some(Boolean)} onClick={() => crear(false)}>Mandar a reconteo</button>
         </div>
         <div className="lista-scroll"><table className="tabla"><thead><tr><th style={{ width: 40 }} /><th>Ubicacion</th><th>Lineas con dif.</th><th>Unidades</th><th>%</th><th>Detalle</th></tr></thead>
           <tbody>{elegibles.slice(0, 300).map(u => (
             <tr key={u.codigo} style={{ cursor: 'default' }}><td><input type="checkbox" aria-label={'Elegir ' + u.codigo} checked={!!sel[u.codigo]} onChange={e => setSel(s => ({ ...s, [u.codigo]: e.target.checked }))} /></td>
               <td><b>{u.codigo}</b><div className="sub-pag" style={{ margin: 0 }}>Ronda {u.ronda}</div></td><td>{u.lineas_dif}</td><td>{nf(u.unidades_dif)}</td><td>{u.pct === null ? '-' : u.pct + '%'}</td>
-              <td>{u.lineas.map(l => `${l.producto} ${l.esperado}/${l.contado === null ? '-' : l.contado}`).join(', ')}</td></tr>))}</tbody></table></div>
-        {elegibles.length === 0 && <div className="sub-pag">No hay ubicaciones contadas con diferencia.</div>}
+              <td>{(u.lineas.length ? u.lineas : []).map(l => `${l.producto} ${l.esperado}/${l.contado === null ? '-' : l.contado}`).join(', ')}</td></tr>))}</tbody></table></div>
+        {elegibles.length === 0 && <div className="sub-pag">{todas ? 'No hay ubicaciones contadas.' : 'No hay ubicaciones contadas con diferencia.'}</div>}
       </div>
       <div className="panel">
         <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Seguimiento de reconteos</div>
