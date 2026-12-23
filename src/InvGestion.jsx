@@ -9,7 +9,7 @@ import Sankey from './InvSankey'
 import { PorAcomodar } from './InvConsolidado'
 
 const inv = api.inv
-const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos']]
+const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos y cortes'], ['historial', 'Historial']]
 const RES_TXT = { requiere_reconteo: 'Pide otro reconteo', discrepancia: 'Decide el supervisor', pendiente: 'Pendiente de contar', confirmada: 'Confirmada', error_conteo: 'Error del conteo original', decidida: 'Decidida', cuadra_mov: 'Cuadra con movimientos', cuadra: 'Cuadra', sin_reconteo: 'Sin reconteo' }
 const MOV_TXT = { explicada: 'Explicada', parcial: 'Parcial', sin_explicar: 'Sin explicar', mal_surtido: 'Mal surtido', mal_surtido_parcial: 'Mal surtido parcial' }
 const RECO_TXT = { cuadra: 'Cuadra con el sistema', cuadra_mov: 'Cuadra con movimientos', confirma: 'Confirma el conteo', se_acerca: 'Se acerca al sistema', se_aleja: 'Se aleja del sistema', sin_sistema: 'Sin existencia en sistema', sin_reconteo: 'Con diferencia, sin reconteo', fuera_conteo: 'Fuera del conteo', cuadrado: 'Sin diferencia' }
@@ -127,6 +127,16 @@ function Capturas({ id, toast, onCambio }) {
   const [nu, setNu] = useState({})
   const cargar = useCallback(() => inv.get(`/conteos/${id}/capturas/validar`).then(setV).catch(e => toast(e.message, 'error')), [id, toast])
   useEffect(() => { cargar() }, [cargar])
+  const [cl, setCl] = useState(null)
+  const [sel, setSel] = useState({})
+  const cargaCl = useCallback(() => inv.get(`/conteos/${id}/claves/propuestas`).then(x => { setCl(x); setSel(Object.fromEntries(x.propuestas.filter(p => p.tipo === 'formato').map(p => [p.de, true]))) }).catch(e => toast(e.message, 'error')), [id, toast])
+  useEffect(() => { cargaCl() }, [cargaCl])
+  const fusionaClaves = async () => {
+    const items = cl.propuestas.filter(p => sel[p.de]).map(p => ({ de: p.de, a: p.a }))
+    if (!items.length) return toast('Elige al menos una clave', 'error')
+    if (!window.confirm(`Se corregiran ${items.length} claves en todo el conteo (se guarda antes un respaldo automatico). ¿Continuar?`)) return
+    try { const r = await inv.post(`/conteos/${id}/claves/fusionar`, { items }); toast(`${r.fusionadas.length} claves corregidas. Respaldo previo ${r.respaldo_previo}`, 'ok'); cargaCl(); cargar(); onCambio && onCambio() } catch (e) { toast(e.message, 'error') }
+  }
   const resolver = async (h, accion) => {
     const k = h.codigo + h.producto
     try { await inv.post(`/conteos/${id}/capturas/resolver`, { items: [{ codigo: h.codigo, producto: h.producto, accion, nuevo: nu[k], motivo: accion === 'corregir' ? 'Correccion desde revision de capturas' : 'Confirmada como correcta' }] }); toast('Listo', 'ok'); cargar(); onCambio() } catch (e) { toast(e.message, 'error') }
@@ -136,6 +146,25 @@ function Capturas({ id, toast, onCambio }) {
   if (!v) return <div className="cargando">Revisando...</div>
   return (
     <>
+      <div className="panel">
+        <div className="panel-titulo">Claves mal escritas o con otras mayusculas {cl ? `(${cl.propuestas.length})` : ''}</div>
+        <div className="sub-pag">{cl ? cl.nota : 'Buscando...'}</div>
+        {cl && cl.propuestas.length === 0 && <div className="sub-pag">No hay claves por corregir.</div>}
+        {cl && cl.propuestas.length > 0 && <>
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th /><th>Clave capturada</th><th>Clave del sistema</th><th>Tipo</th><th>Piezas</th><th>Ubicaciones</th><th>Valor</th></tr></thead>
+            <tbody>{cl.propuestas.map(p => (
+              <tr key={p.de} style={{ cursor: 'default' }}>
+                <td><input type="checkbox" checked={!!sel[p.de]} onChange={e => setSel({ ...sel, [p.de]: e.target.checked })} /></td>
+                <td><b>{p.de}</b></td><td><b>{p.a}</b></td>
+                <td><span className={'chip ' + (p.tipo === 'formato' ? '' : 'chip-warn')}>{p.tipo === 'formato' ? 'Formato' : 'Parecida (revisar)'}</span></td>
+                <td>{nf(p.piezas)}</td><td title={p.ubicaciones.join(', ')}>{p.n_ubicaciones}</td><td>{dinero(p.valor)}</td>
+              </tr>))}</tbody></table></div>
+          <div className="inv-fila" style={{ marginTop: 8 }}>
+            <button className="btn-principal" onClick={fusionaClaves}>Corregir las {Object.values(sel).filter(Boolean).length} elegidas</button>
+            <button className="btn-sec" onClick={() => setSel(Object.fromEntries(cl.propuestas.filter(p => p.tipo === 'formato').map(p => [p.de, true])))}>Elegir solo las de formato</button>
+            <button className="btn-sec" onClick={() => setSel({})}>Quitar todas</button>
+          </div></>}
+      </div>
       <div className="panel"><div className="panel-titulo">Hallazgos ({v.total})</div><div className="sub-pag">{v.nota}</div>
         {v.hallazgos.length === 0 ? <div className="sub-pag">No hay capturas sospechosas.</div> : v.hallazgos.map(h => {
           const k = h.codigo + h.producto
@@ -372,15 +401,53 @@ function Comparar({ id, toast }) {
   )
 }
 
+// ---------- Historial ----------
+function Historial({ id, toast }) {
+  const [d, setD] = useState(null)
+  const [f, setF] = useState({ accion: '', usuario: '', q: '', desde: '', hasta: '' })
+  const qs = () => Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
+  const cargar = useCallback(() => inv.get(`/conteos/${id}/historial?${qs()}`).then(setD).catch(e => toast(e.message, 'error')), [id, toast, f]) // eslint-disable-line
+  useEffect(() => { cargar() }, [cargar])
+  if (!d) return <div className="cargando">Cargando...</div>
+  return (
+    <div className="panel">
+      <div className="panel-titulo">Historial del conteo ({d.filas.length}{d.tope ? '+' : ''})</div>
+      <div className="sub-pag">Todo lo que se hizo queda guardado aqui: capturas corregidas, fusiones de claves, reconteos, esperado completado, costos, comprometido, respaldos, cortes y sincronizaciones con Odoo.</div>
+      <div className="inv-fila" style={{ margin: '8px 0', flexWrap: 'wrap' }}>
+        <select className="inp" value={f.accion} onChange={e => setF({ ...f, accion: e.target.value })}><option value="">Todas las acciones</option>{d.acciones.map(a => <option key={a} value={a}>{a}</option>)}</select>
+        <input className="inp" placeholder="Usuario" value={f.usuario} onChange={e => setF({ ...f, usuario: e.target.value })} />
+        <input className="inp" placeholder="Buscar texto (clave, ubicacion...)" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} />
+        <input className="inp" type="date" value={f.desde} onChange={e => setF({ ...f, desde: e.target.value })} aria-label="Desde" />
+        <input className="inp" type="date" value={f.hasta} onChange={e => setF({ ...f, hasta: e.target.value })} aria-label="Hasta" />
+        <button className="btn-sec" onClick={() => inv.xlsx(`/conteos/${id}/historial.xlsx?${qs()}`, `${id}_historial.xlsx`).catch(e => toast(e.message, 'error'))}>Excel</button>
+      </div>
+      {d.filas.length === 0 ? <div className="sub-pag">Sin movimientos con esos filtros.</div> : (
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fecha</th><th>Usuario</th><th>Accion</th><th>Detalle</th></tr></thead>
+          <tbody>{d.filas.map((x, i) => <tr key={i} style={{ cursor: 'default' }}><td style={{ whiteSpace: 'nowrap' }}>{fh(x.fecha)}</td><td>{x.usuario}</td><td><span className="chip">{x.accion}</span></td><td>{x.detalle}</td></tr>)}</tbody></table></div>)}
+    </div>
+  )
+}
+
 // ---------- Respaldos ----------
 function Respaldos({ id, toast, onCambio }) {
   const [lista, setLista] = useState(null)
   const [nota, setNota] = useState('')
   const [ver, setVer] = useState(null)
   const [ocupado, setOcupado] = useState(false)
-  const cargar = useCallback(() => inv.get(`/conteos/${id}/respaldos`).then(setLista).catch(e => toast(e.message, 'error')), [id, toast])
+  const [cortes, setCortes] = useState([])
+  const [conCorte, setConCorte] = useState(true)
+  const [conMov, setConMov] = useState(false)
+  const cargar = useCallback(() => { inv.get(`/conteos/${id}/respaldos`).then(setLista).catch(e => toast(e.message, 'error')); inv.get(`/conteos/${id}/cortes`).then(setCortes).catch(() => {}) }, [id, toast])
   useEffect(() => { cargar() }, [cargar])
-  const crear = async () => { setOcupado(true); try { const r = await inv.post(`/conteos/${id}/respaldos`, { nota }); toast('Respaldo ' + r.id + ' guardado', 'ok'); setNota(''); cargar() } catch (e) { toast(e.message, 'error') } setOcupado(false) }
+  const crear = async () => {
+    setOcupado(true)
+    try {
+      const r = await inv.post(`/conteos/${id}/respaldos`, { nota }); let msg = 'Respaldo ' + r.id + ' guardado'
+      if (conCorte) { const k = await inv.post(`/conteos/${id}/cortes`, { nota, movimientos: conMov }); msg += ' y corte del reporte final ' + k.id }
+      toast(msg, 'ok'); setNota(''); cargar()
+    } catch (e) { toast(e.message, 'error') }
+    setOcupado(false)
+  }
   const verificar = async r => { try { setVer({ id: r.id, ...(await inv.get(`/respaldos/${r.id}/verificar`)) }) } catch (e) { toast(e.message, 'error') } }
   const restaurar = async r => {
     const t = window.prompt(`Esto devuelve el conteo ${id} al estado del respaldo ${r.id} (${fh(r.fecha)}). Antes se guarda un respaldo del estado actual.\nPara confirmar escribe el codigo del conteo:`)
@@ -397,6 +464,8 @@ function Respaldos({ id, toast, onCambio }) {
           <input className="inp" style={{ flex: 1 }} placeholder="Nota (ej. antes de ajustes y movimientos)" value={nota} onChange={e => setNota(e.target.value)} maxLength={200} />
           <button className="btn-principal" disabled={ocupado} onClick={crear}>{ocupado ? 'Guardando...' : 'Crear respaldo ahora'}</button>
         </div>
+        <label className="sub-pag" style={{ display: 'block', marginTop: 6 }}><input type="checkbox" checked={conCorte} onChange={e => setConCorte(e.target.checked)} /> Guardar tambien un corte del reporte final (comparacion contra Odoo, compensaciones, comprometido, por acomodar)</label>
+        {conCorte && <label className="sub-pag" style={{ display: 'block', marginLeft: 22 }}><input type="checkbox" checked={conMov} onChange={e => setConMov(e.target.checked)} /> Incluir movimientos de Odoo (consulta a Odoo, tarda mas)</label>}
       </div>
       <div className="panel">
         <div className="panel-titulo">Respaldos guardados ({lista.length})</div>
@@ -413,6 +482,18 @@ function Respaldos({ id, toast, onCambio }) {
                   <button className="btn-sec" onClick={() => restaurar(r)}>Restaurar</button>
                 </div></td>
               </tr>))}</tbody></table></div>)}
+      </div>
+      <div className="panel">
+        <div className="panel-titulo">Cortes del reporte final ({cortes.length})</div>
+        <div className="sub-pag">Cada corte guarda las cifras ya calculadas en ese momento (valor sistema vs contado, faltantes, sobrantes, compensaciones, comprometido, por acomodar), para poder revisarlas despues aunque cambien los datos.</div>
+        {cortes.length > 0 && <div className="lista-scroll"><table className="tabla"><thead><tr><th>Corte</th><th>Fecha</th><th>Nota</th><th>Hecho por</th><th>Valor sistema</th><th>Valor contado</th><th>Diferencia</th><th /></tr></thead>
+          <tbody>{cortes.map(k => { const v = (k.resumen || {}).valor || {}; return (
+            <tr key={k.id} style={{ cursor: 'default' }}><td><b>{k.id}</b><div className="sub-pag">{k.kb} KB{k.parametros.movimientos ? ' - con movimientos' : ''}</div></td><td>{fh(k.fecha)}</td><td>{k.nota}</td><td>{k.usuario}</td>
+              <td>{v.valor_sistema === undefined ? '-' : dinero(v.valor_sistema)}</td><td>{v.valor_contado === undefined ? '-' : dinero(v.valor_contado)}</td><td>{v.diferencia === undefined ? '-' : dinero(v.diferencia)}</td>
+              <td><div className="inv-fila">
+                <button className="btn-sec" onClick={() => inv.xlsx(`/cortes/${k.id}/xlsx`, `${id}_${k.id}.xlsx`).catch(e => toast(e.message, 'error'))}>Excel</button>
+                <button className="btn-sec" onClick={() => inv.gz(`/cortes/${k.id}/descargar`, `${id}_${k.id}.json.gz`).catch(e => toast(e.message, 'error'))}>Archivo</button>
+              </div></td></tr>) })}</tbody></table></div>}
       </div>
       {ver && (
         <div className="panel">
@@ -443,6 +524,7 @@ export default function Gestion({ id, conteo, toast, onCambio }) {
       {s === 'sku' && <RecoSku id={id} toast={toast} />}
       {s === 'final' && <Final id={id} conteo={conteo} toast={toast} />}
       {s === 'comparar' && <Comparar id={id} toast={toast} />}
+      {s === 'historial' && <Historial id={id} toast={toast} />}
       {s === 'respaldos' && <Respaldos id={id} toast={toast} onCambio={onCambio} />}
     </>
   )
