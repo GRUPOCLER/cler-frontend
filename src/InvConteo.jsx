@@ -5,6 +5,7 @@ import { Modal } from './ControlOV'
 import { nf } from './util'
 import { MapaSvg, Leyenda, ESTADO_TXT, fh } from './InvUI'
 import Gestion from './InvGestion'
+import * as cola from './invCola'
 
 const inv = api.inv
 
@@ -71,6 +72,7 @@ function Capturar({ id, conteo, toast, onCambio }) {
   return (
     <div className="panel">
       <div className="panel-titulo">Contar ubicaciones</div>
+      {pend.length > 0 && <div className="ov-aviso ov-aviso--warn"><b>{pend.length} captura(s) sin enviar</b> ({pend.map(x => x.codigo).join(', ')}). Se guardaron en este equipo por falta de conexion y se envian solas; no cierres la sesion. {pend.filter(x => x.error).map(x => <div key={x.codigo}>{x.codigo}: {x.error} <button type="button" className="btn-sec" onClick={() => { cola.quitar(x.id, x.codigo); setPend(cola.leer()) }}>Descartar</button></div>)} <button type="button" className="btn-sec" onClick={() => reenviar(true)}>Enviar ahora</button></div>}
       {conteo.estatus === 'pausado' && <div className="ov-aviso ov-aviso--warn">El conteo esta en pausa. Un gestor debe reanudarlo para seguir capturando.</div>}
       <form className="inv-fila" onSubmit={escaneo}>
         <input ref={scan} className="inp" autoFocus placeholder="Escanea o escribe la ubicacion" value={buscar} onChange={e => setBuscar(e.target.value)} />
@@ -115,6 +117,10 @@ function ModalCaptura({ id, codigo, toast, onClose, onGuardada }) {
       await inv.post(`/conteos/${id}/capturar`, { codigo, lineas, nota, ...extra })
       toast(codigo + ' guardada', 'ok'); onGuardada()
     } catch (e) {
+      if (cola.esRed(e)) {
+        cola.agregar(id, codigo, { codigo, lineas, nota, ...extra })
+        toast('Sin conexion: la captura de ' + codigo + ' quedo guardada en este equipo y se enviara sola. No cierres la sesion.', 'ok'); onGuardada(); return
+      }
       if (e.message.startsWith('CONFIRMAR:')) setConfirma(e.message.slice(10).replace(/\n\n¿Guardar tal cual.*$/s, ''))
       else toast(e.message, 'error')
       setOcupado(false)
