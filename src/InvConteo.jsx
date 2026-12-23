@@ -66,6 +66,13 @@ function Capturar({ id, conteo, toast, onCambio }) {
   }, [id, mias, ver, buscar, toast])
   useEffect(() => { setLim(300) }, [mias, ver, buscar])
   useEffect(() => { const t = setTimeout(cargar, 250); return () => clearTimeout(t) }, [cargar])
+  const [pend, setPend] = useState(cola.leer())
+  const reenviar = useCallback(async (manual) => {
+    if (!cola.leer().length) return
+    const r = await cola.enviar(); setPend(cola.leer())
+    if (r.enviadas) { toast(r.enviadas + ' captura(s) pendientes enviadas', 'ok'); cargar(); onCambio() } else if (manual) toast('Aun no hay conexion', 'error')
+  }, [cargar, onCambio, toast])
+  useEffect(() => { const f = () => reenviar(false); window.addEventListener('online', f); const t = setInterval(f, 20000); f(); return () => { window.removeEventListener('online', f); clearInterval(t) } }, [reenviar])
   const abrir = (cod) => { setAbierta(cod) }
   const escaneo = (e) => { e.preventDefault(); const v = buscar.trim().toUpperCase(); if (!v) return; const l = (lista || []).find(x => x.codigo.toUpperCase() === v); abrir(l ? l.codigo : v); setBuscar('') }
   const cerrada = conteo.estatus !== 'abierto'
