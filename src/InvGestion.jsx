@@ -9,7 +9,7 @@ import Sankey from './InvSankey'
 import { PorAcomodar } from './InvConsolidado'
 
 const inv = api.inv
-const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar']]
+const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos']]
 const RES_TXT = { requiere_reconteo: 'Pide otro reconteo', discrepancia: 'Decide el supervisor', pendiente: 'Pendiente de contar', confirmada: 'Confirmada', error_conteo: 'Error del conteo original', decidida: 'Decidida', cuadra_mov: 'Cuadra con movimientos', cuadra: 'Cuadra', sin_reconteo: 'Sin reconteo' }
 const MOV_TXT = { explicada: 'Explicada', parcial: 'Parcial', sin_explicar: 'Sin explicar', mal_surtido: 'Mal surtido', mal_surtido_parcial: 'Mal surtido parcial' }
 const RECO_TXT = { cuadra: 'Cuadra con el sistema', cuadra_mov: 'Cuadra con movimientos', confirma: 'Confirma el conteo', se_acerca: 'Se acerca al sistema', se_aleja: 'Se aleja del sistema', sin_sistema: 'Sin existencia en sistema', sin_reconteo: 'Con diferencia, sin reconteo', fuera_conteo: 'Fuera del conteo', cuadrado: 'Sin diferencia' }
@@ -372,6 +372,64 @@ function Comparar({ id, toast }) {
   )
 }
 
+// ---------- Respaldos ----------
+function Respaldos({ id, toast, onCambio }) {
+  const [lista, setLista] = useState(null)
+  const [nota, setNota] = useState('')
+  const [ver, setVer] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const cargar = useCallback(() => inv.get(`/conteos/${id}/respaldos`).then(setLista).catch(e => toast(e.message, 'error')), [id, toast])
+  useEffect(() => { cargar() }, [cargar])
+  const crear = async () => { setOcupado(true); try { const r = await inv.post(`/conteos/${id}/respaldos`, { nota }); toast('Respaldo ' + r.id + ' guardado', 'ok'); setNota(''); cargar() } catch (e) { toast(e.message, 'error') } setOcupado(false) }
+  const verificar = async r => { try { setVer({ id: r.id, ...(await inv.get(`/respaldos/${r.id}/verificar`)) }) } catch (e) { toast(e.message, 'error') } }
+  const restaurar = async r => {
+    const t = window.prompt(`Esto devuelve el conteo ${id} al estado del respaldo ${r.id} (${fh(r.fecha)}). Antes se guarda un respaldo del estado actual.\nPara confirmar escribe el codigo del conteo:`)
+    if (t === null) return
+    try { await inv.post(`/respaldos/${r.id}/restaurar`, { confirmar: t.trim() }); toast('Conteo restaurado', 'ok'); setVer(null); cargar(); onCambio && onCambio() } catch (e) { toast(e.message, 'error') }
+  }
+  if (!lista) return <div className="cargando">Cargando...</div>
+  return (
+    <>
+      <div className="panel">
+        <div className="panel-titulo">Respaldo del conteo</div>
+        <div className="sub-pag">Guarda una foto completa del conteo (ubicaciones, capturas, rondas, incidencias, comprometido) y de las existencias de Odoo y costos al momento. Se guarda aqui mismo; no modifica Odoo. Tambien se guarda uno automatico al cerrar el conteo.</div>
+        <div className="inv-fila" style={{ marginTop: 8 }}>
+          <input className="inp" style={{ flex: 1 }} placeholder="Nota (ej. antes de ajustes y movimientos)" value={nota} onChange={e => setNota(e.target.value)} maxLength={200} />
+          <button className="btn-principal" disabled={ocupado} onClick={crear}>{ocupado ? 'Guardando...' : 'Crear respaldo ahora'}</button>
+        </div>
+      </div>
+      <div className="panel">
+        <div className="panel-titulo">Respaldos guardados ({lista.length})</div>
+        {lista.length === 0 ? <div className="sub-pag">Aun no hay respaldos.</div> : (
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Respaldo</th><th>Fecha</th><th>Tipo</th><th>Nota</th><th>Hecho por</th><th>Contenido</th><th /></tr></thead>
+            <tbody>{lista.map(r => (
+              <tr key={r.id} style={{ cursor: 'default' }}>
+                <td><b>{r.id}</b><div className="sub-pag">{r.kb} KB - {r.sha256.slice(0, 8)}</div></td><td>{fh(r.fecha)}</td><td>{r.tipo === 'previo' ? 'previo a restaurar' : r.tipo}</td><td>{r.nota}</td><td>{r.usuario}</td>
+                <td className="sub-pag">{r.filas.lineas} lineas, {r.filas.ubicaciones} ubic., {r.filas.existencias_odoo} exist. Odoo</td>
+                <td><div className="inv-fila">
+                  <button className="btn-sec" onClick={() => verificar(r)}>Comparar con hoy</button>
+                  <button className="btn-sec" onClick={() => inv.xlsx(`/respaldos/${r.id}/xlsx`, `${id}_${r.id}.xlsx`).catch(e => toast(e.message, 'error'))}>Excel</button>
+                  <button className="btn-sec" onClick={() => inv.gz(`/respaldos/${r.id}/descargar`, `${id}_${r.id}.json.gz`).catch(e => toast(e.message, 'error'))}>Archivo</button>
+                  <button className="btn-sec" onClick={() => restaurar(r)}>Restaurar</button>
+                </div></td>
+              </tr>))}</tbody></table></div>)}
+      </div>
+      {ver && (
+        <div className="panel">
+          <div className="panel-titulo">Comparacion: respaldo {ver.id} contra el estado actual</div>
+          {ver.sin_cambios ? <div className="sub-pag">Sin cambios: el conteo esta igual que en el respaldo.</div> : (
+            <>
+              <div className="sub-pag">{ver.lineas_cambiadas.length} lineas y {ver.ubicaciones_cambiadas.length} ubicaciones han cambiado desde el respaldo.</div>
+              {ver.lineas_cambiadas.length > 0 && <div className="lista-scroll"><table className="tabla"><thead><tr><th>Ubicacion</th><th>Producto</th><th>Cambio</th><th>Contado antes</th><th>Contado ahora</th></tr></thead>
+                <tbody>{ver.lineas_cambiadas.map((x, i) => <tr key={i} style={{ cursor: 'default' }}><td>{x.codigo}</td><td><b>{x.producto}</b></td><td>{x.cambio}</td><td>{x.contado_antes ?? '-'}</td><td>{x.contado_ahora ?? '-'}</td></tr>)}</tbody></table></div>}
+              {ver.ubicaciones_cambiadas.length > 0 && <div className="lista-scroll" style={{ marginTop: 8 }}><table className="tabla"><thead><tr><th>Ubicacion</th><th>Antes</th><th>Ahora</th></tr></thead>
+                <tbody>{ver.ubicaciones_cambiadas.map((x, i) => <tr key={i} style={{ cursor: 'default' }}><td>{x.codigo}</td><td>{x.antes}</td><td>{x.ahora}</td></tr>)}</tbody></table></div>}
+            </>)}
+        </div>)}
+    </>
+  )
+}
+
 export default function Gestion({ id, conteo, toast, onCambio }) {
   const [s, setS] = useState('reporte')
   return (
@@ -385,6 +443,7 @@ export default function Gestion({ id, conteo, toast, onCambio }) {
       {s === 'sku' && <RecoSku id={id} toast={toast} />}
       {s === 'final' && <Final id={id} conteo={conteo} toast={toast} />}
       {s === 'comparar' && <Comparar id={id} toast={toast} />}
+      {s === 'respaldos' && <Respaldos id={id} toast={toast} onCambio={onCambio} />}
     </>
   )
 }

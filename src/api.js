@@ -478,6 +478,7 @@ export const inv = {
   csv: async (p) => { const r = await req(INV + p); descargar(r.nombre, 'text/csv;charset=utf-8', new TextEncoder().encode(r.csv)) },
   docx: async (p, nombre) => { const r = await reqRaw(INV + p); descargar(nombre, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', new Uint8Array(await r.arrayBuffer())) },
   xlsx: async (p, nombre) => { const r = await reqRaw(INV + p); descargar(nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', new Uint8Array(await r.arrayBuffer())) },
+  gz: async (p, nombre) => { const r = await reqRaw(INV + p); descargar(nombre, 'application/gzip', new Uint8Array(await r.arrayBuffer())) },
 }
 export const com = {
   get: (p) => req('/api/comercial' + p),
