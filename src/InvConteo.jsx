@@ -390,6 +390,7 @@ export default function ConteoDetalle({ id, toast }) {
         </div>
         <Barra pct={c.progreso.pct} />
         <div className="sub-pag">{c.progreso.contadas} de {c.progreso.ubicaciones} ubicaciones contadas</div>
+        {c.origenes && <div className="ov-aviso"><b>Conteo consolidado</b> de {c.origenes.split(',').join(', ')}: es una copia de lo contado en esos conteos (los originales no cambian). Aquí revisas capturas, ajustas y generas los reportes de todo el conjunto.</div>}
         {c.oculto && <div className="ov-aviso ov-aviso--warn"><b>Conteo oculto</b> (no valido) por {c.oculto_por} el {fh(c.oculto_fecha)}: {c.oculto_motivo}. Sigue guardado; solo los administradores lo ven.</div>}
         {c.pausa && <div className="ov-aviso ov-aviso--warn">En pausa desde {fh(c.pausa.inicio)} por {c.pausa.pausado_por}{c.pausa.motivo ? ': ' + c.pausa.motivo : ''}</div>}
         {gestor && (

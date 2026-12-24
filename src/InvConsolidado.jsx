@@ -4,6 +4,7 @@ import * as api from './api'
 import { nf } from './util'
 import { fh, dinero } from './InvUI'
 import Sociedades from './InvSociedades'
+import { Modal } from './ControlOV'
 
 const inv = api.inv
 function Kpi({ t, v, n }) { return <div className="inv-kpi"><div className="inv-kpi-t">{t}</div><div className="inv-kpi-v">{v}</div>{n && <div className="inv-kpi-n">{n}</div>}</div> }
@@ -28,13 +29,16 @@ export function PorAcomodar({ r }) {
   )
 }
 
-export default function Consolidado({ ids, toast, onClose }) {
+export default function Consolidado({ ids, toast, onClose, onCreado }) {
   const q = ids.join(',')
   const [r, setR] = useState(null)
   const [an, setAn] = useState(null)
   const [solo, setSolo] = useState(true)
   const [lim, setLim] = useState(300)
   const [busca, setBusca] = useState('')
+  const [crea, setCrea] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [nombre, setNombre] = useState('')
   useEffect(() => {
     setR(null)
     inv.get(`/consolidado/final?ids=${encodeURIComponent(q)}`).then(setR).catch(e => { toast(e.message, 'error'); onClose() })
@@ -52,7 +56,8 @@ export default function Consolidado({ ids, toast, onClose }) {
           <div className="inv-fila">
             <button className="btn-sec" onClick={() => inv.xlsx(`/consolidado/resultados.xlsx?ids=${encodeURIComponent(q)}`, 'consolidado_inventario.xlsx').catch(e => toast(e.message, 'error'))}>Reporte completo (Excel)</button>
             <button className="btn-sec" onClick={() => inv.docx(`/consolidado/dictamen.docx?ids=${encodeURIComponent(q)}`, 'consolidado_dictamen.docx').catch(e => toast(e.message, 'error'))}>Dictamen (Word)</button>
-            <button className="btn-principal" onClick={onClose}>Volver a los conteos</button>
+            <button className="btn-principal" onClick={() => setCrea(true)}>Crear conteo consolidado (para ajustar y revisar)</button>
+            <button className="btn-sec" onClick={onClose}>Volver a los conteos</button>
           </div>
         </div>
         <div className="sub-pag">Se calcula sobre la union de todas las ubicaciones. Lo que falta en una nave y sobra en otra se compensa por producto. Los conteos originales no se modifican.</div>
@@ -75,6 +80,15 @@ export default function Consolidado({ ids, toast, onClose }) {
         <div className="sub-pag">Estos faltantes y sobrantes son por nave; el neto de arriba ya los compensa entre naves.</div>
       </div>
       <PorAcomodar r={r} />
+      {crea && (
+        <Modal titulo="Crear conteo consolidado" sub="Junta estos conteos en uno nuevo (copia de lo contado). Ahí haces todo lo de un conteo normal: revisar capturas, reconteos, comprometido, reconteo externo, movimientos de Odoo, reporte final y sociedades. Los conteos originales no se tocan." onClose={() => setCrea(false)}>
+          <div className="inv-form">
+            <label>Nombre (opcional)<input className="inp" value={nombre} onChange={e => setNombre(e.target.value)} /></label>
+            <div className="sub-pag" style={{ margin: 0 }}>Conteos: {ids.join(', ')}. Los traspasos y decisiones que ya hayas capturado en esta vista no se copian: se vuelven a hacer en el consolidado.</div>
+            <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={() => setCrea(false)}>Cancelar</button>
+              <button className="btn-principal" disabled={ocupado} onClick={async () => { setOcupado(true); try { const c = await inv.post('/consolidado/crear', { ids, nombre }); toast('Consolidado creado: ' + c.id, 'ok'); onCreado && onCreado(c.id) } catch (e) { toast(e.message, 'error'); setOcupado(false) } }}>{ocupado ? 'Creando...' : 'Crear'}</button></div>
+          </div>
+        </Modal>)}
       <Sociedades ids={ids} toast={toast} />
       <div className="panel"><div className="panel-titulo">Por producto (suma de las naves)</div>
         <div className="inv-fila" style={{ marginBottom: 8 }}><input className="inp" placeholder="Buscar clave o descripcion" value={busca} onChange={e => setBusca(e.target.value)} />

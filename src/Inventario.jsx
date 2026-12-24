@@ -231,7 +231,7 @@ function Conteos({ toast }) {
   const cargar = useCallback(() => inv.get('/conteos' + (verOcultos ? '?ocultos=true' : '')).then(setLista).catch(e => toast(e.message, 'error')), [toast, verOcultos])
   useEffect(() => { cargar() }, [cargar])
   if (!lista) return <div className="cargando">Cargando conteos...</div>
-  if (cons) return <Consolidado ids={cons} toast={toast} onClose={() => setCons(null)} />
+  if (cons) return <Consolidado ids={cons} toast={toast} onClose={() => setCons(null)} onCreado={(id) => { setCons(null); nav('/inventario/conteos/' + id) }} />
   return (
     <div className="panel">
       <div className="inv-fila" style={{ justifyContent: 'space-between' }}>
@@ -268,22 +268,47 @@ function Conteos({ toast }) {
 
 function ModalExterno({ toast, onClose, onCreado }) {
   const [f, setF] = useState({ nombre: '', sociedad: '', texto: '' })
-  const [ocupado, setOcupado] = useState(false)
+  const [modo, setModo] = useState('archivo')
+  const [arch, setArch] = useState(null)
+  const [hojas, setHojas] = useState(null)
+  const [hoja, setHoja] = useState('')
+  const [ocupado, setOcupado] = useState('')
   const [err, setErr] = useState('')
-  const crear = async () => {
-    setOcupado(true); setErr('')
-    try { const r = await inv.post('/conteos-externos', f); toast(`Conteo externo creado: ${r.renglones} renglones en ${r.ubicaciones} ubicaciones`, 'ok'); onCreado(r.id) }
-    catch (e) { setErr(e.message); setOcupado(false) }
+  const elige = async (e) => {
+    const a = e.target.files && e.target.files[0]; setArch(a || null); setHojas(null); setHoja(''); setErr('')
+    if (!a) return
+    setOcupado('h')
+    try {
+      const r = await inv.archivo('/conteos-externos/hojas', a); setHojas(r.hojas)
+      if (r.hojas.length === 1) setHoja(r.hojas[0].hoja)
+      if (!r.hojas.length) setErr('No encontré hojas con encabezados de conteo (Número de artículo / clave y Total Físico / contado).')
+      if (!f.nombre) setF(x => ({ ...x, nombre: a.name.replace(/\.xlsx?$/i, '') }))
+    } catch (x) { setErr(x.message) } finally { setOcupado('') }
   }
+  const crear = async () => {
+    setOcupado('c'); setErr('')
+    try {
+      const r = modo === 'archivo' ? await inv.archivo('/conteos-externos/archivo', arch, { hoja, nombre: f.nombre, sociedad: f.sociedad }) : await inv.post('/conteos-externos', f)
+      toast(`Conteo externo creado: ${r.renglones} renglones en ${r.ubicaciones} ubicaciones`, 'ok'); onCreado(r.id)
+    } catch (x) { setErr(x.message); setOcupado('') }
+  }
+  const listo = f.nombre.trim() && (modo === 'archivo' ? arch && hoja : f.texto.trim())
   return (
     <Modal titulo="Importar conteo externo" sub="Para lo que se contó fuera del sistema (por ejemplo el Excel de otra sociedad). Queda como un conteo cerrado que puedes consolidar con los demás; ahí se calcula por sociedad y se compensa entre sociedades." onClose={onClose}>
       <div className="inv-form">
+        <div className="seg-ctl" role="tablist"><button role="tab" aria-selected={modo === 'archivo'} className={'seg-btn' + (modo === 'archivo' ? ' on' : '')} onClick={() => setModo('archivo')}>Subir Excel</button><button role="tab" aria-selected={modo === 'texto'} className={'seg-btn' + (modo === 'texto' ? ' on' : '')} onClick={() => setModo('texto')}>Pegar tabla</button></div>
         <label>Nombre<input className="inp" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} placeholder="Ej. TDK Machinery - dic 2026" /></label>
         <label>Sociedad dueña de esta mercancía<select className="inp" value={f.sociedad} onChange={e => setF({ ...f, sociedad: e.target.value })}><option value="">Raiker (base)</option>{['ECOR', 'Korei', 'TDK Machinery', 'Hyundai Energy', 'Hyundai Potencia', 'Surtidora del Pastelero', 'Reliant', 'Hotel Fragata', 'Otra'].map(o => <option key={o} value={o}>{o}</option>)}</select></label>
-        <label>Pega la tabla desde Excel<textarea className="inp" rows={8} value={f.texto} onChange={e => setF({ ...f, texto: e.target.value })} placeholder={'Número de artículo [tab] Descripción [tab] Stock actualizado [tab] Total Fisico [tab] Ubicación\n\nSin encabezados el orden es: clave, sistema, contado, ubicación'} /></label>
-        <div className="sub-pag" style={{ margin: 0 }}>Se reconocen encabezados como «Número de artículo», «Stock actualizado» y «Total Fisico». La ubicación es opcional.</div>
+        {modo === 'archivo' ? <>
+          <label>Archivo de Excel (.xlsx)<input className="inp" type="file" accept=".xlsx" onChange={elige} /></label>
+          {ocupado === 'h' && <div className="sub-pag" style={{ margin: 0 }}>Leyendo el archivo... (si es muy grande puede tardar)</div>}
+          {hojas && hojas.length > 0 && <label>Hoja a importar<select className="inp" value={hoja} onChange={e => setHoja(e.target.value)}><option value="">Elige la hoja</option>{hojas.map(h => <option key={h.hoja} value={h.hoja}>{h.hoja} ({h.renglones.toLocaleString('es-MX')} renglones con existencia o conteo)</option>)}</select></label>}
+          <div className="sub-pag" style={{ margin: 0 }}>Se busca el encabezado en las primeras filas. Sistema = «Stock actualizado» (o «stock físico» si el primero viene vacío); contado = «Total Físico». Una hoja por importación: repite para cada sociedad.</div>
+        </> : <>
+          <label>Pega la tabla desde Excel<textarea className="inp" rows={8} value={f.texto} onChange={e => setF({ ...f, texto: e.target.value })} placeholder={'Número de artículo [tab] Descripción [tab] Stock actualizado [tab] Total Fisico [tab] Ubicación\n\nSin encabezados el orden es: clave, sistema, contado, ubicación'} /></label>
+        </>}
         {err && <div className="inv-aviso" style={{ color: '#b91c1c' }}>{err}</div>}
-        <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn-principal" disabled={ocupado || !f.nombre.trim() || !f.texto.trim()} onClick={crear}>{ocupado ? 'Importando...' : 'Importar'}</button></div>
+        <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn-principal" disabled={!!ocupado || !listo} onClick={crear}>{ocupado === 'c' ? 'Importando...' : 'Importar'}</button></div>
       </div>
     </Modal>
   )
