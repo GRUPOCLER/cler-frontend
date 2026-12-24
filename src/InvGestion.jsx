@@ -315,15 +315,26 @@ function Familias({ r, id }) {
   )
 }
 
-function VirtualFisico({ id }) {
+const VAL_TXT = { ok: ['Hay en Odoo', 'inv-pos'], parcial: ['Parcial en Odoo', ''], sin_existencia: ['Sin existencia en Odoo', 'inv-neg'], no_en_odoo: ['No existe en Odoo', 'inv-neg'], sin_validar: ['Sin validar', ''] }
+function VirtualFisico({ id, toast }) {
   const [d, setD] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
   useEffect(() => { inv.get(`/conteos/${id}/virtual-fisico`).then(setD).catch(() => {}) }, [id])
+  const validar = async () => {
+    setOcupado(true)
+    try { const r = await inv.post(`/conteos/${id}/virtual-fisico/validar`, {}); setD(r); toast(r.sin_respuesta_odoo ? 'Odoo no respondio para ' + r.sin_respuesta_odoo + ' registro(s)' : `${r.validados} registro(s) validados contra Odoo`, r.sin_respuesta_odoo ? 'error' : 'ok') }
+    catch (e) { toast(e.message, 'error') } finally { setOcupado(false) }
+  }
   if (!d || d.filas.length === 0) return null
+  const malos = d.filas.filter(x => ['sin_existencia', 'no_en_odoo', 'parcial'].includes(x.validacion_odoo)).length
   return (
-    <div className="panel"><div className="panel-titulo">Virtual en fisico: productos de otros almacenes de Odoo que estan en PT</div>
-      <div className="sub-pag">Estan fisicamente aqui (por ejemplo apartados para despachar) y cuentan en el conteo; aqui se identifica a que almacen de Odoo pertenecen. {nf(d.piezas)} piezas · {dinero(d.valor)}.</div>
+    <div className="panel"><div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Virtual en fisico: productos de otros almacenes de Odoo que estan en PT</div>
+      <button className="btn-sec inv-no-print" disabled={ocupado} onClick={validar}>{ocupado ? 'Validando...' : 'Validar contra Odoo'}</button></div>
+      <div className="sub-pag">Estan fisicamente aqui (por ejemplo apartados para despachar) y cuentan en el conteo; aqui se identifica a que almacen de Odoo pertenecen y se valida que Odoo tenga existencia ahi. {nf(d.piezas)} piezas · {dinero(d.valor)}.</div>
+      {malos > 0 && <div className="ov-aviso ov-aviso--warn">{malos} registro(s) no coinciden con la existencia del almacen virtual en Odoo: revisalos abajo.</div>}
       <table className="tabla"><thead><tr><th>Almacen de Odoo</th><th>Productos</th><th>Piezas</th><th>Valor</th></tr></thead><tbody>{d.por_almacen.map(g => <tr key={g.almacen} style={{ cursor: 'default' }}><td>{g.almacen}</td><td>{g.productos}</td><td>{nf(g.piezas)}</td><td>{dinero(g.valor)}</td></tr>)}</tbody></table>
-      <table className="tabla" style={{ marginTop: 8 }}><thead><tr><th>Ubicacion</th><th>Producto</th><th>Almacen</th><th>Piezas</th><th>Registro</th></tr></thead><tbody>{d.filas.map(x => <tr key={x.id} style={{ cursor: 'default' }}><td>{x.codigo}</td><td>{x.producto}</td><td>{x.almacen_virtual}</td><td>{nf(x.cantidad)}</td><td className="sub-pag">{x.detalle}</td></tr>)}</tbody></table>
+      <table className="tabla" style={{ marginTop: 8 }}><thead><tr><th>Ubicacion</th><th>Producto</th><th>Almacen</th><th>Piezas</th><th>En Odoo (almacen)</th><th>Registro</th></tr></thead><tbody>{d.filas.map(x => { const v = VAL_TXT[x.validacion_odoo] || VAL_TXT.sin_validar; return <tr key={x.id} style={{ cursor: 'default' }}><td>{x.codigo}</td><td>{x.producto}</td><td>{x.almacen_virtual}</td><td>{nf(x.cantidad)}</td>
+        <td><span className={v[1]}>{v[0]}</span>{x.odoo_cantidad !== null && x.odoo_cantidad !== undefined && <div className="sub-pag" style={{ margin: 0 }}>hay {nf(x.odoo_cantidad)}{x.odoo_reservado ? `, reservadas ${nf(x.odoo_reservado)}` : ''}</div>}</td><td className="sub-pag">{x.detalle}</td></tr> })}</tbody></table>
     </div>
   )
 }
@@ -373,7 +384,7 @@ function Final({ id, conteo, toast }) {
           <table className="tabla"><thead><tr><th>Ubicacion</th><th>Clave</th><th>Dif.</th><th>Valor</th></tr></thead><tbody>{r.faltantes_sobrantes.detalle.slice(0, 15).map((d, i) => <tr key={i} style={{ cursor: 'default' }}><td>{d.codigo}</td><td>{d.producto}</td><td><Num v={d.diferencia} /></td><td>{dinero(d.valor)}</td></tr>)}</tbody></table></div>
         {r.movimientos && <div className="panel"><div className="panel-titulo">Causas de las diferencias</div>
           <table className="tabla"><thead><tr><th>Causa</th><th>Unidades</th><th>Valor</th></tr></thead><tbody>{r.movimientos.causas.categorias.map(c => <tr key={c.clave} style={{ cursor: 'default' }}><td>{c.nombre}</td><td>{nf(c.unidades)}</td><td>{dinero(c.valor)}</td></tr>)}</tbody></table></div>}
-        <VirtualFisico id={id} />
+        <VirtualFisico id={id} toast={toast} />
         {r.otras_un.productos > 0 && <div className="panel"><div className="panel-titulo">Mercancia de otras unidades de negocio</div><div className="sub-pag">{r.otras_un.productos} productos, {nf(r.otras_un.unidades)} unidades. No cuentan como sobrante.</div></div>}
         <div className="panel inv-firmas"><div className="panel-titulo">Firmas de recibido</div>
           <div className="inv-firmas-grid">{firmas.map((f, i) => <div key={i} className="inv-firma"><div className="inv-firma-linea" /><div>{f.nombre || ' '}</div><div className="sub-pag" style={{ margin: 0 }}>{f.cargo}</div></div>)}</div></div>

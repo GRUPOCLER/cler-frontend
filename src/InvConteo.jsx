@@ -298,7 +298,7 @@ function Incidencias({ id, toast, gestor }) {
         <div className="lista-scroll"><table className="tabla"><thead><tr><th>Fecha</th><th>Ubicacion</th><th>Producto</th><th>Tipo</th><th>Cant.</th><th>Estado</th>{gestor && <th />}</tr></thead>
           <tbody>{lista.map(i => (
             <tr key={i.id} style={{ cursor: 'default' }}>
-              <td>{fh(i.fecha)}</td><td>{i.codigo}</td><td>{i.producto}{i.almacen_virtual && <span className="chip" style={{ marginLeft: 6 }}>{i.almacen_virtual}</span>}<div className="sub-pag" style={{ margin: 0 }}>{i.detalle}</div></td><td>{i.tipo_txt}</td><td>{nf(i.cantidad)}</td>
+              <td>{fh(i.fecha)}</td><td>{i.codigo}</td><td>{i.producto}{i.almacen_virtual && <span className="chip" style={{ marginLeft: 6 }}>{i.almacen_virtual}</span>}{i.tipo === 'virtual_fisico' && <span className={'chip ' + (i.validacion_odoo === 'ok' ? 'chip-ok' : ['sin_existencia', 'no_en_odoo', 'parcial'].includes(i.validacion_odoo) ? 'chip-warn' : '')} style={{ marginLeft: 6 }}>{{ ok: 'Hay en Odoo', parcial: 'Parcial en Odoo', sin_existencia: 'Sin existencia en Odoo', no_en_odoo: 'No existe en Odoo' }[i.validacion_odoo] || 'Sin validar'}</span>}<div className="sub-pag" style={{ margin: 0 }}>{i.detalle}</div></td><td>{i.tipo_txt}</td><td>{nf(i.cantidad)}</td>
               <td><span className={'chip ' + (i.estado === 'resuelta' ? 'chip-ok' : 'chip-warn')}>{i.estado}</span></td>
               {gestor && <td><button className="btn-sec" onClick={() => resolver(i, i.estado === 'resuelta')}>{i.estado === 'resuelta' ? 'Reabrir' : 'Resolver'}</button></td>}
             </tr>))}</tbody></table></div>
