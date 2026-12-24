@@ -225,7 +225,9 @@ function Conteos({ toast }) {
   const [otros, setOtros] = useState(false)
   const [sel, setSel] = useState([])
   const [cons, setCons] = useState(null)
-  const cargar = useCallback(() => inv.get('/conteos').then(setLista).catch(e => toast(e.message, 'error')), [toast])
+  const admin = api.esAdmin()
+  const [verOcultos, setVerOcultos] = useState(false)
+  const cargar = useCallback(() => inv.get('/conteos' + (verOcultos ? '?ocultos=true' : '')).then(setLista).catch(e => toast(e.message, 'error')), [toast, verOcultos])
   useEffect(() => { cargar() }, [cargar])
   if (!lista) return <div className="cargando">Cargando conteos...</div>
   if (cons) return <Consolidado ids={cons} toast={toast} onClose={() => setCons(null)} />
@@ -236,6 +238,7 @@ function Conteos({ toast }) {
         <div className="inv-fila">
           {gestor && lista.length > 1 && <button className="btn-sec" disabled={sel.length < 2} title="Marca 2 o mas conteos en la lista" onClick={() => setCons(sel)}>Consolidar conteos{sel.length ? ` (${sel.length})` : ''}</button>}
           {api.puedeCiclicoInv() && <button className={gestor ? 'btn-sec' : 'btn-principal'} onClick={() => setCiclico(true)}>Conteo cíclico</button>}
+          {admin && <label className="inv-chk" title="Conteos marcados como no validos"><input type="checkbox" checked={verOcultos} onChange={e => { setLista(null); setVerOcultos(e.target.checked) }} /> Ver ocultos</label>}
           {gestor && <button className="btn-sec" onClick={() => setOtros(true)} title="Conteo de un almacen de Odoo distinto de PT">Otros almacenes</button>}
           {gestor && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo conteo</button>}
         </div>

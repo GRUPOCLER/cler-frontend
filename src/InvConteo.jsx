@@ -390,6 +390,7 @@ export default function ConteoDetalle({ id, toast }) {
         </div>
         <Barra pct={c.progreso.pct} />
         <div className="sub-pag">{c.progreso.contadas} de {c.progreso.ubicaciones} ubicaciones contadas</div>
+        {c.oculto && <div className="ov-aviso ov-aviso--warn"><b>Conteo oculto</b> (no valido) por {c.oculto_por} el {fh(c.oculto_fecha)}: {c.oculto_motivo}. Sigue guardado; solo los administradores lo ven.</div>}
         {c.pausa && <div className="ov-aviso ov-aviso--warn">En pausa desde {fh(c.pausa.inicio)} por {c.pausa.pausado_por}{c.pausa.motivo ? ': ' + c.pausa.motivo : ''}</div>}
         {gestor && (
           <div className="inv-fila">
@@ -397,6 +398,8 @@ export default function ConteoDetalle({ id, toast }) {
             {c.estatus === 'pausado' && <button className="btn-sec" onClick={() => accion('reanudar', {}, 'Conteo reanudado')}>Reanudar</button>}
             {c.estatus !== 'cerrado' && <button className="btn-sec" onClick={() => setModal('cerrar')}>Cerrar conteo</button>}
             {c.estatus === 'cerrado' && <button className="btn-sec" onClick={() => setModal('reabrir')}>Reabrir</button>}
+            {api.esAdmin() && !c.oculto && <button className="btn-sec" onClick={() => setModal('ocultar')}>Ocultar conteo</button>}
+            {api.esAdmin() && c.oculto && <button className="btn-sec" onClick={() => accion('mostrar', {}, 'Conteo visible de nuevo')}>Mostrar conteo</button>}
           </div>
         )}
       </div>
@@ -412,6 +415,12 @@ export default function ConteoDetalle({ id, toast }) {
         <Modal titulo="Pausar conteo" sub="Nadie podra capturar hasta que lo reanudes. El tiempo en pausa queda registrado." onClose={() => setModal(null)}>
           <label className="inv-form">Motivo<input className="inp" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej. fin de turno" /></label>
           <div className="inv-fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn-sec" onClick={() => setModal(null)}>Cancelar</button><button className="btn-principal" onClick={() => accion('pausar', { motivo }, 'Conteo en pausa')}>Pausar</button></div>
+        </Modal>
+      )}
+      {modal === 'ocultar' && (
+        <Modal titulo="Ocultar conteo no válido" sub="No se borra nada: capturas, incidencias y reportes siguen guardados. Deja de aparecer en la lista para todos menos para ti (Ver ocultos) y puedes mostrarlo de nuevo." onClose={() => setModal(null)}>
+          <label className="inv-form">Motivo (obligatorio)<input className="inp" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej. se creó con el almacén equivocado" /></label>
+          <div className="inv-fila" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn-sec" onClick={() => setModal(null)}>Cancelar</button><button className="btn-principal" disabled={motivo.trim().length < 5} onClick={() => accion('ocultar', { motivo }, 'Conteo oculto')}>Ocultar</button></div>
         </Modal>
       )}
       {modal === 'cerrar' && (
