@@ -25,6 +25,9 @@ export const MODULOS = [
   { id: 'compras_syg', nombre: 'Servicio y Garantía para Compras', ruta: '/compras-syg', disponible: true,
     desc: 'Incidencias por producto, refacciones utilizadas, 80/20 y revisión de errores de captura contra los catálogos.',
     roles: ['compras', 'gerente'] },
+  { id: 'mesa_ecom', nombre: 'Mesa de Control E-commerce', ruta: '/mesa-ecommerce', disponible: true,
+    desc: 'Venta e-commerce de Raiker por tandas: partidas no enviadas, recolección, lectura de Odoo, facturación y conciliación.',
+    roles: ['coord_plataforma', 'coord_operativa', 'facturista', 'dev_adm', 'dev_op', 'demanda_inv', 'coord_comercial', 'embarques_ecom', 'gerente'] },
   { id: 'portal_ov',   nombre: 'Seguimiento de OV y guías', ruta: '/portal', disponible: true,
     desc: 'Avance de una OV, guías de paquetería y recepción de la sucursal Raiker.',
     roles: ['vendedor', 'seguimiento', 'sucursal'] },
@@ -48,6 +51,14 @@ export const ROLES = {
   gerente_comercial: { nombre: 'Gerente comercial', desc: 'Igual que Comercial y autoriza la cancelación de ventas de rehabilitados' },
   comercial:   { nombre: 'Comercial',     desc: 'Captura precios, aparta y vende rehabilitados' },
   facturacion: { nombre: 'Facturación',   desc: 'Registra la factura' },
+  coord_plataforma: { nombre: 'Coord. de Plataforma', desc: 'Mesa E-commerce: valida pedidos y arma tandas de sus plataformas; reporta partidas no enviadas' },
+  coord_operativa:  { nombre: 'Coord. Operativa', desc: 'Mesa E-commerce: libera tandas, registra la OV, envía el paquete y confirma recolección' },
+  facturista:       { nombre: 'Facturista de Plataformas', desc: 'Mesa E-commerce: prepara y aprueba la facturación, concilia y emite notas de crédito' },
+  dev_adm:          { nombre: 'Devoluciones (administrativo)', desc: 'Mesa E-commerce: decide reutilizar o devolver una partida no enviada' },
+  dev_op:           { nombre: 'Devoluciones (operativo)', desc: 'Mesa E-commerce: recibe y resguarda la partida no enviada' },
+  demanda_inv:      { nombre: 'Demanda e Inventarios', desc: 'Mesa E-commerce: prioridad de almacenes, existencias y quiebres' },
+  coord_comercial:  { nombre: 'Coord. Adm-Comercial', desc: 'Mesa E-commerce: consulta facturación y conciliación' },
+  embarques_ecom:   { nombre: 'Embarques (e-commerce)', desc: 'Mesa E-commerce: reporta partidas no enviadas y confirma recolección' },
   admin:       { nombre: 'Administrador', desc: 'Acceso total a todos los módulos y a la administración' },
 }
 
@@ -80,6 +91,7 @@ export function moduloDeRuta(pathname) {
   if (pathname.startsWith('/ov')) return 'refacciones'
   if (pathname.startsWith('/portal')) return 'portal_ov'
   if (pathname.startsWith('/compras-syg')) return 'compras_syg'
+  if (pathname.startsWith('/mesa-ecommerce')) return 'mesa_ecom'
   if (pathname.startsWith('/comercial')) return 'comercial'
   if (pathname.startsWith('/calculadora')) return 'calculadora'
   if (pathname.startsWith('/rehabilitados')) return 'rehab'

@@ -43,6 +43,7 @@ function armarMenu(user, pendientes, pendCatalogo) {
   if (api.tieneModulo('catalogo')) secciones.push({ grupo: 'Almacén y logística', id: 'catalogo', nombre: 'Catálogo de Pesos y Medidas', icono: 'catalogo', ruta: '/catalogo', hijos: [], aviso: pendCatalogo })
   if (api.tieneModulo('calculadora')) secciones.push({ grupo: 'Almacén y logística', id: 'calculadora', nombre: 'Cálculo de unidad', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
   if (api.tieneModulo('portal_ov')) secciones.push({ grupo: 'Comercial', id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
+  if (api.tieneModulo('mesa_ecom')) secciones.push({ grupo: 'Comercial', id: 'mesa_ecom', nombre: 'Mesa E-commerce', icono: 'lista', ruta: '/mesa-ecommerce', hijos: [] })
   if (api.tieneModulo('compras_syg')) secciones.push({ grupo: 'Servicio y Garantía', id: 'compras_syg', nombre: 'Reporte para Compras', icono: 'analisis', ruta: '/compras-syg', hijos: [] })
   const ORDEN = ['Almacén y logística', 'Comercial', 'Servicio y Garantía']
   secciones.sort((a, b) => ORDEN.indexOf(a.grupo) - ORDEN.indexOf(b.grupo))   // sort estable: conserva el orden dentro de cada grupo

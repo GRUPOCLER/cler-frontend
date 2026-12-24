@@ -615,3 +615,14 @@ export const sygTicketsResumen = () => req(`${SYG}/tickets/resumen`)
 export const sygPolitica = (desde = '') => req(`${SYG}/politica?desde=${desde}`)
 export const sygValidacion = () => req(`${SYG}/validacion`)
 export const sygExportar = async (que, f) => { const r = await reqRaw(`${SYG}/exportar?que=${que}&${sygQ(f)}`); descargar(`syg_${que}.csv`, 'text/csv;charset=utf-8', new Uint8Array(await r.arrayBuffer())) }
+
+// ---------- Mesa de Control E-commerce ----------
+const MESA = '/api/mesa'
+export const mesa = {
+  get: (p) => req(MESA + p),
+  post: (p, body) => req(MESA + p, { method: 'POST', body: JSON.stringify(body || {}) }),
+  put: (p, body) => req(MESA + p, { method: 'PUT', body: JSON.stringify(body || {}) }),
+  del: (p) => req(MESA + p, { method: 'DELETE' }),
+  foto: (id, archivo, nota = '') => { const fd = new FormData(); fd.append('archivo', archivo); fd.append('nota', nota); return reqForm(`${MESA}/excepciones/${id}/fotos`, fd) },
+  fotoUrl: (id, mini = true) => _blob('m' + id + mini, `${MESA}/fotos/${id}${mini ? '?mini=true' : ''}`),
+}

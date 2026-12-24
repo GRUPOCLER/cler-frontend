@@ -18,6 +18,7 @@ import RehabPagina from './Rehab'
 import Calculadora from './Calculadora.jsx'
 import Comercial from './Comercial'
 import SygCompras from './SygCompras'
+import MesaEcommerce from './MesaEcommerce'
 import CatalogoOdoo from './CatalogoOdoo.jsx'
 import { AvisoPendiente, ModalFusion } from './modales.jsx'
 import { Login } from './Login.jsx'
@@ -68,6 +69,7 @@ function Migaja() {
   } else if (seccion === 'rehab') partes = ['Rehabilitados']
   else if (seccion === 'comercial') partes = ['Ventas de rehabilitados']
   else if (seccion === 'compras_syg') partes = ['Servicio y Garantía para Compras']
+  else if (seccion === 'mesa_ecom') partes = ['Mesa de Control E-commerce']
   else if (seccion === 'calculadora') partes = ['Cálculo de unidad']
   else if (seccion === 'catalogo') {
     partes = ['Catálogo de Pesos y Medidas']
@@ -101,7 +103,7 @@ function Migaja() {
 
 // ── INICIO: modulos del sistema ──────────────────────────
 const GRUPO_MOD = { embarques: 'Almacén y logística', inventario: 'Almacén y logística', rehab: 'Almacén y logística', catalogo: 'Almacén y logística', calculadora: 'Almacén y logística',
-  comercial: 'Comercial', refacciones: 'Comercial', portal_ov: 'Comercial', compras_syg: 'Servicio y Garantía' }
+  comercial: 'Comercial', refacciones: 'Comercial', portal_ov: 'Comercial', mesa_ecom: 'Comercial', compras_syg: 'Servicio y Garantía' }
 const ORDEN_GRUPOS = ['Almacén y logística', 'Comercial', 'Servicio y Garantía', 'Otros']
 
 function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
@@ -335,6 +337,7 @@ export default function App() {
           <Route path="/ov/incidencias" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/incidencias/:id" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/calculadora" element={<SoloConAcceso modulo="calculadora"><Calculadora toast={toast} /></SoloConAcceso>} />
+          <Route path="/mesa-ecommerce" element={<SoloConAcceso modulo="mesa_ecom"><MesaEcommerce toast={toast} /></SoloConAcceso>} />
           <Route path="/compras-syg" element={<SoloConAcceso modulo="compras_syg"><SygCompras toast={toast} /></SoloConAcceso>} />
           <Route path="/comercial" element={<SoloConAcceso modulo="comercial"><Comercial toast={toast} /></SoloConAcceso>} />
           <Route path="/portal" element={<SoloConAcceso modulo="portal_ov"><Portal toast={toast} /></SoloConAcceso>} />
