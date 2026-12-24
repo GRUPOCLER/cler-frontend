@@ -216,6 +216,7 @@ function ModalIncidencia({ id, codigo, tipo0, toast, onClose, onCreada }) {
     catch (e) { toast(e.message, 'error'); setOcupado(false) }
   }
   const virtual = f.tipo === 'virtual_fisico'
+  const recarga = () => { setAlms(null); inv.get('/almacenes-odoo?refrescar=true').then(setAlms).catch(e => setAlms({ almacenes: [], aviso: 'No se pudo leer la lista: ' + e.message })) }
   const agrega = f.tipo === 'productos_agregados' || virtual
   const setIt = (i, k, v) => setItems(x => x.map((e, j) => j === i ? { ...e, [k]: v } : e))
   const listos = items.filter(x => x.producto.trim() && Number(x.cantidad) > 0)
@@ -236,9 +237,12 @@ function ModalIncidencia({ id, codigo, tipo0, toast, onClose, onCreada }) {
       {agrega ? (
         <div className="inv-form">
           <div className="sub-pag">{virtual ? 'Producto que en Odoo pertenece a otro almacen pero esta fisicamente aqui (por ejemplo apartado para despachar). Cuenta en el conteo y queda identificado con su almacen.' : 'Se agregan los productos de la lista a la ubicación indicada: quedan sumados al conteo y registrados como incidencia, con tu nombre y la hora.'}</div>
-          {virtual && (!alms ? <div className="cargando">Leyendo almacenes de Odoo...</div> : <label>Almacen de Odoo al que pertenece el producto
-            {alms.almacenes.length > 0 ? <select className="inp" value={alm} onChange={e => setAlm(e.target.value)}><option value="">Elige...</option>{alms.almacenes.map(a => <option key={a.nombre} value={a.nombre}>{a.nombre}{a.codigo ? ` (${a.codigo})` : ''}</option>)}</select>
-              : <><input className="inp" value={alm} onChange={e => setAlm(e.target.value)} placeholder="Nombre del almacen" /><span className="sub-pag">{alms.aviso}</span></>}</label>)}
+          {virtual && (!alms ? <div className="cargando">Leyendo almacenes de Odoo...</div> : <>
+            <label>Almacen de Odoo al que pertenece el producto
+              <input className="inp" list="lista-almacenes" value={alm} onChange={e => setAlm(e.target.value)} placeholder={alms.almacenes.length ? `Escribe para buscar entre ${alms.almacenes.length} almacenes...` : 'Nombre del almacen'} autoComplete="off" />
+              <datalist id="lista-almacenes">{alms.almacenes.map(a => <option key={a.nombre} value={a.nombre}>{[a.codigo, a.tipo === 'ubicacion' ? 'ubicacion raiz' : '', a.activo === false ? 'archivado' : ''].filter(Boolean).join(' · ')}</option>)}</datalist></label>
+            {alms.aviso ? <div className="ov-aviso ov-aviso--warn">{alms.aviso} <button type="button" className="btn-sec" onClick={recarga}>Reintentar</button></div>
+              : <div className="sub-pag">{alms.almacenes.length} almacenes leidos de Odoo. <button type="button" className="btn-sec" onClick={recarga}>Actualizar lista</button></div>}</>)}
           <label>Ubicacion<input className="inp" value={f.codigo} onChange={e => set('codigo', e.target.value)} placeholder="Ej. ADISR1AC01N01" /></label>
           {items.map((x, i) => <div key={i} className="inv-fila" style={{ alignItems: 'flex-end' }}>
             <label style={{ flex: 2 }}>Producto (clave o numero de parte)<input className="inp" value={x.producto} onChange={e => setIt(i, 'producto', e.target.value)} /></label>
