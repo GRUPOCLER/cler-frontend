@@ -223,6 +223,7 @@ function Conteos({ toast }) {
   const [nuevo, setNuevo] = useState(false)
   const [ciclico, setCiclico] = useState(false)
   const [otros, setOtros] = useState(false)
+  const [ext, setExt] = useState(false)
   const [sel, setSel] = useState([])
   const [cons, setCons] = useState(null)
   const admin = api.esAdmin()
@@ -239,6 +240,7 @@ function Conteos({ toast }) {
           {gestor && lista.length > 1 && <button className="btn-sec" disabled={sel.length < 2} title="Marca 2 o mas conteos en la lista" onClick={() => setCons(sel)}>Consolidar conteos{sel.length ? ` (${sel.length})` : ''}</button>}
           {api.puedeCiclicoInv() && <button className={gestor ? 'btn-sec' : 'btn-principal'} onClick={() => setCiclico(true)}>Conteo cíclico</button>}
           {admin && <label className="inv-chk" title="Conteos marcados como no validos"><input type="checkbox" checked={verOcultos} onChange={e => { setLista(null); setVerOcultos(e.target.checked) }} /> Ver ocultos</label>}
+          {gestor && <button className="btn-sec" onClick={() => setExt(true)} title="Conteo hecho fuera del sistema (Excel de otra sociedad)">Importar conteo externo</button>}
           {gestor && <button className="btn-sec" onClick={() => setOtros(true)} title="Conteo de un almacen de Odoo distinto de PT">Otros almacenes</button>}
           {gestor && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo conteo</button>}
         </div>
@@ -257,16 +259,40 @@ function Conteos({ toast }) {
             </tr>))}</tbody></table></div>
       )}
       {ciclico && <ModalCiclico toast={toast} onClose={() => setCiclico(false)} onCreado={(id) => { setCiclico(false); nav('/inventario/conteos/' + id) }} />}
+      {ext && <ModalExterno toast={toast} onClose={() => setExt(false)} onCreado={(id) => { setExt(false); nav('/inventario/conteos/' + id) }} />}
       {otros && <ModalOtros toast={toast} onClose={() => setOtros(false)} onCreado={(id) => { setOtros(false); nav('/inventario/conteos/' + id) }} />}
       {nuevo && <ModalNuevo toast={toast} onClose={() => setNuevo(false)} onCreado={(id) => { setNuevo(false); nav('/inventario/conteos/' + id) }} />}
     </div>
   )
 }
 
+function ModalExterno({ toast, onClose, onCreado }) {
+  const [f, setF] = useState({ nombre: '', sociedad: '', texto: '' })
+  const [ocupado, setOcupado] = useState(false)
+  const [err, setErr] = useState('')
+  const crear = async () => {
+    setOcupado(true); setErr('')
+    try { const r = await inv.post('/conteos-externos', f); toast(`Conteo externo creado: ${r.renglones} renglones en ${r.ubicaciones} ubicaciones`, 'ok'); onCreado(r.id) }
+    catch (e) { setErr(e.message); setOcupado(false) }
+  }
+  return (
+    <Modal titulo="Importar conteo externo" sub="Para lo que se contó fuera del sistema (por ejemplo el Excel de otra sociedad). Queda como un conteo cerrado que puedes consolidar con los demás; ahí se calcula por sociedad y se compensa entre sociedades." onClose={onClose}>
+      <div className="inv-form">
+        <label>Nombre<input className="inp" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} placeholder="Ej. TDK Machinery - dic 2026" /></label>
+        <label>Sociedad dueña de esta mercancía<select className="inp" value={f.sociedad} onChange={e => setF({ ...f, sociedad: e.target.value })}><option value="">Raiker (base)</option>{['ECOR', 'Korei', 'TDK Machinery', 'Hyundai Energy', 'Hyundai Potencia', 'Surtidora del Pastelero', 'Reliant', 'Hotel Fragata', 'Otra'].map(o => <option key={o} value={o}>{o}</option>)}</select></label>
+        <label>Pega la tabla desde Excel<textarea className="inp" rows={8} value={f.texto} onChange={e => setF({ ...f, texto: e.target.value })} placeholder={'Número de artículo [tab] Descripción [tab] Stock actualizado [tab] Total Fisico [tab] Ubicación\n\nSin encabezados el orden es: clave, sistema, contado, ubicación'} /></label>
+        <div className="sub-pag" style={{ margin: 0 }}>Se reconocen encabezados como «Número de artículo», «Stock actualizado» y «Total Fisico». La ubicación es opcional.</div>
+        {err && <div className="inv-aviso" style={{ color: '#b91c1c' }}>{err}</div>}
+        <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn-principal" disabled={ocupado || !f.nombre.trim() || !f.texto.trim()} onClick={crear}>{ocupado ? 'Importando...' : 'Importar'}</button></div>
+      </div>
+    </Modal>
+  )
+}
+
 function ModalOtros({ toast, onClose, onCreado }) {
   const [lista, setLista] = useState(null)
   const [aviso, setAviso] = useState('')
-  const [f, setF] = useState({ almacen: '', nombre: '', prefijo: '', incluir_vacias: false, ciego: true, generica: false, ubicacion_generica: '', lotes: 1 })
+  const [f, setF] = useState({ sociedad: '', almacen: '', nombre: '', prefijo: '', incluir_vacias: false, ciego: true, generica: false, ubicacion_generica: '', lotes: 1 })
   const [res, setRes] = useState(null)
   const [ocupado, setOcupado] = useState('')
   const [err, setErr] = useState('')
@@ -289,6 +315,7 @@ function ModalOtros({ toast, onClose, onCreado }) {
         {!lista ? <div className="cargando">Leyendo almacenes de Odoo...</div> : <>
           {aviso && <div className="inv-aviso">{aviso} <button className="btn-sec" type="button" onClick={() => cargar(true)}>Reintentar</button></div>}
           <label>Almacén<select className="inp" value={f.almacen} onChange={e => set('almacen', e.target.value)}><option value="">Elige un almacén</option>{lista.map(a => <option key={a.id} value={a.nombre}>{a.nombre}{a.codigo ? ' (' + a.codigo + ')' : ''}</option>)}</select></label>
+          <label>Sociedad dueña de esta mercancía (opcional)<select className="inp" value={f.sociedad} onChange={e => set('sociedad', e.target.value)}><option value="">Raiker (base)</option>{['ECOR', 'Korei', 'TDK Machinery', 'Hyundai Energy', 'Hyundai Potencia', 'Surtidora del Pastelero', 'Reliant', 'Hotel Fragata', 'Otra'].map(o => <option key={o} value={o}>{o}</option>)}</select></label>
           <label>Nombre del conteo (opcional)<input className="inp" value={f.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Se arma con el nombre del almacén y la fecha" /></label>
           <label>Solo ubicaciones que empiecen con (opcional)<input className="inp" value={f.prefijo} onChange={e => set('prefijo', e.target.value)} /></label>
           <label className="inv-chk"><input type="checkbox" checked={f.generica} onChange={e => set('generica', e.target.checked)} /> Este almacén no tiene ubicaciones: contar todo en la ubicación genérica (Exis / Stock)</label>

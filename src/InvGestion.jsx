@@ -8,9 +8,10 @@ import { fh, dinero } from './InvUI'
 import Sankey from './InvSankey'
 import { PorAcomodar } from './InvConsolidado'
 import Informes from './InvInformes'
+import Sociedades from './InvSociedades'
 
 const inv = api.inv
-const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['informes', 'Informes (PDF)'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos y cortes'], ['desemp', 'Desempeno del equipo'], ['historial', 'Historial']]
+const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['informes', 'Informes (PDF)'], ['soc', 'Sociedades'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos y cortes'], ['desemp', 'Desempeno del equipo'], ['historial', 'Historial']]
 const RES_TXT = { requiere_reconteo: 'Pide otro reconteo', discrepancia: 'Decide el supervisor', pendiente: 'Pendiente de contar', confirmada: 'Confirmada', error_conteo: 'Error del conteo original', decidida: 'Decidida', cuadra_mov: 'Cuadra con movimientos', cuadra: 'Cuadra', sin_reconteo: 'Sin reconteo' }
 const MOV_TXT = { explicada: 'Explicada', parcial: 'Parcial', sin_explicar: 'Sin explicar', mal_surtido: 'Mal surtido', mal_surtido_parcial: 'Mal surtido parcial' }
 const RECO_TXT = { cuadra: 'Cuadra con el sistema', cuadra_mov: 'Cuadra con movimientos', confirma: 'Confirma el conteo', se_acerca: 'Se acerca al sistema', se_aleja: 'Se aleja del sistema', sin_sistema: 'Sin existencia en sistema', sin_reconteo: 'Con diferencia, sin reconteo', fuera_conteo: 'Fuera del conteo', cuadrado: 'Sin diferencia' }
@@ -589,6 +590,7 @@ export default function Gestion({ id, conteo, toast, onCambio }) {
       {s === 'sku' && <RecoSku id={id} toast={toast} />}
       {s === 'final' && <Final id={id} conteo={conteo} toast={toast} />}
       {s === 'informes' && <Informes id={id} toast={toast} quien={quienEs()} />}
+      {s === 'soc' && <Sociedades id={id} toast={toast} />}
       {s === 'comparar' && <Comparar id={id} toast={toast} />}
       {s === 'desemp' && <Desempeno id={id} toast={toast} />}
       {s === 'historial' && <Historial id={id} toast={toast} />}

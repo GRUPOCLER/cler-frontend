@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import * as api from './api'
 import { nf } from './util'
 import { fh, dinero } from './InvUI'
+import Sociedades from './InvSociedades'
 
 const inv = api.inv
 function Kpi({ t, v, n }) { return <div className="inv-kpi"><div className="inv-kpi-t">{t}</div><div className="inv-kpi-v">{v}</div>{n && <div className="inv-kpi-n">{n}</div>}</div> }
@@ -74,6 +75,7 @@ export default function Consolidado({ ids, toast, onClose }) {
         <div className="sub-pag">Estos faltantes y sobrantes son por nave; el neto de arriba ya los compensa entre naves.</div>
       </div>
       <PorAcomodar r={r} />
+      <Sociedades ids={ids} toast={toast} />
       <div className="panel"><div className="panel-titulo">Por producto (suma de las naves)</div>
         <div className="inv-fila" style={{ marginBottom: 8 }}><input className="inp" placeholder="Buscar clave o descripcion" value={busca} onChange={e => setBusca(e.target.value)} />
           <label className="inv-chk"><input type="checkbox" checked={solo} onChange={e => setSolo(e.target.checked)} /> Solo con diferencia</label></div>
