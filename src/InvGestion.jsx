@@ -9,7 +9,7 @@ import Sankey from './InvSankey'
 import { PorAcomodar } from './InvConsolidado'
 
 const inv = api.inv
-const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos y cortes'], ['historial', 'Historial']]
+const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos y cortes'], ['desemp', 'Desempeno del equipo'], ['historial', 'Historial']]
 const RES_TXT = { requiere_reconteo: 'Pide otro reconteo', discrepancia: 'Decide el supervisor', pendiente: 'Pendiente de contar', confirmada: 'Confirmada', error_conteo: 'Error del conteo original', decidida: 'Decidida', cuadra_mov: 'Cuadra con movimientos', cuadra: 'Cuadra', sin_reconteo: 'Sin reconteo' }
 const MOV_TXT = { explicada: 'Explicada', parcial: 'Parcial', sin_explicar: 'Sin explicar', mal_surtido: 'Mal surtido', mal_surtido_parcial: 'Mal surtido parcial' }
 const RECO_TXT = { cuadra: 'Cuadra con el sistema', cuadra_mov: 'Cuadra con movimientos', confirma: 'Confirma el conteo', se_acerca: 'Se acerca al sistema', se_aleja: 'Se aleja del sistema', sin_sistema: 'Sin existencia en sistema', sin_reconteo: 'Con diferencia, sin reconteo', fuera_conteo: 'Fuera del conteo', cuadrado: 'Sin diferencia' }
@@ -428,6 +428,44 @@ function Historial({ id, toast }) {
   )
 }
 
+// ---------- Desempeno del equipo ----------
+const hrs = m => m === null || m === undefined ? '-' : m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`
+function Desempeno({ id, toast }) {
+  const [d, setD] = useState(null)
+  const [ver, setVer] = useState(null)
+  useEffect(() => { inv.get(`/conteos/${id}/desempeno`).then(setD).catch(e => toast(e.message, 'error')) }, [id, toast])
+  if (!d) return <div className="cargando">Calculando...</div>
+  const r = d.resumen
+  return (
+    <>
+      <div className="inv-kpis">
+        <Kpi t="Contadores" v={r.contadores} n={`${r.ubicaciones_con_captura} ubicaciones con captura`} />
+        <Kpi t="Ritmo del equipo" v={r.ubic_hora_equipo === null ? '-' : r.ubic_hora_equipo + ' ubic./h'} n={`${r.horas_activas} h de trabajo activo`} />
+        <Kpi t="Exactitud vs valor final" v={r.exactitud_equipo_pct === null ? '-' : r.exactitud_equipo_pct + '%'} n={`${r.capturas_contrastadas} capturas contrastadas`} />
+        <Kpi t="Pidieron reconteo" v={r.reconteo_pct + '%'} n={`${r.ubicaciones_con_reconteo} ubicaciones`} />
+      </div>
+      <div className="panel">
+        <div className="panel-titulo">Por persona</div>
+        {d.personas.length === 0 ? <div className="sub-pag">Aun no hay capturas.</div> : (
+          <div className="lista-scroll"><table className="tabla"><thead><tr><th>Persona</th><th>Ubicaciones</th><th>Renglones</th><th>Piezas</th><th>Tiempo activo</th><th>Ubic./hora</th><th>Exactitud</th><th>Errores</th><th>Sin contraste</th><th>Recuentos hechos</th><th>1a captura sin dif.</th></tr></thead>
+            <tbody>{d.personas.map(x => (
+              <tr key={x.persona} style={{ cursor: x.errores ? 'pointer' : 'default' }} onClick={() => x.errores && setVer(x)}>
+                <td>{x.persona}</td><td>{x.ubicaciones}</td><td>{x.renglones}</td><td>{nf(x.piezas)}</td><td>{hrs(x.minutos_activos)}</td><td>{x.ubic_hora ?? '-'}</td>
+                <td>{x.exactitud_pct === null ? '-' : <b className={x.exactitud_pct < 90 ? 'inv-neg' : ''}>{x.exactitud_pct}%</b>}</td>
+                <td>{x.errores ? <span className="chip">{x.errores} ver</span> : 0}</td><td>{x.sin_contraste}</td><td>{x.recuentos_hechos}</td><td>{x.primera_sin_dif_pct === null ? '-' : x.primera_sin_dif_pct + '%'}</td></tr>))}</tbody></table></div>)}
+        {d.notas.map((n, i) => <div key={i} className="sub-pag" style={{ marginTop: 4 }}>{n}</div>)}
+      </div>
+      {d.por_dia.length > 0 && <div className="panel"><div className="panel-titulo">Avance por dia</div>
+        <table className="tabla"><thead><tr><th>Dia</th><th>Ubicaciones</th><th>Contadores</th><th>Renglones</th></tr></thead>
+          <tbody>{d.por_dia.map(x => <tr key={x.fecha} style={{ cursor: 'default' }}><td>{x.fecha}</td><td>{x.ubicaciones}</td><td>{x.contadores}</td><td>{x.renglones}</td></tr>)}</tbody></table></div>}
+      {ver && <Modal titulo={`Capturas que no coincidieron: ${ver.persona}`} sub="Comparadas con el valor final (decision del supervisor o ultimo reconteo)." onClose={() => setVer(null)}>
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Ubicacion</th><th>Producto</th><th>Ronda</th><th>Conto</th><th>Valor final</th></tr></thead>
+          <tbody>{ver.detalle_errores.map((e, i) => <tr key={i} style={{ cursor: 'default' }}><td>{e.ubicacion}</td><td>{e.producto}</td><td>{e.ronda}</td><td>{nf(e.contado)}</td><td>{nf(e.final)}</td></tr>)}</tbody></table></div>
+        {ver.errores > ver.detalle_errores.length && <div className="sub-pag">Se muestran {ver.detalle_errores.length} de {ver.errores}; el Excel trae todos.</div>}</Modal>}
+    </>
+  )
+}
+
 // ---------- Respaldos ----------
 function Respaldos({ id, toast, onCambio }) {
   const [lista, setLista] = useState(null)
@@ -524,6 +562,7 @@ export default function Gestion({ id, conteo, toast, onCambio }) {
       {s === 'sku' && <RecoSku id={id} toast={toast} />}
       {s === 'final' && <Final id={id} conteo={conteo} toast={toast} />}
       {s === 'comparar' && <Comparar id={id} toast={toast} />}
+      {s === 'desemp' && <Desempeno id={id} toast={toast} />}
       {s === 'historial' && <Historial id={id} toast={toast} />}
       {s === 'respaldos' && <Respaldos id={id} toast={toast} onCambio={onCambio} />}
     </>
