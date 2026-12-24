@@ -263,7 +263,7 @@ function Conteos({ toast }) {
 function ModalOtros({ toast, onClose, onCreado }) {
   const [lista, setLista] = useState(null)
   const [aviso, setAviso] = useState('')
-  const [f, setF] = useState({ almacen: '', nombre: '', prefijo: '', incluir_vacias: false, ciego: true, generica: false, ubicacion_generica: '' })
+  const [f, setF] = useState({ almacen: '', nombre: '', prefijo: '', incluir_vacias: false, ciego: true, generica: false, ubicacion_generica: '', lotes: 1 })
   const [res, setRes] = useState(null)
   const [ocupado, setOcupado] = useState('')
   const [err, setErr] = useState('')
@@ -290,6 +290,7 @@ function ModalOtros({ toast, onClose, onCreado }) {
           <label>Solo ubicaciones que empiecen con (opcional)<input className="inp" value={f.prefijo} onChange={e => set('prefijo', e.target.value)} /></label>
           <label className="inv-chk"><input type="checkbox" checked={f.generica} onChange={e => set('generica', e.target.checked)} /> Este almacén no tiene ubicaciones: contar todo en la ubicación genérica (Exis / Stock)</label>
           {f.generica && <label>Nombre de la ubicación genérica (opcional)<input className="inp" value={f.ubicacion_generica} onChange={e => set('ubicacion_generica', e.target.value)} placeholder="Vacío = la ubicación de Odoo con más existencia (ej. ALM-X/Exis)" /></label>}
+          {f.generica && <label>Auditores que van a contar (lotes)<input className="inp" type="number" min="1" max="20" value={f.lotes} onChange={e => set('lotes', Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /><span className="sub-pag" style={{ margin: 0 }}>Con 2 o más, los productos se reparten en lotes parejos (por clave) y a cada lote le asignas un auditor.</span></label>}
           <label className="inv-chk"><input type="checkbox" checked={f.incluir_vacias} onChange={e => set('incluir_vacias', e.target.checked)} /> Incluir ubicaciones vacías (para encontrar producto no registrado)</label>
           <label className="inv-chk"><input type="checkbox" checked={f.ciego} onChange={e => set('ciego', e.target.checked)} /> Conteo ciego</label>
         </>}
