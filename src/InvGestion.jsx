@@ -315,6 +315,19 @@ function Familias({ r, id }) {
   )
 }
 
+function VirtualFisico({ id }) {
+  const [d, setD] = useState(null)
+  useEffect(() => { inv.get(`/conteos/${id}/virtual-fisico`).then(setD).catch(() => {}) }, [id])
+  if (!d || d.filas.length === 0) return null
+  return (
+    <div className="panel"><div className="panel-titulo">Virtual en fisico: productos de otros almacenes de Odoo que estan en PT</div>
+      <div className="sub-pag">Estan fisicamente aqui (por ejemplo apartados para despachar) y cuentan en el conteo; aqui se identifica a que almacen de Odoo pertenecen. {nf(d.piezas)} piezas · {dinero(d.valor)}.</div>
+      <table className="tabla"><thead><tr><th>Almacen de Odoo</th><th>Productos</th><th>Piezas</th><th>Valor</th></tr></thead><tbody>{d.por_almacen.map(g => <tr key={g.almacen} style={{ cursor: 'default' }}><td>{g.almacen}</td><td>{g.productos}</td><td>{nf(g.piezas)}</td><td>{dinero(g.valor)}</td></tr>)}</tbody></table>
+      <table className="tabla" style={{ marginTop: 8 }}><thead><tr><th>Ubicacion</th><th>Producto</th><th>Almacen</th><th>Piezas</th><th>Registro</th></tr></thead><tbody>{d.filas.map(x => <tr key={x.id} style={{ cursor: 'default' }}><td>{x.codigo}</td><td>{x.producto}</td><td>{x.almacen_virtual}</td><td>{nf(x.cantidad)}</td><td className="sub-pag">{x.detalle}</td></tr>)}</tbody></table>
+    </div>
+  )
+}
+
 // ---------- Reporte final + firmas + informe ----------
 function Final({ id, conteo, toast }) {
   const [r, setR] = useState(null)
@@ -360,6 +373,7 @@ function Final({ id, conteo, toast }) {
           <table className="tabla"><thead><tr><th>Ubicacion</th><th>Clave</th><th>Dif.</th><th>Valor</th></tr></thead><tbody>{r.faltantes_sobrantes.detalle.slice(0, 15).map((d, i) => <tr key={i} style={{ cursor: 'default' }}><td>{d.codigo}</td><td>{d.producto}</td><td><Num v={d.diferencia} /></td><td>{dinero(d.valor)}</td></tr>)}</tbody></table></div>
         {r.movimientos && <div className="panel"><div className="panel-titulo">Causas de las diferencias</div>
           <table className="tabla"><thead><tr><th>Causa</th><th>Unidades</th><th>Valor</th></tr></thead><tbody>{r.movimientos.causas.categorias.map(c => <tr key={c.clave} style={{ cursor: 'default' }}><td>{c.nombre}</td><td>{nf(c.unidades)}</td><td>{dinero(c.valor)}</td></tr>)}</tbody></table></div>}
+        <VirtualFisico id={id} />
         {r.otras_un.productos > 0 && <div className="panel"><div className="panel-titulo">Mercancia de otras unidades de negocio</div><div className="sub-pag">{r.otras_un.productos} productos, {nf(r.otras_un.unidades)} unidades. No cuentan como sobrante.</div></div>}
         <div className="panel inv-firmas"><div className="panel-titulo">Firmas de recibido</div>
           <div className="inv-firmas-grid">{firmas.map((f, i) => <div key={i} className="inv-firma"><div className="inv-firma-linea" /><div>{f.nombre || ' '}</div><div className="sub-pag" style={{ margin: 0 }}>{f.cargo}</div></div>)}</div></div>
