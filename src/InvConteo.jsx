@@ -284,9 +284,16 @@ function Incidencias({ id, toast, gestor }) {
   const [nueva, setNueva] = useState(false)
   const [agr, setAgr] = useState(false)
   const [vir, setVir] = useState(false)
+  const [pasar, setPasar] = useState(null)
+  const [pasando, setPasando] = useState(false)
   const cargar = useCallback(() => inv.get(`/conteos/${id}/incidencias`).then(setLista).catch(e => toast(e.message, 'error')), [id, toast])
   useEffect(() => { cargar() }, [cargar])
   const resolver = async (i, reabrir) => { try { await inv.post(`/incidencias/${i.id}/resolver`, { reabrir, nota: '' }); cargar() } catch (e) { toast(e.message, 'error') } }
+  const confirmaPasar = async () => {
+    setPasando(true)
+    try { await inv.post(`/incidencias/${pasar.id}/pasar-al-conteo`, {}); toast(`${pasar.producto}: ${nf(pasar.cantidad)} pzs pasadas al conteo`, 'ok'); setPasar(null); cargar() }
+    catch (e) { toast(e.message, 'error') } finally { setPasando(false) }
+  }
   return (
     <div className="panel">
       <div className="inv-fila" style={{ justifyContent: 'space-between' }}>
@@ -304,9 +311,22 @@ function Incidencias({ id, toast, gestor }) {
             <tr key={i.id} style={{ cursor: 'default' }}>
               <td>{fh(i.fecha)}</td><td>{i.codigo}</td><td>{i.producto}{i.almacen_virtual && <span className="chip" style={{ marginLeft: 6 }}>{i.almacen_virtual}</span>}{i.tipo === 'virtual_fisico' && <span className={'chip ' + (i.validacion_odoo === 'ok' ? 'chip-ok' : ['sin_existencia', 'no_en_odoo', 'parcial'].includes(i.validacion_odoo) ? 'chip-warn' : '')} style={{ marginLeft: 6 }}>{{ ok: 'Hay en Odoo', parcial: 'Parcial en Odoo', sin_existencia: 'Sin existencia en Odoo', no_en_odoo: 'No existe en Odoo' }[i.validacion_odoo] || 'Sin validar'}</span>}<div className="sub-pag" style={{ margin: 0 }}>{i.detalle}</div></td><td>{i.tipo_txt}</td><td>{nf(i.cantidad)}</td>
               <td><span className={'chip ' + (i.estado === 'resuelta' ? 'chip-ok' : 'chip-warn')}>{i.estado}</span></td>
-              {gestor && <td><button className="btn-sec" onClick={() => resolver(i, i.estado === 'resuelta')}>{i.estado === 'resuelta' ? 'Reabrir' : 'Resolver'}</button></td>}
+              {gestor && <td><div className="inv-fila">{i.tipo === 'sobrante' && !i.pasada_fecha && <button className="btn-principal" onClick={() => setPasar(i)}>Pasar al conteo</button>}{i.pasada_fecha && <span className="chip chip-ok" title={'Por ' + i.pasada_por}>Ya está en el conteo</span>}<button className="btn-sec" onClick={() => resolver(i, i.estado === 'resuelta')}>{i.estado === 'resuelta' ? 'Reabrir' : 'Resolver'}</button></div></td>}
             </tr>))}</tbody></table></div>
       )}
+      {pasar && (
+        <Modal titulo="Pasar sobrante al conteo" sub="Suma estas piezas a lo contado en esa ubicación. Odoo no se modifica." onClose={() => setPasar(null)}>
+          <div className="inv-form">
+            <div><b>{pasar.producto}</b> · {nf(pasar.cantidad)} pzs en <b>{pasar.codigo}</b></div>
+            <div className="sub-pag" style={{ margin: 0 }}>Reportó: {pasar.auditor || pasar.reportado_por} · {fh(pasar.fecha)}</div>
+            <div className="inv-aviso"><b>Por qué está ahí:</b> {pasar.detalle || 'El auditor no escribió el motivo.'}<div className="sub-pag" style={{ margin: 0 }}>Impacto: {pasar.impacto || '-'} · Acción: {pasar.accion || '-'}</div></div>
+            <div className="sub-pag" style={{ margin: 0 }}>La incidencia quedará resuelta y conservará este motivo en su nota. No se puede pasar dos veces.</div>
+            <div className="inv-fila" style={{ justifyContent: 'flex-end' }}>
+              <button className="btn-sec" onClick={() => setPasar(null)}>Cancelar</button>
+              <button className="btn-principal" disabled={pasando} onClick={confirmaPasar}>{pasando ? 'Pasando...' : 'Pasar al conteo'}</button>
+            </div>
+          </div>
+        </Modal>)}
       {nueva && <ModalIncidencia id={id} toast={toast} onClose={() => setNueva(false)} onCreada={cargar} />}
       {vir && <ModalIncidencia id={id} tipo0="virtual_fisico" toast={toast} onClose={() => setVir(false)} onCreada={cargar} />}
       {agr && <ModalIncidencia id={id} tipo0="productos_agregados" toast={toast} onClose={() => setAgr(false)} onCreada={cargar} />}
