@@ -222,6 +222,7 @@ function Conteos({ toast }) {
   const [lista, setLista] = useState(null)
   const [nuevo, setNuevo] = useState(false)
   const [ciclico, setCiclico] = useState(false)
+  const [otros, setOtros] = useState(false)
   const [sel, setSel] = useState([])
   const [cons, setCons] = useState(null)
   const cargar = useCallback(() => inv.get('/conteos').then(setLista).catch(e => toast(e.message, 'error')), [toast])
@@ -235,6 +236,7 @@ function Conteos({ toast }) {
         <div className="inv-fila">
           {gestor && lista.length > 1 && <button className="btn-sec" disabled={sel.length < 2} title="Marca 2 o mas conteos en la lista" onClick={() => setCons(sel)}>Consolidar conteos{sel.length ? ` (${sel.length})` : ''}</button>}
           {api.puedeCiclicoInv() && <button className={gestor ? 'btn-sec' : 'btn-principal'} onClick={() => setCiclico(true)}>Conteo cíclico</button>}
+          {gestor && <button className="btn-sec" onClick={() => setOtros(true)} title="Conteo de un almacen de Odoo distinto de PT">Otros almacenes</button>}
           {gestor && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo conteo</button>}
         </div>
       </div>
@@ -252,8 +254,53 @@ function Conteos({ toast }) {
             </tr>))}</tbody></table></div>
       )}
       {ciclico && <ModalCiclico toast={toast} onClose={() => setCiclico(false)} onCreado={(id) => { setCiclico(false); nav('/inventario/conteos/' + id) }} />}
+      {otros && <ModalOtros toast={toast} onClose={() => setOtros(false)} onCreado={(id) => { setOtros(false); nav('/inventario/conteos/' + id) }} />}
       {nuevo && <ModalNuevo toast={toast} onClose={() => setNuevo(false)} onCreado={(id) => { setNuevo(false); nav('/inventario/conteos/' + id) }} />}
     </div>
+  )
+}
+
+function ModalOtros({ toast, onClose, onCreado }) {
+  const [lista, setLista] = useState(null)
+  const [aviso, setAviso] = useState('')
+  const [f, setF] = useState({ almacen: '', nombre: '', prefijo: '', incluir_vacias: false, ciego: true })
+  const [res, setRes] = useState(null)
+  const [ocupado, setOcupado] = useState('')
+  const [err, setErr] = useState('')
+  const cargar = (r = false) => inv.get('/otros-almacenes' + (r ? '?refrescar=true' : '')).then(d => { setLista(d.almacenes); setAviso(d.aviso || '') }).catch(e => { setLista([]); setAviso(e.message) })
+  useEffect(() => { cargar() }, [])
+  const set = (k, v) => { setF(x => ({ ...x, [k]: v })); setRes(null); setErr('') }
+  const cuerpo = () => ({ ...f, almacen: f.almacen.trim() })
+  const resumen = async () => {
+    setOcupado('r'); setErr('')
+    try { setRes(await inv.post('/otros-almacenes/resumen', cuerpo())) } catch (e) { setErr(e.message); setRes(null) } finally { setOcupado('') }
+  }
+  const crear = async () => {
+    setOcupado('c'); setErr('')
+    try { const r = await inv.post('/otros-almacenes/conteo', cuerpo()); toast('Conteo creado con ' + r.progreso.ubicaciones + ' ubicaciones', 'ok'); onCreado(r.id) }
+    catch (e) { setErr(e.message); setOcupado('') }
+  }
+  return (
+    <Modal titulo="Contar otro almacén (no PT)" sub="Se leen de Odoo las ubicaciones y existencias del almacén elegido (solo lectura) y se crea un conteo nuevo e independiente." onClose={onClose}>
+      <div className="inv-form">
+        {!lista ? <div className="cargando">Leyendo almacenes de Odoo...</div> : <>
+          {aviso && <div className="inv-aviso">{aviso} <button className="btn-sec" type="button" onClick={() => cargar(true)}>Reintentar</button></div>}
+          <label>Almacén<select className="inp" value={f.almacen} onChange={e => set('almacen', e.target.value)}><option value="">Elige un almacén</option>{lista.map(a => <option key={a.id} value={a.nombre}>{a.nombre}{a.codigo ? ' (' + a.codigo + ')' : ''}</option>)}</select></label>
+          <label>Nombre del conteo (opcional)<input className="inp" value={f.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Se arma con el nombre del almacén y la fecha" /></label>
+          <label>Solo ubicaciones que empiecen con (opcional)<input className="inp" value={f.prefijo} onChange={e => set('prefijo', e.target.value)} /></label>
+          <label className="inv-chk"><input type="checkbox" checked={f.incluir_vacias} onChange={e => set('incluir_vacias', e.target.checked)} /> Incluir ubicaciones vacías (para encontrar producto no registrado)</label>
+          <label className="inv-chk"><input type="checkbox" checked={f.ciego} onChange={e => set('ciego', e.target.checked)} /> Conteo ciego</label>
+        </>}
+        {err && <div className="inv-aviso" style={{ color: '#b91c1c' }}>{err}</div>}
+        {res && <div className="inv-aviso"><b>{res.almacen}</b>: {nf(res.ubicaciones)} ubicaciones ({nf(res.con_existencia)} con existencia), {nf(res.productos)} productos, {nf(res.piezas)} piezas.{res.ubicaciones > res.maximo && <b style={{ color: '#b91c1c' }}> Excede el máximo de {nf(res.maximo)}: usa el prefijo.</b>}
+          <div className="sub-pag" style={{ margin: 0 }}>Ej.: {res.ejemplos.map(e => e.codigo).join(', ')}</div></div>}
+        <div className="inv-fila" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn-sec" onClick={onClose}>Cancelar</button>
+          <button className="btn-sec" disabled={!f.almacen || !!ocupado} onClick={resumen}>{ocupado === 'r' ? 'Leyendo...' : 'Ver resumen'}</button>
+          <button className="btn-principal" disabled={!f.almacen || !!ocupado} onClick={crear}>{ocupado === 'c' ? 'Creando...' : 'Crear conteo'}</button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 
