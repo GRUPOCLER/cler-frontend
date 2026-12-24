@@ -263,7 +263,7 @@ function Conteos({ toast }) {
 function ModalOtros({ toast, onClose, onCreado }) {
   const [lista, setLista] = useState(null)
   const [aviso, setAviso] = useState('')
-  const [f, setF] = useState({ almacen: '', nombre: '', prefijo: '', incluir_vacias: false, ciego: true })
+  const [f, setF] = useState({ almacen: '', nombre: '', prefijo: '', incluir_vacias: false, ciego: true, generica: false, ubicacion_generica: '' })
   const [res, setRes] = useState(null)
   const [ocupado, setOcupado] = useState('')
   const [err, setErr] = useState('')
@@ -288,6 +288,8 @@ function ModalOtros({ toast, onClose, onCreado }) {
           <label>Almacén<select className="inp" value={f.almacen} onChange={e => set('almacen', e.target.value)}><option value="">Elige un almacén</option>{lista.map(a => <option key={a.id} value={a.nombre}>{a.nombre}{a.codigo ? ' (' + a.codigo + ')' : ''}</option>)}</select></label>
           <label>Nombre del conteo (opcional)<input className="inp" value={f.nombre} onChange={e => set('nombre', e.target.value)} placeholder="Se arma con el nombre del almacén y la fecha" /></label>
           <label>Solo ubicaciones que empiecen con (opcional)<input className="inp" value={f.prefijo} onChange={e => set('prefijo', e.target.value)} /></label>
+          <label className="inv-chk"><input type="checkbox" checked={f.generica} onChange={e => set('generica', e.target.checked)} /> Este almacén no tiene ubicaciones: contar todo en la ubicación genérica (Exis / Stock)</label>
+          {f.generica && <label>Nombre de la ubicación genérica (opcional)<input className="inp" value={f.ubicacion_generica} onChange={e => set('ubicacion_generica', e.target.value)} placeholder="Vacío = la ubicación de Odoo con más existencia (ej. ALM-X/Exis)" /></label>}
           <label className="inv-chk"><input type="checkbox" checked={f.incluir_vacias} onChange={e => set('incluir_vacias', e.target.checked)} /> Incluir ubicaciones vacías (para encontrar producto no registrado)</label>
           <label className="inv-chk"><input type="checkbox" checked={f.ciego} onChange={e => set('ciego', e.target.checked)} /> Conteo ciego</label>
         </>}
