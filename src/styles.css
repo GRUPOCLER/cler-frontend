@@ -1314,3 +1314,28 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .reh-foto-nueva{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;}
 .reh-autoc{display:flex;flex-direction:column;gap:6px;margin:6px 0;}
 .reh-opcion--mal{opacity:.7;}
+
+/* ---- informes formales (dueños / Dirección) ---- */
+.inf-doc{background:#fff;color:#1a2433;}
+.inf-hoja{max-width:820px;margin:0 auto;padding:28px 34px;font-size:13.5px;line-height:1.45;}
+.inf-marca{letter-spacing:.14em;font-weight:700;color:#1f3a5f;font-size:12px;}
+.inf-titulo{margin:4px 0 2px;font-size:26px;color:#1f3a5f;}
+.inf-sub{color:#5b6677;font-size:12.5px;}
+.inf-datos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px;margin:14px 0;padding:10px 0;border-top:1px solid #d5dbe5;border-bottom:1px solid #d5dbe5;}
+.inf-dk{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#5b6677;}.inf-dv{font-weight:600;}
+.inf-resumen{background:#eef3fa;border-left:4px solid #1f3a5f;padding:12px 14px;margin:12px 0;font-size:14px;}
+.inf-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 6px;}
+.inf-kpi{border:1px solid #d5dbe5;border-radius:6px;padding:10px;text-align:center;}.inf-kpi-v{font-size:18px;font-weight:700;}.inf-kpi-t{font-size:11px;color:#5b6677;margin-top:2px;}
+.inf-sec{margin-top:18px;break-inside:avoid-page;}.inf-sec h3{font-size:15px;color:#1f3a5f;border-bottom:2px solid #1f3a5f;padding-bottom:3px;margin:0 0 8px;}
+.inf-tabla{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0;}.inf-tabla th{background:#1f3a5f;color:#fff;text-align:left;padding:5px 7px;font-weight:600;}
+.inf-tabla td{padding:5px 7px;border-bottom:1px solid #e3e8f0;vertical-align:top;}.inf-tabla tr{break-inside:avoid;}
+.inf-plan td{height:34px;}.inf-total td{border-top:2px solid #1f3a5f;font-weight:700;}
+.inf-desc{font-size:11px;color:#5b6677;}
+.inf-barra{height:9px;background:#e8ecf2;border-radius:5px;overflow:hidden;}.inf-barra i{display:block;height:100%;}.inf-barra-g{height:14px;}
+.inf-ok{color:#1b7a3d;}.inf-mid{color:#b9770e;}.inf-mal{color:#b3261e;}
+.inf-explicado{display:flex;gap:16px;align-items:center;}.inf-big{font-size:42px;font-weight:700;color:#1f3a5f;}
+.inf-lista{margin:6px 0 0 18px;padding:0;}.inf-lista li{margin:4px 0;}
+.inf-obs{min-height:70px;border:1px solid #d5dbe5;border-radius:4px;margin-bottom:10px;}
+.inf-pie{margin-top:22px;font-size:10.5px;color:#5b6677;border-top:1px solid #d5dbe5;padding-top:6px;}
+@media print{@page{size:A4;margin:14mm 12mm 16mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-size:9px;color:#666;}@top-left{content:"Grupo CLER · Informe de auditoría de inventario";font-size:9px;color:#666;}}
+  .inf-hoja{padding:0;max-width:none;}.inf-tabla th{-webkit-print-color-adjust:exact;print-color-adjust:exact;}.inf-barra i,.inf-resumen{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}

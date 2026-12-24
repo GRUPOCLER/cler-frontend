@@ -7,14 +7,16 @@ import { nf } from './util'
 import { fh, dinero } from './InvUI'
 import Sankey from './InvSankey'
 import { PorAcomodar } from './InvConsolidado'
+import Informes from './InvInformes'
 
 const inv = api.inv
-const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos y cortes'], ['desemp', 'Desempeno del equipo'], ['historial', 'Historial']]
+const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['informes', 'Informes (PDF)'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos y cortes'], ['desemp', 'Desempeno del equipo'], ['historial', 'Historial']]
 const RES_TXT = { requiere_reconteo: 'Pide otro reconteo', discrepancia: 'Decide el supervisor', pendiente: 'Pendiente de contar', confirmada: 'Confirmada', error_conteo: 'Error del conteo original', decidida: 'Decidida', cuadra_mov: 'Cuadra con movimientos', cuadra: 'Cuadra', sin_reconteo: 'Sin reconteo' }
 const MOV_TXT = { explicada: 'Explicada', parcial: 'Parcial', sin_explicar: 'Sin explicar', mal_surtido: 'Mal surtido', mal_surtido_parcial: 'Mal surtido parcial' }
 const RECO_TXT = { cuadra: 'Cuadra con el sistema', cuadra_mov: 'Cuadra con movimientos', confirma: 'Confirma el conteo', se_acerca: 'Se acerca al sistema', se_aleja: 'Se aleja del sistema', sin_sistema: 'Sin existencia en sistema', sin_reconteo: 'Con diferencia, sin reconteo', fuera_conteo: 'Fuera del conteo', cuadrado: 'Sin diferencia' }
 const COM_TXT = { cuadra: 'Cuadra con el faltante', parcial: 'Cubre parte', excede: 'Mayor que el faltante', sin_faltante: 'Sin faltante', fuera_conteo: 'Fuera del conteo' }
 
+const quienEs = () => { try { const u = JSON.parse(localStorage.getItem('cler_user') || '{}'); return u.nombre || u.usuario || 'Administrador' } catch { return 'Administrador' } }
 function Kpi({ t, v, n }) { return <div className="inv-kpi"><div className="inv-kpi-t">{t}</div><div className="inv-kpi-v">{v}</div>{n && <div className="inv-kpi-n">{n}</div>}</div> }
 const Avisos = ({ l }) => (l || []).map((a, i) => <div key={i} className="ov-aviso ov-aviso--warn">{a}</div>)
 const Num = ({ v }) => <span className={v < 0 ? 'inv-neg' : v > 0 ? 'inv-pos' : ''}>{nf(v)}</span>
@@ -561,6 +563,7 @@ export default function Gestion({ id, conteo, toast, onCambio }) {
       {s === 'comp' && <Comprometido id={id} toast={toast} />}
       {s === 'sku' && <RecoSku id={id} toast={toast} />}
       {s === 'final' && <Final id={id} conteo={conteo} toast={toast} />}
+      {s === 'informes' && <Informes id={id} toast={toast} quien={quienEs()} />}
       {s === 'comparar' && <Comparar id={id} toast={toast} />}
       {s === 'desemp' && <Desempeno id={id} toast={toast} />}
       {s === 'historial' && <Historial id={id} toast={toast} />}
