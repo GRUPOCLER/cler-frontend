@@ -198,9 +198,11 @@ function reduceFoto(archivo) {
   })
 }
 
-function ModalIncidencia({ id, codigo, toast, onClose, onCreada }) {
+function ModalIncidencia({ id, codigo, tipo0, toast, onClose, onCreada }) {
   const [op, setOp] = useState(null)
-  const [f, setF] = useState({ tipo: '', codigo: codigo || '', producto: '', cantidad: '', impacto: 'No aplica', accion: 'Pendiente de definir', detalle: '', foto: null })
+  const [items, setItems] = useState([{ producto: '', cantidad: '' }])
+  const [confirma, setConfirma] = useState(null)
+  const [f, setF] = useState({ tipo: tipo0 || '', codigo: codigo || '', producto: '', cantidad: '', impacto: 'No aplica', accion: 'Pendiente de definir', detalle: '', foto: null })
   const [ocupado, setOcupado] = useState(false)
   useEffect(() => { inv.get('/incidencias/opciones').then(setOp).catch(() => {}) }, [])
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
@@ -210,11 +212,44 @@ function ModalIncidencia({ id, codigo, toast, onClose, onCreada }) {
     try { await inv.post(`/conteos/${id}/incidencias`, { ...f, cantidad: Number(f.cantidad) }); toast('Incidencia registrada', 'ok'); onCreada && onCreada(); onClose() }
     catch (e) { toast(e.message, 'error'); setOcupado(false) }
   }
+  const agrega = f.tipo === 'productos_agregados'
+  const setIt = (i, k, v) => setItems(x => x.map((e, j) => j === i ? { ...e, [k]: v } : e))
+  const listos = items.filter(x => x.producto.trim() && Number(x.cantidad) > 0)
+  const agregar = async (confirmar) => {
+    setOcupado(true)
+    try {
+      const r = await inv.post(`/conteos/${id}/incidencias/agregar-productos`, { codigo: f.codigo, productos: listos.map(x => ({ producto: x.producto.trim(), cantidad: Number(x.cantidad) })), detalle: f.detalle, confirmar: confirmar || undefined })
+      toast(`${r.agregados} producto(s) agregados a ${f.codigo.toUpperCase()}`, 'ok'); onCreada && onCreada(); onClose()
+    } catch (e) {
+      if (e.message.startsWith('CONFIRMAR:')) setConfirma(e.message.slice(10).replace(/\n\n¿Guardar tal cual.*$/s, ''))
+      else toast(e.message, 'error')
+      setOcupado(false)
+    }
+  }
   if (!op) return null
   return (
-    <Modal titulo="Reportar incidencia" onClose={onClose}>
+    <Modal titulo={agrega ? 'Agregar productos no contados' : 'Reportar incidencia'} onClose={onClose}>
+      {agrega ? (
+        <div className="inv-form">
+          <div className="sub-pag">Se agregan los productos de la lista a la ubicación indicada: quedan sumados al conteo y registrados como incidencia, con tu nombre y la hora.</div>
+          <label>Ubicacion<input className="inp" value={f.codigo} onChange={e => set('codigo', e.target.value)} placeholder="Ej. ADISR1AC01N01" /></label>
+          {items.map((x, i) => <div key={i} className="inv-fila" style={{ alignItems: 'flex-end' }}>
+            <label style={{ flex: 2 }}>Producto (clave o numero de parte)<input className="inp" value={x.producto} onChange={e => setIt(i, 'producto', e.target.value)} /></label>
+            <label style={{ flex: 1 }}>Cantidad<input className="inp" type="number" min="0" inputMode="decimal" value={x.cantidad} onChange={e => setIt(i, 'cantidad', e.target.value)} /></label>
+            {items.length > 1 && <button type="button" className="btn-sec" aria-label="Quitar producto" onClick={() => setItems(a => a.filter((_, j) => j !== i))}>Quitar</button>}
+          </div>)}
+          <button type="button" className="btn-sec" onClick={() => setItems(a => [...a, { producto: '', cantidad: '' }])}>+ Otro producto</button>
+          <label>Detalle (opcional)<input className="inp" value={f.detalle} onChange={e => set('detalle', e.target.value)} placeholder="Ej. estaban detrás de la tarima" /></label>
+          <div className="inv-fila" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn-sec" onClick={onClose}>Cancelar</button>
+            <button className="btn-principal" disabled={ocupado || !f.codigo.trim() || listos.length === 0} onClick={() => agregar(false)}>{ocupado ? 'Agregando...' : `Agregar ${listos.length || ''} producto(s) al conteo`}</button>
+          </div>
+          {confirma && <div className="ov-aviso ov-aviso--warn"><div style={{ whiteSpace: 'pre-line', marginBottom: 10 }}>{confirma}</div>
+            <div className="inv-fila"><button className="btn-sec" onClick={() => setConfirma(null)}>Corregir</button><button className="btn-principal" onClick={() => { setConfirma(null); agregar(true) }}>Si, es correcto: agregar</button></div></div>}
+        </div>
+      ) : (
       <div className="inv-form">
-        <label>Tipo<select className="inp" value={f.tipo} onChange={e => set('tipo', e.target.value)}><option value="">Elige...</option>{Object.entries(op.tipos).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+        <label>Tipo<select className="inp" value={f.tipo} onChange={e => set('tipo', e.target.value)}><option value="">Elige...</option>{Object.entries(op.tipos).filter(([k]) => k !== 'productos_agregados').map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
         <label>Ubicacion<input className="inp" value={f.codigo} onChange={e => set('codigo', e.target.value)} /></label>
         <label>Numero de parte o descripcion<input className="inp" value={f.producto} onChange={e => set('producto', e.target.value)} /></label>
         <label>Cantidad afectada<input className="inp" type="number" min="0" inputMode="decimal" value={f.cantidad} onChange={e => set('cantidad', e.target.value)} /></label>
@@ -227,6 +262,7 @@ function ModalIncidencia({ id, codigo, toast, onClose, onCreada }) {
           <button className="btn-principal" disabled={ocupado || !f.tipo || !f.producto || !(Number(f.cantidad) > 0)} onClick={enviar}>{ocupado ? 'Enviando...' : 'Registrar incidencia'}</button>
         </div>
       </div>
+      )}
     </Modal>
   )
 }
@@ -234,6 +270,7 @@ function ModalIncidencia({ id, codigo, toast, onClose, onCreada }) {
 function Incidencias({ id, toast, gestor }) {
   const [lista, setLista] = useState(null)
   const [nueva, setNueva] = useState(false)
+  const [agr, setAgr] = useState(false)
   const cargar = useCallback(() => inv.get(`/conteos/${id}/incidencias`).then(setLista).catch(e => toast(e.message, 'error')), [id, toast])
   useEffect(() => { cargar() }, [cargar])
   const resolver = async (i, reabrir) => { try { await inv.post(`/incidencias/${i.id}/resolver`, { reabrir, nota: '' }); cargar() } catch (e) { toast(e.message, 'error') } }
@@ -243,6 +280,7 @@ function Incidencias({ id, toast, gestor }) {
         <div className="panel-titulo" style={{ margin: 0 }}>Incidencias</div>
         <div className="inv-fila">
           {gestor && <button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/incidencias/csv`).catch(e => toast(e.message, 'error'))}>Descargar CSV</button>}
+          <button className="btn-sec" onClick={() => setAgr(true)}>Agregar productos no contados</button>
           <button className="btn-principal" onClick={() => setNueva(true)}>Nueva incidencia</button>
         </div>
       </div>
@@ -256,6 +294,7 @@ function Incidencias({ id, toast, gestor }) {
             </tr>))}</tbody></table></div>
       )}
       {nueva && <ModalIncidencia id={id} toast={toast} onClose={() => setNueva(false)} onCreada={cargar} />}
+      {agr && <ModalIncidencia id={id} tipo0="productos_agregados" toast={toast} onClose={() => setAgr(false)} onCreada={cargar} />}
     </div>
   )
 }
