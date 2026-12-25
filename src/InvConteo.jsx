@@ -42,7 +42,7 @@ function Avance({ id, toast }) {
           <div className="sub-pag">{[det.bodega, det.zona && 'Zona ' + det.zona, det.grupo, det.asignado_a && 'Asignada a ' + det.asignado_a, det.contada_por && 'Contada por ' + det.contada_por + ' ' + fh(det.fecha_conteo)].filter(Boolean).join(' - ')}</div>
           {det.lineas && (
             <table className="tabla"><thead><tr><th>Clave</th><th>Sistema</th><th>Contado</th><th>Dif.</th></tr></thead>
-              <tbody>{det.lineas.map(l => <tr key={l.producto}><td><b>{l.producto}</b>{l.inesperado && <span className="chip chip-warn" style={{ marginLeft: 6 }}>no esperado</span>}<div className="sub-pag" style={{ margin: 0 }}>{l.descripcion}</div></td>
+              <tbody>{det.lineas.map(l => <tr key={l.producto}><td><b>{l.producto}</b>{l.inesperado && <span className="chip chip-warn" style={{ marginLeft: 6 }}>no esperado</span>}<div className="sub-pag" style={{ margin: 0 }}>{l.descripcion}</div>{l.division && <div className="sub-pag" style={{ margin: 0 }}>{l.division}{l.grupo_prod ? ` / ${l.grupo_prod}` : ""}</div>}</td>
                 <td>{nf(l.esperado)}</td><td>{l.contado === null ? '-' : nf(l.contado)}</td><td className={l.diferencia ? 'inv-neg' : ''}>{l.diferencia === null ? '-' : nf(l.diferencia)}</td></tr>)}</tbody></table>
           )}
           {det.incidencias && det.incidencias.length > 0 && <div className="sub-pag">Incidencias: {det.incidencias.map(i => i.tipo_txt).join(', ')}</div>}
@@ -142,7 +142,7 @@ function ModalCaptura({ id, codigo, toast, onClose, onGuardada }) {
       <div className="inv-lineas">
         {u.lineas.map(l => (
           <div key={l.producto} className="inv-linea">
-            <div><b>{l.producto}</b>{l.inesperado && <span className="chip chip-warn" style={{ marginLeft: 6 }}>no esperado</span>}<div className="sub-pag" style={{ margin: 0 }}>{l.descripcion}{l.esperado !== null && l.esperado !== undefined ? ` - sistema ${nf(l.esperado)}` : ''}</div></div>
+            <div><b>{l.producto}</b>{l.inesperado && <span className="chip chip-warn" style={{ marginLeft: 6 }}>no esperado</span>}<div className="sub-pag" style={{ margin: 0 }}>{l.descripcion}{l.esperado !== null && l.esperado !== undefined ? ` - sistema ${nf(l.esperado)}` : ''}</div>{l.division && <div className="sub-pag" style={{ margin: 0 }}>{l.division}{l.grupo_prod ? ` / ${l.grupo_prod}` : ''}</div>}</div>
             <input className="inp inv-cant" inputMode="decimal" type="number" min="0" aria-label={'Cantidad contada de ' + l.producto} value={vals[l.producto] ?? ''} onChange={e => setVals(v => ({ ...v, [l.producto]: e.target.value }))} />
           </div>
         ))}
