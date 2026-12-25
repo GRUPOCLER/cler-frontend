@@ -20,7 +20,7 @@ const COM_TXT = { cuadra: 'Cuadra con el faltante', parcial: 'Cubre parte', exce
 const quienEs = () => { try { const u = JSON.parse(localStorage.getItem('cler_user') || '{}'); return u.nombre || u.usuario || 'Administrador' } catch { return 'Administrador' } }
 function Kpi({ t, v, n }) { return <div className="inv-kpi"><div className="inv-kpi-t">{t}</div><div className="inv-kpi-v">{v}</div>{n && <div className="inv-kpi-n">{n}</div>}</div> }
 const Avisos = ({ l }) => (l || []).map((a, i) => <div key={i} className="ov-aviso ov-aviso--warn">{a}</div>)
-const Num = ({ v }) => <span className={v < 0 ? 'inv-neg' : v > 0 ? 'inv-pos' : ''}>{nf(v)}</span>
+const Num = ({ v }) => <span className={v < 0 ? 'inv-neg' : v > 0 ? 'inv-sob' : ''}>{nf(v)}</span>
 
 // ---------- Resumen ----------
 function Resumen({ id, toast }) {
@@ -336,7 +336,7 @@ function Familias({ r, id }) {
       <div className="lista-scroll"><table className="tabla"><thead><tr><th>{por === 'division' ? 'División' : 'Grupo'}</th><th>Prod.</th><th>Con dif.</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Faltante</th><th>Sobrante</th><th>Compensado</th><th>Falt. neto</th><th>Sobr. neto</th></tr></thead>
         <tbody>{filas.map(g => <>
           <tr key={g.nombre} style={{ cursor: 'pointer' }} onClick={() => setAbierto(abierto === g.nombre ? null : g.nombre)}><td><b>{g.nombre}</b>{g.division && <div className="sub-pag" style={{ margin: 0 }}>{g.division}</div>}</td><td>{g.productos}</td><td>{g.con_diferencia}</td><td>{dinero(g.sistema)}</td><td>{dinero(g.contado)}</td>
-            <td style={{ color: g.diferencia < 0 ? 'var(--er, #c0392b)' : g.diferencia > 0 ? 'var(--ok, #2e8b57)' : undefined }}>{dinero(g.diferencia)}</td><td>{dinero(g.faltante)}</td><td>{dinero(g.sobrante)}</td><td>{dinero(g.compensado)}</td><td>{dinero(g.faltante_neto)}</td><td>{dinero(g.sobrante_neto)}</td></tr>
+            <td style={{ color: g.diferencia < 0 ? 'var(--danger, #b3261e)' : g.diferencia > 0 ? 'var(--warning, #8a5a00)' : undefined }}>{dinero(g.diferencia)}</td><td>{dinero(g.faltante)}</td><td>{dinero(g.sobrante)}</td><td>{dinero(g.compensado)}</td><td>{dinero(g.faltante_neto)}</td><td>{dinero(g.sobrante_neto)}</td></tr>
           {abierto === g.nombre && <tr key={g.nombre + '-d'} style={{ cursor: 'default' }}><td colSpan={11}><table className="tabla"><thead><tr><th>Clave</th><th>Descripción</th><th>Sistema</th><th>Contado</th><th>Dif.</th><th>Valor dif.</th></tr></thead>
             <tbody>{r.inventario.filter(s => s[campo] === g.nombre && Math.abs(s.diferencia) > 0).sort((a, b) => Math.abs(b.valor_dif) - Math.abs(a.valor_dif)).map(s => <tr key={s.producto} style={{ cursor: 'default' }}><td><b>{s.producto}</b></td><td>{s.descripcion}</td><td>{nf(s.sistema)}</td><td>{nf(s.contado)}</td><td>{nf(s.diferencia)}</td><td>{dinero(s.valor_dif)}</td></tr>)}</tbody></table></td></tr>}</>)}</tbody></table></div>
     </div>
@@ -368,6 +368,28 @@ function VirtualFisico({ id, toast }) {
 }
 
 // ---------- Reporte final + firmas + informe ----------
+// Resumen ejecutivo: la conclusion primero (confiabilidad = 1 - diferencia absoluta / valor del sistema)
+function ResumenEjecutivo({ r }) {
+  const v = r.valor, base = v.valor_sistema || 0
+  if (!base || !r.avance) return null
+  const abs = v.faltante + v.sobrante, conf = Math.max(0, 1 - abs / base)
+  const nivel = conf >= 0.98 ? ['Confiable', 'rs-ok'] : conf >= 0.95 ? ['Con observaciones', 'rs-aten'] : ['Requiere atención', 'rs-mal']
+  const sinContar = r.avance.ubicaciones - r.avance.contadas
+  const pend = [
+    sinContar > 0 && `${nf(sinContar)} ubicaciones sin contar`,
+    r.incidencias && r.incidencias.abiertas > 0 && `${nf(r.incidencias.abiertas)} incidencias abiertas`,
+    r.sin_costo && r.sin_costo.length > 0 && `${nf(r.sin_costo.length)} productos sin costo (su valor no se incluye)`,
+  ].filter(Boolean)
+  return (
+    <div className={'panel rs ' + nivel[1]} aria-label="Resumen ejecutivo">
+      <div className="rs-cab"><div><div className="rs-t">Confiabilidad del inventario</div><div className="rs-conf">{(conf * 100).toFixed(1)}%</div></div><span className="rs-nivel">{nivel[0]}</span></div>
+      <div className="rs-txt">De {dinero(base)} en el sistema, la diferencia absoluta es <b>{dinero(abs)}</b>: faltan <b className="inv-neg">{dinero(v.faltante)}</b> y sobran <b className="inv-sob">{dinero(v.sobrante)}</b>. Neto {dinero(v.diferencia)}.</div>
+      {pend.length > 0 ? <div className="rs-pend"><b>Antes de decidir:</b> {pend.join(' · ')}.</div> : <div className="rs-pend">Sin pendientes que bloqueen la lectura.</div>}
+      <div className="rs-nota">Referencia: Confiable desde 98%; con observaciones de 95% a 98%; requiere atención por debajo de 95%.</div>
+    </div>
+  )
+}
+
 function Final({ id, conteo, toast }) {
   const [r, setR] = useState(null)
   const [op, setOp] = useState({ mov: false, ajustado: true })
@@ -399,6 +421,7 @@ function Final({ id, conteo, toast }) {
           <div className="panel-titulo">Informe de auditoria de inventario - {r.conteo.nombre}</div>
           <div className="sub-pag">{r.conteo.id} - {r.conteo.alcance} - {r.conteo.estatus} - {fh(r.conteo.fecha)}{r.conteo.fecha_cierre ? ' a ' + fh(r.conteo.fecha_cierre) : ''} - {r.avance.contadas} de {r.avance.ubicaciones} ubicaciones contadas</div>
           <Avisos l={r.avisos} />{r.sin_costo.length > 0 && <div className="ov-aviso ov-aviso--warn">{r.sin_costo.length} productos sin costo en Odoo: {r.sin_costo.slice(0, 12).join(', ')}</div>}
+          <ResumenEjecutivo r={r} />
           <div className="inv-kpis"><Kpi t="Valor sistema" v={dinero(v.valor_sistema)} /><Kpi t="Valor contado" v={dinero(v.valor_contado)} /><Kpi t="Diferencia" v={dinero(v.diferencia)} n={`faltante ${dinero(v.faltante)} / sobrante ${dinero(v.sobrante)}`} /><Kpi t="Incidencias" v={r.incidencias.total} n={`${r.incidencias.abiertas} abiertas`} /></div>
         </div>
         <Analisis id={id} mov={op.mov} toast={toast} />

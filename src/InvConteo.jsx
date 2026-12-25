@@ -60,6 +60,7 @@ function Capturar({ id, conteo, toast, onCambio }) {
   const [ver, setVer] = useState('pendiente')
   const [lim, setLim] = useState(300)
   const [abierta, setAbierta] = useState(null)
+  const [auto, setAuto] = useState(true)
   const scan = useRef(null)
   const cargar = useCallback(async () => {
     try { setLista(await inv.get(`/conteos/${id}/ubicaciones?mias=${mias}&estado=${ver === 'todas' ? '' : ver}&buscar=${encodeURIComponent(buscar)}&limite=5000`)) } catch (e) { toast(e.message, 'error') }
@@ -86,7 +87,9 @@ function Capturar({ id, conteo, toast, onCambio }) {
         <button className="btn-principal" type="submit">Abrir</button>
         <select className="inp" style={{ maxWidth: 190 }} value={ver} onChange={e => setVer(e.target.value)}><option value="pendiente">Pendientes de contar</option><option value="contada">Ya contadas</option><option value="todas">Todas</option></select>
         {api.esJefeEn('inventario') && <label className="inv-chk"><input type="checkbox" checked={mias} onChange={e => setMias(e.target.checked)} /> Solo las mias</label>}
+        <label className="inv-chk" title="Al guardar una ubicacion se abre la siguiente pendiente de la lista"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Abrir la siguiente al guardar</label>
       </form>
+      {lista && ver === 'pendiente' && lista.length > 0 && <div className="cap-avance" role="status"><b>{nf(lista.length)}</b> {lista.length === 1 ? 'ubicación pendiente' : 'ubicaciones pendientes'}{mias ? ' tuyas' : ''}</div>}
       {!lista ? <div className="cargando">Cargando...</div> : lista.length === 0 ? <div className="sub-pag" style={{ marginTop: 12 }}>{mias ? 'No tienes ubicaciones asignadas que coincidan.' : ver === 'pendiente' ? 'No hay ubicaciones pendientes.' : 'Sin ubicaciones.'}</div> : (
         <div className="lista-scroll"><table className="tabla"><thead><tr><th>Ubicacion</th><th>Grupo</th><th>Estado</th><th>Asignada a</th></tr></thead>
           <tbody>{lista.slice(0, lim).map(u => (
@@ -96,7 +99,14 @@ function Capturar({ id, conteo, toast, onCambio }) {
               <td>{u.asignado_a || '-'}</td></tr>))}</tbody></table>
           <div className="sub-pag" style={{ padding: '8px 0' }}>Mostrando {Math.min(lim, lista.length)} de {lista.length}{lista.length > lim && <> · <button type="button" className="btn-sec" onClick={() => setLim(lim + 500)}>Mostrar 500 más</button> <button type="button" className="btn-sec" onClick={() => setLim(lista.length)}>Mostrar todas</button></>}. Usa el buscador para ir directo a una ubicación.</div></div>
       )}
-      {abierta && <ModalCaptura id={id} codigo={abierta} toast={toast} onClose={() => setAbierta(null)} onGuardada={() => { setAbierta(null); cargar(); onCambio() }} />}
+      {abierta && <ModalCaptura id={id} codigo={abierta} toast={toast} onClose={() => setAbierta(null)} onGuardada={() => {
+        const pendientes = (lista || []).filter(x => x.estado !== 'contada')
+        const i = pendientes.findIndex(x => x.codigo === abierta)
+        const sig = pendientes.filter(x => x.codigo !== abierta)[Math.max(0, i)] || null
+        cargar(); onCambio()
+        if (auto && sig && !cerrada) { setAbierta(sig.codigo); toast('Guardada. Sigue: ' + sig.codigo, 'ok') }
+        else { setAbierta(null); if (auto && !sig && ver === 'pendiente') toast('Guardada. No quedan ubicaciones pendientes en esta lista', 'ok') }
+      }} />}
     </div>
   )
 }

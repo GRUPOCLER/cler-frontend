@@ -216,6 +216,25 @@ function Buscar({ toast }) {
 }
 
 // ---------- CONTEOS: lista + nuevo ----------
+const ESTATUS_CNT = { abierto: ['En curso', 'chip-ok'], pausado: ['Pausado', 'chip-warn'], cerrado: ['Cerrado', ''] }
+const TIPO_CNT = { producto: 'Por producto', externo: 'Externo', ciclico: 'Cíclico' }
+
+function MenuNuevo({ items, principal }) {
+  const [abierto, setAbierto] = useState(false)
+  useEffect(() => {
+    if (!abierto) return
+    const cierra = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest('.menu-nuevo')) setAbierto(false) }
+    document.addEventListener('mousedown', cierra); document.addEventListener('keydown', cierra)
+    return () => { document.removeEventListener('mousedown', cierra); document.removeEventListener('keydown', cierra) }
+  }, [abierto])
+  return (
+    <div className="menu-nuevo">
+      <button className={principal ? 'btn-principal' : 'btn-sec'} aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>Nuevo conteo &#9662;</button>
+      {abierto && <div className="menu-lista" role="menu">{items.map(i => <button key={i.t} role="menuitem" className="menu-item" onClick={() => { setAbierto(false); i.f() }}><b>{i.t}</b><span>{i.d}</span></button>)}</div>}
+    </div>
+  )
+}
+
 function Conteos({ toast }) {
   const nav = useNavigate()
   const gestor = api.esJefeEn('inventario')
@@ -232,32 +251,50 @@ function Conteos({ toast }) {
   useEffect(() => { cargar() }, [cargar])
   if (!lista) return <div className="cargando">Cargando conteos...</div>
   if (cons) return <Consolidado ids={cons} toast={toast} onClose={() => setCons(null)} onCreado={(id) => { setCons(null); nav('/inventario/conteos/' + id) }} />
+  const activos = lista.filter(c => c.estatus !== 'cerrado'), cerrados = lista.filter(c => c.estatus === 'cerrado')
+  const items = [
+    gestor && { t: 'Conteo nuevo', d: 'Por ubicaciones del almacén PT', f: () => setNuevo(true) },
+    api.puedeCiclicoInv() && { t: 'Conteo cíclico', d: 'Muestra por familia o aleatoria', f: () => setCiclico(true) },
+    gestor && { t: 'Otro almacén', d: 'Un almacén de Odoo distinto de PT', f: () => setOtros(true) },
+    gestor && { t: 'Conteo externo', d: 'Excel de otra sociedad o sistema', f: () => setExt(true) },
+  ].filter(Boolean)
+  const tarjeta = (c) => {
+    const mio = !gestor && c.mias && c.mias.total > 0
+    const p = mio ? { a: c.mias.contadas, b: c.mias.total } : { a: c.progreso.contadas, b: c.progreso.ubicaciones }
+    const pct = p.b ? Math.round(100 * p.a / p.b) : 0
+    const est = ESTATUS_CNT[c.estatus] || [c.estatus, '']
+    const tipo = c.origenes && c.origenes.length ? 'Consolidado' : TIPO_CNT[c.tipo] || ''
+    return (
+      <div key={c.id} className={'cnt-card' + (c.oculto ? ' cnt-oculto' : '')} role="link" tabIndex={0} onClick={() => nav('/inventario/conteos/' + c.id)} onKeyDown={e => { if (e.key === 'Enter') nav('/inventario/conteos/' + c.id) }}>
+        <div className="cnt-top">
+          <div className="cnt-nombre">{c.nombre}</div>
+          <span className={'chip ' + est[1]}>{est[0]}</span>
+        </div>
+        <div className="cnt-meta">{[...new Set([tipo, c.sociedad, c.alcance].filter(Boolean))].join(' · ')}</div>
+        <div className="cnt-prog" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Avance"><span style={{ width: pct + '%' }} /></div>
+        <div className="cnt-cifra"><b>{nf(p.a)}</b> de {nf(p.b)} {mio ? 'ubicaciones tuyas' : 'ubicaciones'} <span className="cnt-pct">{pct}%</span></div>
+        <div className="cnt-pie">
+          <span>{fh(c.fecha)}{c.oculto ? ' · oculto' : ''}</span>
+          <span className="cnt-id">{c.id}</span>
+          {gestor && <label className="cnt-sel" onClick={e => e.stopPropagation()} title="Marca 2 o más conteos para consolidarlos"><input type="checkbox" checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} /> Consolidar</label>}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="panel">
       <div className="inv-fila" style={{ justifyContent: 'space-between' }}>
         <div className="panel-titulo" style={{ margin: 0 }}>Conteos de inventario</div>
         <div className="inv-fila">
-          {gestor && lista.length > 1 && <button className="btn-sec" disabled={sel.length < 2} title="Marca 2 o mas conteos en la lista" onClick={() => setCons(sel)}>Consolidar conteos{sel.length ? ` (${sel.length})` : ''}</button>}
-          {api.puedeCiclicoInv() && <button className={gestor ? 'btn-sec' : 'btn-principal'} onClick={() => setCiclico(true)}>Conteo cíclico</button>}
-          {admin && <label className="inv-chk" title="Conteos marcados como no validos"><input type="checkbox" checked={verOcultos} onChange={e => { setLista(null); setVerOcultos(e.target.checked) }} /> Ver ocultos</label>}
-          {gestor && <button className="btn-sec" onClick={() => setExt(true)} title="Conteo hecho fuera del sistema (Excel de otra sociedad)">Importar conteo externo</button>}
-          {gestor && <button className="btn-sec" onClick={() => setOtros(true)} title="Conteo de un almacen de Odoo distinto de PT">Otros almacenes</button>}
-          {gestor && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo conteo</button>}
+          {gestor && sel.length >= 2 && <button className="btn-principal" onClick={() => setCons(sel)}>Consolidar {sel.length} conteos</button>}
+          {admin && <label className="inv-chk" title="Conteos marcados como no válidos"><input type="checkbox" checked={verOcultos} onChange={e => { setLista(null); setVerOcultos(e.target.checked) }} /> Ver ocultos</label>}
+          {items.length > 0 && <MenuNuevo items={items} principal={sel.length < 2} />}
         </div>
       </div>
-      {lista.length === 0 ? <div className="sub-pag" style={{ marginTop: 12 }}>{gestor ? 'Aun no hay conteos. Crea el primero.' : 'No tienes conteos abiertos por ahora.'}</div> : (
-        <div className="lista-scroll"><table className="tabla"><thead><tr>{gestor && <th title="Para consolidar"></th>}<th>Conteo</th><th>Alcance</th><th>Estatus</th><th>Avance</th>{!gestor && <th>Mis ubicaciones</th>}<th>Creado</th></tr></thead>
-          <tbody>{lista.map(c => (
-            <tr key={c.id} onClick={() => nav('/inventario/conteos/' + c.id)}>
-              {gestor && <td onClick={e => e.stopPropagation()}><input type="checkbox" checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} /></td>}
-              <td><b>{c.nombre}</b><div className="sub-pag" style={{ margin: 0 }}>{c.id}{c.tipo === 'producto' ? ' - por producto' : ''}</div></td>
-              <td>{c.alcance}</td>
-              <td><span className={'chip ' + (c.estatus === 'abierto' ? 'chip-ok' : c.estatus === 'pausado' ? 'chip-warn' : '')}>{c.estatus}</span></td>
-              <td>{c.progreso.contadas} de {c.progreso.ubicaciones} ({c.progreso.pct}%)</td>
-              {!gestor && <td>{c.mias.contadas} de {c.mias.total}</td>}
-              <td>{fh(c.fecha)}</td>
-            </tr>))}</tbody></table></div>
-      )}
+      {lista.length === 0 ? <div className="sub-pag" style={{ marginTop: 12 }}>{gestor ? 'Aún no hay conteos. Usa «Nuevo» para crear el primero.' : 'No tienes conteos abiertos por ahora.'}</div> : <>
+        {activos.length > 0 && <><div className="cnt-sec">En curso <span>{activos.length}</span></div><div className="cnt-grid">{activos.map(tarjeta)}</div></>}
+        {cerrados.length > 0 && <><div className="cnt-sec">Cerrados <span>{cerrados.length}</span></div><div className="cnt-grid">{cerrados.map(tarjeta)}</div></>}
+      </>}
       {ciclico && <ModalCiclico toast={toast} onClose={() => setCiclico(false)} onCreado={(id) => { setCiclico(false); nav('/inventario/conteos/' + id) }} />}
       {ext && <ModalExterno toast={toast} onClose={() => setExt(false)} onCreado={(id) => { setExt(false); nav('/inventario/conteos/' + id) }} />}
       {otros && <ModalOtros toast={toast} onClose={() => setOtros(false)} onCreado={(id) => { setOtros(false); nav('/inventario/conteos/' + id) }} />}
