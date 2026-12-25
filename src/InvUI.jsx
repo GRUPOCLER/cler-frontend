@@ -289,3 +289,26 @@ export function Ayuda({ k }) {
     </span>
   )
 }
+
+// Menu desplegable accesible (Nuevo conteo, Mas acciones...)
+export function MenuDesplegable({ etiqueta, items, principal, alinear }) {
+  const [abierto, setAbierto] = useState(false)
+  useEffect(() => {
+    if (!abierto) return
+    const cierra = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest('.menu-nuevo')) setAbierto(false) }
+    document.addEventListener('mousedown', cierra); document.addEventListener('keydown', cierra)
+    return () => { document.removeEventListener('mousedown', cierra); document.removeEventListener('keydown', cierra) }
+  }, [abierto])
+  return (
+    <div className="menu-nuevo">
+      <button type="button" className={principal ? 'btn-principal' : 'btn-sec'} aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>{etiqueta} &#9662;</button>
+      {abierto && <div className={'menu-lista' + (alinear === 'izq' ? ' menu-izq' : '')} role="menu">{items.map(i => <button type="button" key={i.t} role="menuitem" className="menu-item" onClick={() => { setAbierto(false); i.f() }}><b>{i.t}</b>{i.d && <span>{i.d}</span>}</button>)}</div>}
+    </div>
+  )
+}
+
+// Nombre legible de una ubicacion (los conteos externos usan EXT-xxxx|NOMBRE)
+export const ubicTxt = (c) => { const m = /^EXT-([A-Z0-9]+)\|(.*)$/i.exec(c || ''); return m ? 'Externo ' + m[1].slice(0, 6) + (m[2] && m[2] !== 'EXTERNO' ? ' · ' + m[2] : '') : c }
+
+// Saltar a otra pestana / seccion del conteo desde cualquier pantalla
+export const irA = (tab, sec) => window.dispatchEvent(new CustomEvent('inv-ir', { detail: { tab, sec } }))

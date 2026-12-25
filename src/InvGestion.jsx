@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import * as api from './api'
 import { Modal } from './ControlOV'
 import { nf } from './util'
-import { fh, dinero, Ayuda } from './InvUI'
+import { fh, dinero, Ayuda, ubicTxt, irA } from './InvUI'
 import Sankey from './InvSankey'
 import { PorAcomodar } from './InvConsolidado'
 import Informes from './InvInformes'
@@ -379,27 +379,59 @@ function VirtualFisico({ id, toast }) {
 function ResumenEjecutivo({ r }) {
   const v = r.valor, base = v.valor_sistema || 0
   if (!base || !r.avance) return null
-  // Cifra bruta (cada ubicacion por separado) y cifra con ajustes (compensado entre ubicaciones, por acomodar y comprometido)
+  // De la cifra bruta (cada ubicacion por separado) a lo que realmente no cuadra
   const bruta = v.faltante + v.sobrante, confBruta = Math.max(0, 1 - bruta / base)
   const comp = r.compensados || {}, pa = r.por_acomodar && r.por_acomodar.disponible ? r.por_acomodar : null
   const falt = r.real ? r.real.faltante : (comp.faltante_neto_valor ?? v.faltante)
   let sobr = r.real ? r.real.sobrante : (comp.sobrante_neto_valor ?? v.sobrante)
   if (pa) sobr = Math.max(0, sobr - pa.valor)
   const abs = falt + sobr, conf = Math.max(0, 1 - abs / base)
+  const dComp = 2 * (comp.valor_compensado || 0), dPa = pa ? pa.valor : 0
+  const dAj = Math.max(0, bruta - dComp - dPa - abs)
+  const puente = [['Diferencia bruta (cada ubicación por separado)', bruta], ['Compensado entre ubicaciones (mismo producto)', -dComp], pa && ['Por acomodar: ya está en su ubicación, falta cargarla en Odoo', -dPa], r.real && dAj > 0.5 && ['Ajustes: comprometido, reconteo externo y movimientos', -dAj], ['Lo que realmente no cuadra', abs]].filter(Boolean)
   const nivel = conf >= 0.98 ? ['Confiable', 'rs-ok'] : conf >= 0.95 ? ['Con observaciones', 'rs-aten'] : ['Requiere atención', 'rs-mal']
   const sinContar = r.avance.ubicaciones - r.avance.contadas
   const pend = [
-    sinContar > 0 && `${nf(sinContar)} ubicaciones sin contar`,
-    r.incidencias && r.incidencias.abiertas > 0 && `${nf(r.incidencias.abiertas)} incidencias abiertas`,
-    r.sin_costo && r.sin_costo.length > 0 && `${nf(r.sin_costo.length)} productos sin costo (su valor no se incluye, la diferencia real puede ser mayor)`,
+    sinContar > 0 && [`${nf(sinContar)} ubicaciones sin contar`, () => irA('avance')],
+    r.incidencias && r.incidencias.abiertas > 0 && [`${nf(r.incidencias.abiertas)} incidencias abiertas`, () => irA('incidencias')],
+    r.sin_costo && r.sin_costo.length > 0 && [`${nf(r.sin_costo.length)} productos sin costo: su valor no se incluye y la diferencia real puede ser mayor`, null],
+    pa && [`${nf(pa.productos || 0)} productos por acomodar en Odoo`, null],
   ].filter(Boolean)
   return (
     <div className={'panel rs ' + nivel[1]} aria-label="Resumen ejecutivo">
       <div className="rs-cab"><div><div className="rs-t">Confiabilidad con ajustes <Ayuda k="conf" /></div><div className="rs-conf">{(conf * 100).toFixed(1)}%</div></div><span className="rs-nivel">{nivel[0]}</span></div>
       <div className="rs-txt">De {dinero(base)} en el sistema, lo que realmente no cuadra es <b>{dinero(abs)}</b>: faltan <b className="inv-neg">{dinero(falt)}</b> y sobran <b className="inv-sob">{dinero(sobr)}</b>.</div>
-      <div className="rs-pend">Sin ajustes la diferencia parece de {dinero(bruta)} ({(confBruta * 100).toFixed(1)}%), porque cada ubicación se mide por separado. Se descuenta lo compensado entre ubicaciones{pa ? `, ${dinero(pa.valor)} que solo falta acomodar en Odoo` : ''}{r.real ? ' y lo comprometido' : ''}.</div>
-      {pend.length > 0 ? <div className="rs-pend"><b>Antes de decidir:</b> {pend.join(' · ')}.</div> : <div className="rs-pend">Sin pendientes que bloqueen la lectura.</div>}
+      <table className="rs-puente"><tbody>{puente.map(([t, x], i) => <tr key={i} className={i === puente.length - 1 ? 'rs-total' : ''}><td>{t}</td><td>{x < 0 ? '−' : ''}{dinero(Math.abs(x))}</td></tr>)}</tbody></table>
+      <div className="rs-nota">Sin ajustes la confiabilidad parece de {(confBruta * 100).toFixed(1)}%. Con ajustes es {(conf * 100).toFixed(1)}%.</div>
+      {pend.length > 0 ? <div className="rs-pend"><b>Antes de decidir:</b><ul className="rs-lista">{pend.map(([t, f], i) => <li key={i}>{f ? <button type="button" className="rs-link" onClick={f}>{t}</button> : t}</li>)}</ul></div> : <div className="rs-pend">Sin pendientes que bloqueen la lectura.</div>}
       <div className="rs-nota">Referencia: Confiable desde 98%; con observaciones de 95% a 98%; requiere atención por debajo de 95%.</div>
+    </div>
+  )
+}
+
+// Producto por producto: que es cada diferencia y que hacer (ya compensado entre ubicaciones y sin lo que falta acomodar)
+function QueResolver({ r }) {
+  const [todos, setTodos] = useState(false)
+  const filas = (r.inventario || []).map(s => {
+    const f = s.valor_falt_neto || 0, so = s.valor_sobr_real ?? s.valor_sobr_neto ?? 0, pa = s.valor_por_acomodar || 0
+    const tipo = f >= so && f >= pa ? 'faltante' : pa >= so ? 'acomodar' : 'sobrante'
+    return { s, f, so, pa, tot: f + so + pa, tipo }
+  }).filter(x => x.tot > 0.5).sort((a, b) => b.tot - a.tot)
+  if (!filas.length) return null
+  const QUE = { faltante: ['Buscar el faltante', 'Revisa Movimientos de Odoo y Sociedades: puede estar en otra ubicación o sociedad', 'chip-mal'], acomodar: ['Cargar ubicación en Odoo', 'Ya está contado en su ubicación; Odoo lo tiene en Exis', 'chip-in'], sobrante: ['Confirmar el sobrante', 'Pide un reconteo antes de ajustar', 'chip-warn'] }
+  const vis = todos ? filas : filas.slice(0, 20)
+  return (
+    <div className="panel">
+      <div className="panel-titulo">Qué hay que resolver, producto por producto</div>
+      <div className="sub-pag">Ya compensado entre ubicaciones. Ordenado por valor. {nf(filas.length)} productos.</div>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>Producto</th><th>Falta</th><th>Sobra</th><th>Por acomodar</th><th>Qué hacer</th></tr></thead>
+        <tbody>{vis.map(({ s, f, so, pa, tipo }) => <tr key={s.producto} style={{ cursor: 'default' }}>
+          <td><b>{s.producto}</b><div className="sub-pag" style={{ margin: 0 }}>{s.descripcion}</div>{s.division && s.division !== 'Sin clasificar' && <div className="sub-pag" style={{ margin: 0 }}>{s.division}{s.grupo && s.grupo !== 'Sin clasificar' ? ' / ' + s.grupo : ''}</div>}</td>
+          <td>{f > 0.5 ? <span className="inv-neg">{dinero(f)}<div className="sub-pag" style={{ margin: 0 }}>{nf(s.falt_neto)} pzs</div></span> : '-'}</td>
+          <td>{so > 0.5 ? <span className="inv-sob">{dinero(so)}<div className="sub-pag" style={{ margin: 0 }}>{nf(s.sobr_real ?? s.sobr_neto)} pzs</div></span> : '-'}</td>
+          <td>{pa > 0.5 ? <>{dinero(pa)}<div className="sub-pag" style={{ margin: 0 }}>{nf(s.por_acomodar)} pzs</div></> : '-'}</td>
+          <td><span className={'chip ' + QUE[tipo][2]} title={QUE[tipo][1]}>{QUE[tipo][0]}</span></td></tr>)}</tbody></table></div>
+      {filas.length > 20 && <button className="btn-sec" onClick={() => setTodos(!todos)}>{todos ? 'Ver solo los 20 mayores' : `Ver los ${nf(filas.length)}`}</button>}
     </div>
   )
 }
@@ -440,13 +472,14 @@ function Final({ id, conteo, toast }) {
         </div>
         <Analisis id={id} mov={op.mov} toast={toast} />
         <Familias r={r} id={id} />
+        <QueResolver r={r} />
         <PorAcomodar r={r} />
         {r.movimientos && <div className="panel"><div className="panel-titulo">Flujo de la diferencia (Sankey): de qué viene lo que no cuadra</div><Sankey mv={r.movimientos} fmtV={dinero} fmtU={nf} /></div>}
         {real && <div className="panel"><div className="panel-titulo">Cifra real (despues de ajustes)</div>
           <table className="tabla"><tbody>{real.puente.map(p => <tr key={p.clave} style={{ cursor: 'default' }}><td><b>{p.etiqueta}</b><div className="sub-pag" style={{ margin: 0 }}>{p.detalle}</div></td><td style={{ textAlign: 'right' }}>{dinero(p.valor)}</td></tr>)}</tbody></table>
           <div className="sub-pag">Real: faltante {dinero(real.faltante)} ({nf(real.faltante_u)} piezas) / sobrante {dinero(real.sobrante)} ({nf(real.sobrante_u)} piezas). No vendible: {dinero(real.no_vendible)}.</div></div>}
-        <div className="panel"><div className="panel-titulo">Mayores diferencias por valor</div>
-          <table className="tabla"><thead><tr><th>Ubicacion</th><th>Clave</th><th>Dif.</th><th>Valor</th></tr></thead><tbody>{r.faltantes_sobrantes.detalle.slice(0, 15).map((d, i) => <tr key={i} style={{ cursor: 'default' }}><td>{d.codigo}</td><td>{d.producto}</td><td><Num v={d.diferencia} /></td><td>{dinero(d.valor)}</td></tr>)}</tbody></table></div>
+        <details className="panel"><summary className="panel-titulo">Mayores diferencias por ubicación (bruto, sin compensar)</summary>
+          <table className="tabla"><thead><tr><th>Ubicacion</th><th>Clave</th><th>Dif.</th><th>Valor</th></tr></thead><tbody>{r.faltantes_sobrantes.detalle.slice(0, 15).map((d, i) => <tr key={i} style={{ cursor: 'default' }}><td>{ubicTxt(d.codigo)}</td><td>{d.producto}</td><td><Num v={d.diferencia} /></td><td>{dinero(d.valor)}</td></tr>)}</tbody></table></details>
         {r.movimientos && <div className="panel"><div className="panel-titulo">Causas de las diferencias</div>
           <table className="tabla"><thead><tr><th>Causa</th><th>Unidades</th><th>Valor</th></tr></thead><tbody>{r.movimientos.causas.categorias.map(c => <tr key={c.clave} style={{ cursor: 'default' }}><td>{c.nombre}</td><td>{nf(c.unidades)}</td><td>{dinero(c.valor)}</td></tr>)}</tbody></table></div>}
         <VirtualFisico id={id} toast={toast} />
@@ -647,6 +680,7 @@ function Respaldos({ id, toast, onCambio }) {
 
 export default function Gestion({ id, conteo, toast, onCambio }) {
   const [s, setS] = useState('reporte')
+  useEffect(() => { const f = (e) => { if (e.detail && e.detail.sec) setS(e.detail.sec) }; window.addEventListener('inv-ir', f); return () => window.removeEventListener('inv-ir', f) }, [])
   const et = ETAPAS.find(e => e[3].includes(s)) || ETAPAS[0]
   const nombre = Object.fromEntries(SEC)
   return (

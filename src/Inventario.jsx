@@ -12,7 +12,7 @@ import Consolidado from './InvConsolidado'
 import { useSondeo } from './compartido'
 import { nf } from './util'
 import ConteoDetalle from './InvConteo'
-import { MapaSvg, Leyenda, ESTADO_TXT, fh } from './InvUI'
+import { MapaSvg, Leyenda, ESTADO_TXT, fh, MenuDesplegable } from './InvUI'
 
 const inv = api.inv
 // Estado de la sincronizacion automatica con Odoo (texto + aviso si fallo)
@@ -219,22 +219,6 @@ function Buscar({ toast }) {
 const ESTATUS_CNT = { abierto: ['En curso', 'chip-ok'], pausado: ['Pausado', 'chip-warn'], cerrado: ['Cerrado', ''] }
 const TIPO_CNT = { producto: 'Por producto', externo: 'Externo', ciclico: 'Cíclico' }
 
-function MenuNuevo({ items, principal }) {
-  const [abierto, setAbierto] = useState(false)
-  useEffect(() => {
-    if (!abierto) return
-    const cierra = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest('.menu-nuevo')) setAbierto(false) }
-    document.addEventListener('mousedown', cierra); document.addEventListener('keydown', cierra)
-    return () => { document.removeEventListener('mousedown', cierra); document.removeEventListener('keydown', cierra) }
-  }, [abierto])
-  return (
-    <div className="menu-nuevo">
-      <button className={principal ? 'btn-principal' : 'btn-sec'} aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>Nuevo conteo &#9662;</button>
-      {abierto && <div className="menu-lista" role="menu">{items.map(i => <button key={i.t} role="menuitem" className="menu-item" onClick={() => { setAbierto(false); i.f() }}><b>{i.t}</b><span>{i.d}</span></button>)}</div>}
-    </div>
-  )
-}
-
 function Conteos({ toast }) {
   const nav = useNavigate()
   const gestor = api.esJefeEn('inventario')
@@ -288,7 +272,7 @@ function Conteos({ toast }) {
         <div className="inv-fila">
           {gestor && sel.length >= 2 && <button className="btn-principal" onClick={() => setCons(sel)}>Consolidar {sel.length} conteos</button>}
           {admin && <label className="inv-chk" title="Conteos marcados como no válidos"><input type="checkbox" checked={verOcultos} onChange={e => { setLista(null); setVerOcultos(e.target.checked) }} /> Ver ocultos</label>}
-          {items.length > 0 && <MenuNuevo items={items} principal={sel.length < 2} />}
+          {items.length > 0 && <MenuDesplegable etiqueta="Nuevo conteo" items={items} principal={sel.length < 2} />}
         </div>
       </div>
       {lista.length === 0 ? <div className="sub-pag" style={{ marginTop: 12 }}>{gestor ? 'Aún no hay conteos. Usa «Nuevo» para crear el primero.' : 'No tienes conteos abiertos por ahora.'}</div> : <>

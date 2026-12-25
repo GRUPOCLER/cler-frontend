@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import * as api from './api'
 import { Modal } from './ControlOV'
 import { nf } from './util'
-import { MapaSvg, Leyenda, ESTADO_TXT, fh } from './InvUI'
+import { MapaSvg, Leyenda, ESTADO_TXT, fh, MenuDesplegable } from './InvUI'
 import Gestion from './InvGestion'
 import * as cola from './invCola'
 
@@ -380,12 +380,15 @@ function Asignar({ id, toast, onCambio }) {
 }
 
 // ---------- contenedor ----------
+const ESTATUS_DET = { abierto: ['En curso', 'chip-ok'], pausado: ['Pausado', 'chip-warn'], cerrado: ['Cerrado', ''] }
+
 export default function ConteoDetalle({ id, toast }) {
   const gestor = api.esJefeEn('inventario')
   const [c, setC] = useState(null)
   const [tab, setTab] = useState(gestor ? 'avance' : 'contar')
   const [modal, setModal] = useState(null)
   const [motivo, setMotivo] = useState('')
+  useEffect(() => { const f = (e) => { if (e.detail && e.detail.tab) setTab(e.detail.tab); window.scrollTo({ top: 0, behavior: 'smooth' }) }; window.addEventListener('inv-ir', f); return () => window.removeEventListener('inv-ir', f) }, [])
   const cargar = useCallback(() => inv.get('/conteos/' + id).then(setC).catch(e => toast(e.message, 'error')), [id, toast])
   useEffect(() => { cargar() }, [cargar])
   if (!c) return <div className="cargando">Cargando conteo...</div>
@@ -399,22 +402,22 @@ export default function ConteoDetalle({ id, toast }) {
     <>
       <div className="panel">
         <div className="inv-fila" style={{ justifyContent: 'space-between' }}>
-          <div><div className="panel-titulo" style={{ margin: 0 }}>{c.nombre}</div><div className="sub-pag" style={{ margin: 0 }}>{c.id} - {c.alcance} - {c.ciego ? 'conteo ciego' : 'con cantidad del sistema'} - creado {fh(c.fecha)} por {c.creado_por}</div></div>
-          <span className={'chip ' + (c.estatus === 'abierto' ? 'chip-ok' : c.estatus === 'pausado' ? 'chip-warn' : '')}>{c.estatus}</span>
+          <div><div className="panel-titulo" style={{ margin: 0 }}>{c.nombre}</div><div className="sub-pag" style={{ margin: 0 }}>{[c.alcance, c.ciego ? 'conteo ciego' : 'con cantidad del sistema', 'creado ' + fh(c.fecha) + ' por ' + c.creado_por].filter(Boolean).join(' · ')} · <span className="cnt-id">{c.id}</span></div></div>
+          <span className={'chip ' + (ESTATUS_DET[c.estatus] || ['', ''])[1]}>{(ESTATUS_DET[c.estatus] || [c.estatus])[0]}</span>
         </div>
         <Barra pct={c.progreso.pct} />
-        <div className="sub-pag">{c.progreso.contadas} de {c.progreso.ubicaciones} ubicaciones contadas</div>
-        {c.origenes && <div className="ov-aviso"><b>Conteo consolidado</b> de {c.origenes.split(',').join(', ')}: es una copia de lo contado en esos conteos (los originales no cambian). Aquí revisas capturas, ajustas y generas los reportes de todo el conjunto.</div>}
+        <div className="sub-pag">{nf(c.progreso.contadas)} de {nf(c.progreso.ubicaciones)} ubicaciones contadas{c.progreso.pendientes > 0 ? ` · faltan ${nf(c.progreso.pendientes)}` : ''}</div>
+        {c.origenes && <div className="ov-aviso"><b>Conteo consolidado de {c.origenes.split(',').length} conteos.</b> Es una copia de lo contado en ellos (los originales no cambian). Aquí revisas, ajustas y generas los reportes de todo el conjunto.
+          <details><summary>Ver los conteos que lo forman</summary><div className="cnt-id" style={{ marginTop: 4 }}>{c.origenes.split(',').join(', ')}</div></details></div>}
         {c.oculto && <div className="ov-aviso ov-aviso--warn"><b>Conteo oculto</b> (no valido) por {c.oculto_por} el {fh(c.oculto_fecha)}: {c.oculto_motivo}. Sigue guardado; solo los administradores lo ven.</div>}
         {c.pausa && <div className="ov-aviso ov-aviso--warn">En pausa desde {fh(c.pausa.inicio)} por {c.pausa.pausado_por}{c.pausa.motivo ? ': ' + c.pausa.motivo : ''}</div>}
         {gestor && (
           <div className="inv-fila">
             {c.estatus === 'abierto' && <button className="btn-sec" onClick={() => setModal('pausar')}>Pausar</button>}
-            {c.estatus === 'pausado' && <button className="btn-sec" onClick={() => accion('reanudar', {}, 'Conteo reanudado')}>Reanudar</button>}
+            {c.estatus === 'pausado' && <button className="btn-principal" onClick={() => accion('reanudar', {}, 'Conteo reanudado')}>Reanudar</button>}
             {c.estatus !== 'cerrado' && <button className="btn-sec" onClick={() => setModal('cerrar')}>Cerrar conteo</button>}
             {c.estatus === 'cerrado' && <button className="btn-sec" onClick={() => setModal('reabrir')}>Reabrir</button>}
-            {api.esAdmin() && !c.oculto && <button className="btn-sec" onClick={() => setModal('ocultar')}>Ocultar conteo</button>}
-            {api.esAdmin() && c.oculto && <button className="btn-sec" onClick={() => accion('mostrar', {}, 'Conteo visible de nuevo')}>Mostrar conteo</button>}
+            {api.esAdmin() && <MenuDesplegable etiqueta="Más" alinear="izq" items={[c.oculto ? { t: 'Mostrar conteo', d: 'Vuelve a aparecer en la lista para todos', f: () => accion('mostrar', {}, 'Conteo visible de nuevo') } : { t: 'Ocultar conteo', d: 'Para conteos no válidos; no se borra nada', f: () => setModal('ocultar') }]} />}
           </div>
         )}
       </div>
