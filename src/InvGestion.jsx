@@ -379,18 +379,25 @@ function VirtualFisico({ id, toast }) {
 function ResumenEjecutivo({ r }) {
   const v = r.valor, base = v.valor_sistema || 0
   if (!base || !r.avance) return null
-  const abs = v.faltante + v.sobrante, conf = Math.max(0, 1 - abs / base)
+  // Cifra bruta (cada ubicacion por separado) y cifra con ajustes (compensado entre ubicaciones, por acomodar y comprometido)
+  const bruta = v.faltante + v.sobrante, confBruta = Math.max(0, 1 - bruta / base)
+  const comp = r.compensados || {}, pa = r.por_acomodar && r.por_acomodar.disponible ? r.por_acomodar : null
+  const falt = r.real ? r.real.faltante : (comp.faltante_neto_valor ?? v.faltante)
+  let sobr = r.real ? r.real.sobrante : (comp.sobrante_neto_valor ?? v.sobrante)
+  if (pa) sobr = Math.max(0, sobr - pa.valor)
+  const abs = falt + sobr, conf = Math.max(0, 1 - abs / base)
   const nivel = conf >= 0.98 ? ['Confiable', 'rs-ok'] : conf >= 0.95 ? ['Con observaciones', 'rs-aten'] : ['Requiere atención', 'rs-mal']
   const sinContar = r.avance.ubicaciones - r.avance.contadas
   const pend = [
     sinContar > 0 && `${nf(sinContar)} ubicaciones sin contar`,
     r.incidencias && r.incidencias.abiertas > 0 && `${nf(r.incidencias.abiertas)} incidencias abiertas`,
-    r.sin_costo && r.sin_costo.length > 0 && `${nf(r.sin_costo.length)} productos sin costo (su valor no se incluye)`,
+    r.sin_costo && r.sin_costo.length > 0 && `${nf(r.sin_costo.length)} productos sin costo (su valor no se incluye, la diferencia real puede ser mayor)`,
   ].filter(Boolean)
   return (
     <div className={'panel rs ' + nivel[1]} aria-label="Resumen ejecutivo">
-      <div className="rs-cab"><div><div className="rs-t">Confiabilidad del inventario <Ayuda k="conf" /></div><div className="rs-conf">{(conf * 100).toFixed(1)}%</div></div><span className="rs-nivel">{nivel[0]}</span></div>
-      <div className="rs-txt">De {dinero(base)} en el sistema, la diferencia absoluta es <b>{dinero(abs)}</b>: faltan <b className="inv-neg">{dinero(v.faltante)}</b> y sobran <b className="inv-sob">{dinero(v.sobrante)}</b>. Neto {dinero(v.diferencia)}.</div>
+      <div className="rs-cab"><div><div className="rs-t">Confiabilidad con ajustes <Ayuda k="conf" /></div><div className="rs-conf">{(conf * 100).toFixed(1)}%</div></div><span className="rs-nivel">{nivel[0]}</span></div>
+      <div className="rs-txt">De {dinero(base)} en el sistema, lo que realmente no cuadra es <b>{dinero(abs)}</b>: faltan <b className="inv-neg">{dinero(falt)}</b> y sobran <b className="inv-sob">{dinero(sobr)}</b>.</div>
+      <div className="rs-pend">Sin ajustes la diferencia parece de {dinero(bruta)} ({(confBruta * 100).toFixed(1)}%), porque cada ubicación se mide por separado. Se descuenta lo compensado entre ubicaciones{pa ? `, ${dinero(pa.valor)} que solo falta acomodar en Odoo` : ''}{r.real ? ' y lo comprometido' : ''}.</div>
       {pend.length > 0 ? <div className="rs-pend"><b>Antes de decidir:</b> {pend.join(' · ')}.</div> : <div className="rs-pend">Sin pendientes que bloqueen la lectura.</div>}
       <div className="rs-nota">Referencia: Confiable desde 98%; con observaciones de 95% a 98%; requiere atención por debajo de 95%.</div>
     </div>

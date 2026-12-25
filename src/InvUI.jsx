@@ -276,7 +276,7 @@ export const GLOSARIO = {
   soc: ['Compensado entre sociedades', 'El mismo producto sobra en una sociedad y falta en otra: la mercancía está físicamente en los almacenes contados. Se resuelve con un traspaso.'],
   neto: ['Faltante y sobrante neto', 'Lo que queda después de compensar. Es la cifra que realmente hay que explicar o ajustar.'],
   acomodar: ['Por acomodar', 'Producto contado en una ubicación que Odoo todavía tiene en Exis (sin ubicación cargada). No es sobrante real.'],
-  conf: ['Confiabilidad', 'Uno menos la diferencia absoluta (faltante más sobrante) entre el valor del sistema.'],
+  conf: ['Confiabilidad', 'Uno menos la diferencia real (faltante más sobrante, ya compensados entre ubicaciones y sin lo que solo falta acomodar en Odoo) entre el valor del sistema.'],
 }
 export function Ayuda({ k }) {
   const [a, setA] = useState(false)
