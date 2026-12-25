@@ -389,7 +389,7 @@ export default function ConteoDetalle({ id, toast }) {
     try { await inv.post(`/conteos/${id}/${ruta}`, body); toast(msg, 'ok'); setModal(null); setMotivo(''); cargar() } catch (e) { toast(e.message, 'error') }
   }
   const tabs = gestor
-    ? [['avance', 'Avance'], ['contar', 'Contar'], ['asignar', 'Asignar'], ['incidencias', 'Incidencias'], ['gestion', 'Reportes y revision']]
+    ? [['avance', 'Avance'], ['contar', 'Contar'], ['asignar', 'Asignar'], ['incidencias', 'Incidencias'], ['gestion', 'Reportes y revisión']]
     : [['contar', 'Contar'], ['avance', 'Avance'], ['incidencias', 'Incidencias']]
   return (
     <>

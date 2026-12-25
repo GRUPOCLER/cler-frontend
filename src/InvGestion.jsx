@@ -4,14 +4,21 @@ import { useEffect, useState, useCallback } from 'react'
 import * as api from './api'
 import { Modal } from './ControlOV'
 import { nf } from './util'
-import { fh, dinero } from './InvUI'
+import { fh, dinero, Ayuda } from './InvUI'
 import Sankey from './InvSankey'
 import { PorAcomodar } from './InvConsolidado'
 import Informes from './InvInformes'
 import Sociedades from './InvSociedades'
 
 const inv = api.inv
-const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['final', 'Reporte final'], ['informes', 'Informes (PDF)'], ['soc', 'Sociedades'], ['comparar', 'Comparar'], ['respaldos', 'Respaldos y cortes'], ['desemp', 'Desempeno del equipo'], ['historial', 'Historial']]
+const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['soc', 'Sociedades'], ['final', 'Reporte final'], ['informes', 'Informes (PDF)'], ['comparar', 'Comparar con otro conteo'], ['desemp', 'Desempeño del equipo'], ['historial', 'Historial'], ['respaldos', 'Respaldos y cortes']]
+// Etapas del trabajo: cada una agrupa las secciones que se usan en ese momento
+const ETAPAS = [
+  ['revisar', 'Revisar', 'Qué se contó y dónde hay diferencias', ['reporte', 'reconteo', 'capturas', 'mov']],
+  ['ajustar', 'Ajustar', 'Descontar lo comprometido y compensar entre sociedades', ['comp', 'sku', 'soc']],
+  ['dictaminar', 'Dictaminar', 'Cifras finales para firmar y entregar', ['final', 'informes']],
+  ['archivo', 'Control y archivo', 'Comparar, medir al equipo y guardar respaldos', ['comparar', 'desemp', 'historial', 'respaldos']],
+]
 const RES_TXT = { requiere_reconteo: 'Pide otro reconteo', discrepancia: 'Decide el supervisor', pendiente: 'Pendiente de contar', confirmada: 'Confirmada', error_conteo: 'Error del conteo original', decidida: 'Decidida', cuadra_mov: 'Cuadra con movimientos', cuadra: 'Cuadra', sin_reconteo: 'Sin reconteo' }
 const MOV_TXT = { explicada: 'Explicada', parcial: 'Parcial', sin_explicar: 'Sin explicar', mal_surtido: 'Mal surtido', mal_surtido_parcial: 'Mal surtido parcial' }
 const RECO_TXT = { cuadra: 'Cuadra con el sistema', cuadra_mov: 'Cuadra con movimientos', confirma: 'Confirma el conteo', se_acerca: 'Se acerca al sistema', se_aleja: 'Se aleja del sistema', sin_sistema: 'Sin existencia en sistema', sin_reconteo: 'Con diferencia, sin reconteo', fuera_conteo: 'Fuera del conteo', cuadrado: 'Sin diferencia' }
@@ -332,8 +339,8 @@ function Familias({ r, id }) {
         <div className="inv-fila inv-no-print"><select className="inp" value={por} onChange={e => { setPor(e.target.value); setAbierto(null) }}><option value="division">Por división</option><option value="grupo">Por grupo</option></select>
           <button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/final/csv?seccion=${por}`)}>CSV</button><button className="btn-sec" onClick={() => setCargar(true)}>Cargar clasificación</button></div></div>
       {cargar && <CargarClasificacion onClose={() => setCargar(false)} />}
-      <div className="sub-pag">{cl.cobertura.clasificados} de {cl.cobertura.total} productos tienen división; el resto aparece como «Sin clasificar». «Compensado» es lo que un faltante de la familia cubre con un sobrante de la misma familia.</div>
-      <div className="lista-scroll"><table className="tabla"><thead><tr><th>{por === 'division' ? 'División' : 'Grupo'}</th><th>Prod.</th><th>Con dif.</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Faltante</th><th>Sobrante</th><th>Compensado</th><th>Falt. neto</th><th>Sobr. neto</th></tr></thead>
+      <div className="sub-pag">{cl.cobertura.clasificados} de {cl.cobertura.total} productos tienen división; el resto aparece como «Sin clasificar». «Compensado» es lo que un faltante cubre con un sobrante de otro producto de la misma familia.</div>
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th>{por === 'division' ? 'División' : 'Grupo'}</th><th>Prod.</th><th>Con dif.</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Faltante</th><th>Sobrante</th><th>Compensado <Ayuda k="familia" /></th><th>Falt. neto</th><th>Sobr. neto</th></tr></thead>
         <tbody>{filas.map(g => <>
           <tr key={g.nombre} style={{ cursor: 'pointer' }} onClick={() => setAbierto(abierto === g.nombre ? null : g.nombre)}><td><b>{g.nombre}</b>{g.division && <div className="sub-pag" style={{ margin: 0 }}>{g.division}</div>}</td><td>{g.productos}</td><td>{g.con_diferencia}</td><td>{dinero(g.sistema)}</td><td>{dinero(g.contado)}</td>
             <td style={{ color: g.diferencia < 0 ? 'var(--danger, #b3261e)' : g.diferencia > 0 ? 'var(--warning, #8a5a00)' : undefined }}>{dinero(g.diferencia)}</td><td>{dinero(g.faltante)}</td><td>{dinero(g.sobrante)}</td><td>{dinero(g.compensado)}</td><td>{dinero(g.faltante_neto)}</td><td>{dinero(g.sobrante_neto)}</td></tr>
@@ -382,7 +389,7 @@ function ResumenEjecutivo({ r }) {
   ].filter(Boolean)
   return (
     <div className={'panel rs ' + nivel[1]} aria-label="Resumen ejecutivo">
-      <div className="rs-cab"><div><div className="rs-t">Confiabilidad del inventario</div><div className="rs-conf">{(conf * 100).toFixed(1)}%</div></div><span className="rs-nivel">{nivel[0]}</span></div>
+      <div className="rs-cab"><div><div className="rs-t">Confiabilidad del inventario <Ayuda k="conf" /></div><div className="rs-conf">{(conf * 100).toFixed(1)}%</div></div><span className="rs-nivel">{nivel[0]}</span></div>
       <div className="rs-txt">De {dinero(base)} en el sistema, la diferencia absoluta es <b>{dinero(abs)}</b>: faltan <b className="inv-neg">{dinero(v.faltante)}</b> y sobran <b className="inv-sob">{dinero(v.sobrante)}</b>. Neto {dinero(v.diferencia)}.</div>
       {pend.length > 0 ? <div className="rs-pend"><b>Antes de decidir:</b> {pend.join(' · ')}.</div> : <div className="rs-pend">Sin pendientes que bloqueen la lectura.</div>}
       <div className="rs-nota">Referencia: Confiable desde 98%; con observaciones de 95% a 98%; requiere atención por debajo de 95%.</div>
@@ -629,9 +636,13 @@ function Respaldos({ id, toast, onCambio }) {
 
 export default function Gestion({ id, conteo, toast, onCambio }) {
   const [s, setS] = useState('reporte')
+  const et = ETAPAS.find(e => e[3].includes(s)) || ETAPAS[0]
+  const nombre = Object.fromEntries(SEC)
   return (
     <>
-      <div className="seg-ctl inv-tabs inv-no-print" role="tablist">{SEC.map(([k, t]) => <button key={k} role="tab" aria-selected={s === k} className={'seg-btn' + (s === k ? ' on' : '')} onClick={() => setS(k)}>{t}</button>)}</div>
+      <div className="seg-ctl inv-tabs inv-no-print etapas" role="tablist" aria-label="Etapa">{ETAPAS.map(e => <button key={e[0]} role="tab" aria-selected={et[0] === e[0]} className={'seg-btn' + (et[0] === e[0] ? ' on' : '')} onClick={() => setS(e[3][0])}>{e[1]}</button>)}</div>
+      <div className="etapa-sub inv-no-print"><span className="etapa-desc">{et[2]}</span>
+        <div className="etapa-secs" role="tablist" aria-label="Sección">{et[3].map(k => <button key={k} role="tab" aria-selected={s === k} className={'etapa-chip' + (s === k ? ' on' : '')} onClick={() => setS(k)}>{nombre[k]}</button>)}</div></div>
       {s === 'reporte' && <Resumen id={id} toast={toast} />}
       {s === 'reconteo' && <Reconteo id={id} toast={toast} onCambio={onCambio} />}
       {s === 'capturas' && <Capturas id={id} toast={toast} onCambio={onCambio} />}

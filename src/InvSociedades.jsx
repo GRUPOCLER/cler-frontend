@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import * as api from './api'
 import { Modal } from './ControlOV'
 import { nf } from './util'
-import { fh, dinero } from './InvUI'
+import { fh, dinero, Ayuda } from './InvUI'
 
 const inv = api.inv
 const pct = (x) => (x === null || x === undefined ? '-' : (x * 100).toFixed(1) + '%')
@@ -47,7 +47,7 @@ export default function Sociedades({ id, ids, toast }) {
         <div className="sub-pag">Toca una sociedad para ver su compensación (sobrantes y faltantes) y los productos no encontrados en el sistema.</div>
       </div>
 
-      <div className="panel"><div className="panel-titulo">Compensación entre sociedades{lista ? '' : ' (con un solo conteo no hay con quién compensar: consolida varios)'}</div>
+      <div className="panel"><div className="panel-titulo">Compensación entre sociedades <Ayuda k="soc" />{lista ? '' : ' (con un solo conteo no hay con quién compensar: consolida varios)'}</div>
         {sug.length === 0 ? <div className="sub-pag">No hay productos que sobren en una sociedad y falten en otra.</div> : <>
           <div className="sub-pag">El mismo producto sobra en una sociedad y falta en otra: la mercancía está físicamente en los almacenes contados. Al aplicar queda como traspaso (entrada en la que sobra, salida en la que falta) y ajusta ambos resúmenes. Total por compensar: <b>{dinero(d.entre_sociedades.total)}</b></div>
           <div className="lista-scroll"><table className="tabla"><thead><tr><th /><th>Producto</th><th>Sobra en</th><th>Falta en</th><th>Cantidad</th><th>Costo</th><th>Importe</th></tr></thead>
@@ -60,7 +60,7 @@ export default function Sociedades({ id, ids, toast }) {
 
       {abierta && d.sociedades.filter(x => x.sociedad === abierta).map(x => (
         <div className="panel" key={x.sociedad}><div className="panel-titulo">Compensación de inventario · {x.sociedad}</div>
-          <div className="sub-pag">Compensado entre ubicaciones: {dinero(x.compensado)} · Sobrantes {dinero(x.sobrantes)} · Faltantes {dinero(x.faltantes)}</div>
+          <div className="sub-pag">Compensado entre ubicaciones <Ayuda k="ubic" />: {dinero(x.compensado)} · Sobrantes {dinero(x.sobrantes)} · Faltantes {dinero(x.faltantes)}</div>
           <div className="inv-fila" style={{ alignItems: 'flex-start' }}>
             {[['Sobrantes', x.sobrantes_det], ['Faltantes', x.faltantes_det]].map(([t, f]) => (
               <div key={t} style={{ flex: 1, minWidth: 320 }}><b>{t}</b>

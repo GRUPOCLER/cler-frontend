@@ -1388,3 +1388,19 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .cap-avance{margin:10px 0 4px;font-size:14px;color:var(--ink-2);}
 .cap-avance b{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums;}
 @media (max-width:600px){.inv-cant{min-height:52px;font-size:20px;}.btn-principal,.btn-sec{min-height:44px;}}
+
+/* ---- Etapas del reporte ---- */
+.etapa-sub{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px;}
+.etapa-desc{font-size:13px;color:var(--ink-2);}
+.etapa-secs{display:flex;flex-wrap:wrap;gap:6px;}
+.etapa-chip{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-pill);padding:6px 14px;min-height:36px;font-family:inherit;font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;}
+.etapa-chip:hover{border-color:var(--border-strong);}
+.etapa-chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);}
+.etapa-chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
+.etapas{display:flex;width:fit-content;max-width:100%;margin-top:16px;overflow-x:auto;}
+
+.ayuda{display:inline-block;margin-left:4px;vertical-align:middle;}
+.ayuda-b{width:20px;height:20px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-2);font-size:12px;font-weight:700;line-height:1;cursor:pointer;padding:0;font-family:inherit;}
+.ayuda-b:hover,.ayuda-b[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);}
+.ayuda-b:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
+.ayuda-t{display:block;margin-top:4px;font-size:12px;font-weight:400;color:var(--ink-2);background:var(--surface-sunken);border-radius:var(--radius-sm);padding:6px 8px;max-width:320px;text-transform:none;letter-spacing:0;white-space:normal;}

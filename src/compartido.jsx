@@ -42,15 +42,38 @@ export function useSondeo(fn, ms, activo = true) {
 
 export const pct = (a, b) => (b ? (100 * a) / b : 0)
 
+// Mensajes de error que una persona de almacen entiende: que paso y que hacer
+const ERR_HTTP = {
+  400: 'La solicitud no es válida. Revisa los datos e inténtalo de nuevo.',
+  403: 'No tienes permiso para esta acción. Si la necesitas, pídela a tu gerente.',
+  404: 'No se encontró lo que buscas. Puede que ya no exista; actualiza la pantalla.',
+  409: 'Otro cambio se hizo antes que el tuyo. Actualiza la pantalla e inténtalo de nuevo.',
+  413: 'El archivo es demasiado grande.',
+  422: 'Falta un dato o alguno es incorrecto. Revisa el formulario.',
+}
+export function amigable(texto) {
+  const t = String(texto == null ? '' : texto).trim()
+  if (!t || t === '[object Object]') return 'Algo salió mal. Inténtalo de nuevo.'
+  if (/failed to fetch|load failed|networkerror|network request failed/i.test(t)) return 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'
+  const m = t.match(/^Error (\d{3})$/)
+  if (m) {
+    const c = Number(m[1])
+    if (ERR_HTTP[c]) return ERR_HTTP[c]
+    if (c === 502 || c === 503 || c === 504) return 'El servidor no responde en este momento (puede estar actualizándose). Espera un minuto e inténtalo de nuevo.'
+    if (c >= 500) return 'El servidor tuvo un problema. Inténtalo de nuevo; si sigue, avisa a Transformación Digital.'
+  }
+  return t
+}
+
 export function useToast() {
   const [msg, setMsg] = useState(null)
   const show = (texto, tipo = 'ok', ms) => {
-    setMsg({ texto, tipo })
+    setMsg({ texto: tipo === 'error' ? amigable(texto) : texto, tipo })
     // los errores se leen mas despacio: duran lo que su texto pide (minimo 6 s)
-    setTimeout(() => setMsg(null), ms || (tipo === 'error' ? Math.min(12000, Math.max(6000, String(texto).length * 70)) : 3200))
+    setTimeout(() => setMsg(null), ms || (tipo === 'error' ? Math.min(12000, Math.max(6000, amigable(texto).length * 70)) : 3200))
   }
   const Toast = () => msg
-    ? <div className={'toast ' + msg.tipo}>{msg.texto}</div>
+    ? <div className={'toast ' + msg.tipo} role={msg.tipo === 'error' ? 'alert' : 'status'}>{msg.texto}</div>
     : null
   return [show, Toast]
 }

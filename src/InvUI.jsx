@@ -268,3 +268,24 @@ export function Leyenda({ cuenta, claves }) {
   )
 }
 
+
+// ---------- Glosario: un solo significado por termino, con ayuda corta donde aparece ----------
+export const GLOSARIO = {
+  ubic: ['Compensado entre ubicaciones', 'Del mismo producto: lo que falta en una ubicación y sobra en otra. No es pérdida, es mercancía mal acomodada.'],
+  familia: ['Compensado en la familia', 'Lo que un faltante cubre con un sobrante de OTRO producto de la misma división o grupo. Es información para revisar, no un ajuste.'],
+  soc: ['Compensado entre sociedades', 'El mismo producto sobra en una sociedad y falta en otra: la mercancía está físicamente en los almacenes contados. Se resuelve con un traspaso.'],
+  neto: ['Faltante y sobrante neto', 'Lo que queda después de compensar. Es la cifra que realmente hay que explicar o ajustar.'],
+  acomodar: ['Por acomodar', 'Producto contado en una ubicación que Odoo todavía tiene en Exis (sin ubicación cargada). No es sobrante real.'],
+  conf: ['Confiabilidad', 'Uno menos la diferencia absoluta (faltante más sobrante) entre el valor del sistema.'],
+}
+export function Ayuda({ k }) {
+  const [a, setA] = useState(false)
+  const g = GLOSARIO[k]
+  if (!g) return null
+  return (
+    <span className="ayuda">
+      <button type="button" className="ayuda-b" aria-label={'Qué significa: ' + g[0]} aria-expanded={a} onClick={e => { e.stopPropagation(); setA(!a) }}>?</button>
+      {a && <span className="ayuda-t" role="note"><b>{g[0]}.</b> {g[1]}</span>}
+    </span>
+  )
+}
