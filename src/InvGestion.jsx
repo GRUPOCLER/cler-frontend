@@ -396,6 +396,7 @@ function ResumenEjecutivo({ r }) {
     r.incidencias && r.incidencias.abiertas > 0 && [`${nf(r.incidencias.abiertas)} incidencias abiertas`, () => irA('incidencias')],
     r.sin_costo && r.sin_costo.length > 0 && [`${nf(r.sin_costo.length)} productos sin costo: su valor no se incluye y la diferencia real puede ser mayor`, null],
     pa && [`${nf(pa.productos || 0)} productos por acomodar en Odoo`, null],
+    falt > 0.5 && [`Faltantes de ${dinero(falt)}: revisa si el producto está en otra sociedad (Sociedades)`, () => irA('gestion', 'soc')],
   ].filter(Boolean)
   return (
     <div className={'panel rs ' + nivel[1]} aria-label="Resumen ejecutivo">
@@ -430,7 +431,7 @@ function QueResolver({ r }) {
           <td>{f > 0.5 ? <span className="inv-neg">{dinero(f)}<div className="sub-pag" style={{ margin: 0 }}>{nf(s.falt_neto)} pzs</div></span> : '-'}</td>
           <td>{so > 0.5 ? <span className="inv-sob">{dinero(so)}<div className="sub-pag" style={{ margin: 0 }}>{nf(s.sobr_real ?? s.sobr_neto)} pzs</div></span> : '-'}</td>
           <td>{pa > 0.5 ? <>{dinero(pa)}<div className="sub-pag" style={{ margin: 0 }}>{nf(s.por_acomodar)} pzs</div></> : '-'}</td>
-          <td><span className={'chip ' + QUE[tipo][2]} title={QUE[tipo][1]}>{QUE[tipo][0]}</span></td></tr>)}</tbody></table></div>
+          <td>{tipo === 'faltante' ? <button type="button" className={'chip ' + QUE[tipo][2]} style={{ cursor: 'pointer', minHeight: 36 }} title={QUE[tipo][1]} onClick={() => irA('gestion', 'soc')}>{QUE[tipo][0]} &rsaquo;</button> : <span className={'chip ' + QUE[tipo][2]} title={QUE[tipo][1]}>{QUE[tipo][0]}</span>}</td></tr>)}</tbody></table></div>
       {filas.length > 20 && <button className="btn-sec" onClick={() => setTodos(!todos)}>{todos ? 'Ver solo los 20 mayores' : `Ver los ${nf(filas.length)}`}</button>}
     </div>
   )
