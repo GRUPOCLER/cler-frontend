@@ -291,21 +291,48 @@ function Analisis({ id, mov, toast }) {
   )
 }
 
+// ---------- Carga del maestro de clasificacion (division y grupo) ----------
+function CargarClasificacion({ onClose, onListo }) {
+  const [est, setEst] = useState(null)
+  const [sub, setSub] = useState(false)
+  const [msg, setMsg] = useState(null)
+  useEffect(() => { inv.get('/clasificacion').then(setEst).catch(() => {}) }, [])
+  const subir = async (f) => {
+    if (!f) return
+    setSub(true); setMsg(null)
+    try { const r = await inv.archivo('/clasificacion/importar', f); setEst(r); setMsg({ ok: true, t: `Listo: ${nf(r.productos)} productos cargados.` }); onListo && onListo() }
+    catch (e) { setMsg({ ok: false, t: e.message }) } finally { setSub(false) }
+  }
+  return (
+    <Modal titulo="Clasificación de productos" sub={est ? `${nf(est.productos)} productos · ${nf(est.productos - est.sin_clasificar)} con división` : ''} onClose={onClose}
+      footer={<button className="btn-sec" onClick={onClose}>Cerrar</button>}>
+      <p className="an-nota" style={{ marginTop: 0 }}>Sube el Excel de categorías (DF CATEGORIAS) con las columnas CODIGO, DIVISION y GRUPO; TIPO, MARCA y DESCRIPCION son opcionales. La <b>división</b> es el nivel principal y el <b>grupo</b> va debajo. «NO APLICA» cuenta como sin clasificar. Volver a subirlo actualiza lo que ya existe y agrega lo nuevo.</p>
+      <input type="file" accept=".xlsx" className="inp" disabled={sub} onChange={e => subir(e.target.files[0])} aria-label="Archivo de clasificación" />
+      {sub && <div className="cargando">Importando, puede tardar un minuto con más de 50,000 productos...</div>}
+      {msg && <div className={msg.ok ? 'inv-pos' : 'inv-neg'} role="status" style={{ marginTop: 8 }}>{msg.t}</div>}
+      {est && est.divisiones.length > 0 && <div className="lista-scroll" style={{ marginTop: 10 }}><table className="tabla"><thead><tr><th>División</th><th>Productos</th></tr></thead>
+        <tbody>{est.divisiones.map(d => <tr key={d.nombre} style={{ cursor: 'default' }}><td>{d.nombre}</td><td>{nf(d.productos)}</td></tr>)}<tr style={{ cursor: 'default' }}><td>Sin clasificar</td><td>{nf(est.sin_clasificar)}</td></tr></tbody></table></div>}
+    </Modal>
+  )
+}
+
 // ---------- Por division y grupo (familias de producto; sirve para compensar por familia) ----------
 function Familias({ r, id }) {
   const cl = r.clasificacion
   const [por, setPor] = useState('division')
   const [abierto, setAbierto] = useState(null)
+  const [cargar, setCargar] = useState(false)
   if (!cl) return null
   const filas = por === 'division' ? cl.por_division : cl.por_grupo
-  if (!cl.disponible) return <div className="panel"><div className="panel-titulo">Diferencias por división y grupo</div><div className="sub-pag">Ningún producto está en el maestro de categorías. Cárgalo en Control de OV (archivo CATEGORIAS) para ver esta vista.</div></div>
+  if (!cl.disponible) return <div className="panel"><div className="panel-titulo">Diferencias por división y grupo</div><div className="sub-pag">Ningún producto de este conteo tiene división asignada. Carga la clasificación de productos para ver esta vista.</div><button className="btn-pri" onClick={() => setCargar(true)}>Cargar clasificación</button>{cargar && <CargarClasificacion onClose={() => setCargar(false)} />}</div>
   const campo = por === 'division' ? 'division' : 'grupo'
   return (
     <div className="panel">
       <div className="inv-fila" style={{ justifyContent: 'space-between' }}><div className="panel-titulo" style={{ margin: 0 }}>Diferencias por {por === 'division' ? 'división' : 'grupo'} de producto</div>
         <div className="inv-fila inv-no-print"><select className="inp" value={por} onChange={e => { setPor(e.target.value); setAbierto(null) }}><option value="division">Por división</option><option value="grupo">Por grupo</option></select>
-          <button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/final/csv?seccion=${por}`)}>CSV</button></div></div>
-      <div className="sub-pag">{cl.cobertura.clasificados} de {cl.cobertura.total} productos tienen clasificación. «Compensado» es lo que un faltante de la familia cubre con un sobrante de la misma familia.</div>
+          <button className="btn-sec" onClick={() => inv.csv(`/conteos/${id}/final/csv?seccion=${por}`)}>CSV</button><button className="btn-sec" onClick={() => setCargar(true)}>Cargar clasificación</button></div></div>
+      {cargar && <CargarClasificacion onClose={() => setCargar(false)} />}
+      <div className="sub-pag">{cl.cobertura.clasificados} de {cl.cobertura.total} productos tienen división; el resto aparece como «Sin clasificar». «Compensado» es lo que un faltante de la familia cubre con un sobrante de la misma familia.</div>
       <div className="lista-scroll"><table className="tabla"><thead><tr><th>{por === 'division' ? 'División' : 'Grupo'}</th><th>Prod.</th><th>Con dif.</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Faltante</th><th>Sobrante</th><th>Compensado</th><th>Falt. neto</th><th>Sobr. neto</th></tr></thead>
         <tbody>{filas.map(g => <>
           <tr key={g.nombre} style={{ cursor: 'pointer' }} onClick={() => setAbierto(abierto === g.nombre ? null : g.nombre)}><td><b>{g.nombre}</b>{g.division && <div className="sub-pag" style={{ margin: 0 }}>{g.division}</div>}</td><td>{g.productos}</td><td>{g.con_diferencia}</td><td>{dinero(g.sistema)}</td><td>{dinero(g.contado)}</td>
