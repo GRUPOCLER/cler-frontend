@@ -350,6 +350,7 @@ function Asignar({ id, toast, onCambio }) {
   const [us, setUs] = useState([])
   const [sel, setSel] = useState({})
   const [quien, setQuien] = useState('')
+  const [div, setDiv] = useState('')
   const cargar = useCallback(() => inv.get(`/conteos/${id}/grupos`).then(setGrupos).catch(e => toast(e.message, 'error')), [id, toast])
   useEffect(() => { cargar(); inv.get('/usuarios').then(setUs).catch(() => {}) }, [cargar])
   const asignar = async () => {
@@ -358,19 +359,22 @@ function Asignar({ id, toast, onCambio }) {
     catch (e) { toast(e.message, 'error') }
   }
   if (!grupos) return <div className="cargando">Cargando...</div>
-  const todos = grupos.length > 0 && grupos.every(g => sel[g.grupo])
+  const nombresDiv = [...new Set(grupos.flatMap(g => (g.divisiones || []).map(d => d.nombre)))].sort()
+  const vis = div ? grupos.filter(g => (g.divisiones || []).some(d => d.nombre === div)) : grupos
+  const todos = vis.length > 0 && vis.every(g => sel[g.grupo])
   return (
     <div className="panel">
       <div className="panel-titulo">Asignar por rack</div>
       <div className="inv-fila">
         <select className="inp" value={quien} onChange={e => setQuien(e.target.value)}><option value="">Sin asignar</option>{us.map(u => <option key={u.usuario} value={u.usuario}>{u.nombre} ({u.rol})</option>)}</select>
         <button className="btn-principal" disabled={!Object.values(sel).some(Boolean)} onClick={asignar}>Aplicar a los seleccionados</button>
+        {nombresDiv.length > 0 && <label className="inv-chk">Ver racks con <select className="inp" value={div} onChange={e => setDiv(e.target.value)} aria-label="Filtrar por división"><option value="">Todas las divisiones</option>{nombresDiv.map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
       </div>
-      <div className="lista-scroll"><table className="tabla"><thead><tr><th style={{ width: 40 }}><input type="checkbox" aria-label="Seleccionar todos" checked={todos} onChange={e => setSel(Object.fromEntries(grupos.map(g => [g.grupo, e.target.checked])))} /></th><th>Grupo</th><th>Ubicaciones</th><th>Contadas</th><th>Asignado a</th></tr></thead>
-        <tbody>{grupos.map(g => (
+      <div className="lista-scroll"><table className="tabla"><thead><tr><th style={{ width: 40 }}><input type="checkbox" aria-label="Seleccionar todos" checked={todos} onChange={e => setSel(s => ({ ...s, ...Object.fromEntries(vis.map(g => [g.grupo, e.target.checked])) }))} /></th><th>Grupo</th><th>Divisiones de sus productos</th><th>Ubicaciones</th><th>Contadas</th><th>Asignado a</th></tr></thead>
+        <tbody>{vis.map(g => (
           <tr key={g.grupo} style={{ cursor: 'default' }}>
             <td><input type="checkbox" aria-label={'Seleccionar ' + g.grupo} checked={!!sel[g.grupo]} onChange={e => setSel(s => ({ ...s, [g.grupo]: e.target.checked }))} /></td>
-            <td><b>{g.grupo}</b></td><td>{g.total}</td><td>{g.contadas}</td><td>{g.asignado_a || '-'}</td></tr>))}</tbody></table></div>
+            <td><b>{g.grupo}</b></td><td>{(g.divisiones || []).slice(0, 3).map(d => d.nombre + ' (' + d.productos + ')').join(' · ')}{(g.divisiones || []).length > 3 ? ` · +${g.divisiones.length - 3} más` : ''}</td><td>{g.total}</td><td>{g.contadas}</td><td>{g.asignado_a || '-'}</td></tr>))}</tbody></table></div>
     </div>
   )
 }

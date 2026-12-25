@@ -72,7 +72,7 @@ function Duenos({ d, quien }) {
         {par.filas.length > 0 && <> y se concentra en pocos productos: {par.k} explican la mayor parte del valor</>}. Aquí está dónde falló, por qué pasó y qué hay que corregir, con responsables para dar seguimiento.</div>
       <div className="inf-kpis">
         <Kpi t={real ? 'Valor sistema (real)' : 'Valor sistema'} v={dinero(val.valor_sistema)} /><Kpi t={real ? 'Valor contado (real)' : 'Valor contado'} v={dinero(val.valor_contado)} />
-        <Kpi t={real ? 'Diferencia real' : 'Diferencia'} v={dinero(val.diferencia)} c={val.diferencia < 0 ? '#b3261e' : '#1b7a3d'} /><Kpi t="Exactitud por pieza" v={pct(ex.exactitud_pieza_pct)} />
+        <Kpi t={real ? 'Diferencia real' : 'Diferencia'} v={dinero(val.diferencia)} c={val.diferencia < 0 ? '#b3261e' : '#8a5a00'} /><Kpi t="Exactitud por pieza" v={pct(ex.exactitud_pieza_pct)} />
       </div>
 
       <Sec n={1} t="Dónde falló">
@@ -93,8 +93,8 @@ function Duenos({ d, quien }) {
         {par.filas.length === 0 ? <p className="sub-pag">No hay productos con diferencia.</p> : <>
           <p>{par.k} producto(s) explican cerca del 80% del valor con diferencia {real ? 'real' : ''}. Concentrar ahí la revisión da el mayor efecto con el menor esfuerzo.</p>
           <table className="inf-tabla"><thead><tr><th>Producto</th><th>Dif. (pzs)</th><th>Valor</th><th>% acum.</th><th /></tr></thead>
-            <tbody>{par.filas.map((x, i) => <tr key={i}><td><b>{x.producto}</b><div className="inf-desc">{x.descripcion}</div></td><td>{nf(x.unidades)}</td><td style={{ color: x.valor < 0 ? '#b3261e' : '#1b7a3d' }}>{dinero(x.valor)}</td><td>{x.acum.toFixed(0)}%</td>
-              <td style={{ width: 120 }}><div className="inf-barra"><i style={{ width: Math.max(2, x.acum) + '%', background: x.valor < 0 ? '#b3261e' : '#1b7a3d' }} /></div></td></tr>)}</tbody></table></>}
+            <tbody>{par.filas.map((x, i) => <tr key={i}><td><b>{x.producto}</b><div className="inf-desc">{x.descripcion}</div></td><td>{nf(x.unidades)}</td><td style={{ color: x.valor < 0 ? '#b3261e' : '#8a5a00' }}>{dinero(x.valor)}</td><td>{x.acum.toFixed(0)}%</td>
+              <td style={{ width: 120 }}><div className="inf-barra"><i style={{ width: Math.max(2, x.acum) + '%', background: x.valor < 0 ? '#b3261e' : '#8a5a00' }} /></div></td></tr>)}</tbody></table></>}
       </Sec>
 
       <Sec n={4} t="Cómo se contó">
@@ -133,7 +133,7 @@ function Direccion({ d, quien }) {
         {real && <> Faltan {dinero(val.faltante)} ({nf(val.faltante_u)} pzs) y sobran {dinero(val.sobrante)} ({nf(val.sobrante_u)} pzs), producto por producto, ya con todos los ajustes aplicados.</>}</div>
       <div className="inf-kpis">
         <Kpi t={real ? 'Valor sistema (real)' : 'Valor sistema'} v={dinero(val.valor_sistema)} /><Kpi t={real ? 'Valor contado (real)' : 'Valor contado'} v={dinero(val.valor_contado)} />
-        <Kpi t={real ? 'Diferencia real' : 'Diferencia'} v={dinero(val.diferencia)} c={sobra ? '#1b7a3d' : '#b3261e'} />
+        <Kpi t={real ? 'Diferencia real' : 'Diferencia'} v={dinero(val.diferencia)} c={sobra ? '#8a5a00' : '#b3261e'} />
         <Kpi t="Productos que cuadran" v={val.productos.total ? `${val.productos.cuadran} de ${val.productos.total}` : '—'} />
       </div>
 
@@ -147,9 +147,13 @@ function Direccion({ d, quien }) {
       </Sec>
 
       <Sec n={3} t="Dónde se concentra">
+        {r.clasificacion && r.clasificacion.disponible && r.clasificacion.por_division.length > 0 && <>
+          <p>Por división de producto ({r.clasificacion.cobertura.clasificados} de {r.clasificacion.cobertura.total} productos clasificados):</p>
+          <table className="inf-tabla"><thead><tr><th>División</th><th>Faltante</th><th>Sobrante</th><th>Compensado en la familia</th></tr></thead>
+            <tbody>{r.clasificacion.por_division.slice(0, 8).map(g => <tr key={g.nombre}><td><b>{g.nombre}</b></td><td>{dinero(g.faltante)}</td><td>{dinero(g.sobrante)}</td><td>{dinero(g.compensado)}</td></tr>)}</tbody></table></>}
         {top.length === 0 ? <p className="sub-pag">No hay productos con diferencia.</p> : <>
-          <p>{val.productos.con_dif} de {val.productos.total} productos siguen con diferencia. Rojo: falta. Verde: sobra.</p>
-          <table className="inf-tabla">{<tbody>{top.map((x, i) => <tr key={i}><td style={{ width: 130 }}><b>{x.producto}</b></td><td><div className="inf-barra inf-barra-g"><i style={{ width: Math.max(2, Math.abs(x.valor) * 100 / maxV) + '%', background: x.valor < 0 ? '#b3261e' : '#1b7a3d' }} /></div></td><td style={{ width: 120, textAlign: 'right', color: x.valor < 0 ? '#b3261e' : '#1b7a3d' }}>{dinero(x.valor)}</td></tr>)}</tbody>}</table></>}
+          <p>{val.productos.con_dif} de {val.productos.total} productos siguen con diferencia. Rojo: falta. Ámbar: sobra.</p>
+          <table className="inf-tabla">{<tbody>{top.map((x, i) => <tr key={i}><td style={{ width: 130 }}><b>{x.producto}</b></td><td><div className="inf-barra inf-barra-g"><i style={{ width: Math.max(2, Math.abs(x.valor) * 100 / maxV) + '%', background: x.valor < 0 ? '#b3261e' : '#8a5a00' }} /></div></td><td style={{ width: 120, textAlign: 'right', color: x.valor < 0 ? '#b3261e' : '#8a5a00' }}>{dinero(x.valor)}</td></tr>)}</tbody>}</table></>}
       </Sec>
 
       <Sec n={4} t="Qué se le pide a la Dirección">

@@ -529,6 +529,10 @@ function Desempeno({ id, toast }) {
         <Kpi t="Exactitud vs valor final" v={r.exactitud_equipo_pct === null ? '-' : r.exactitud_equipo_pct + '%'} n={`${r.capturas_contrastadas} capturas contrastadas`} />
         <Kpi t="Pidieron reconteo" v={r.reconteo_pct + '%'} n={`${r.ubicaciones_con_reconteo} ubicaciones`} />
       </div>
+      {d.por_division && d.por_division.length > 0 && <div className="panel"><div className="panel-titulo">Dónde se concentran las diferencias</div>
+        <div className="sub-pag">Renglones contados que no coinciden con el sistema, por división del producto.</div>
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>División</th><th>Renglones contados</th><th>Con diferencia</th><th>% con diferencia</th></tr></thead>
+          <tbody>{d.por_division.map(x => <tr key={x.nombre} style={{ cursor: 'default' }}><td><b>{x.nombre}</b></td><td>{nf(x.lineas)}</td><td>{nf(x.con_diferencia)}</td><td><span className="cnt-barra"><span style={{ width: Math.min(100, x.pct) + '%' }} /></span> {x.pct}%</td></tr>)}</tbody></table></div></div>}
       <div className="panel">
         <div className="panel-titulo">Por persona</div>
         {d.personas.length === 0 ? <div className="sub-pag">Aun no hay capturas.</div> : (

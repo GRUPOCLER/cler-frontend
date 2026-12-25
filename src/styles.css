@@ -1404,3 +1404,5 @@ line.an-grid{stroke:var(--border);stroke-width:1;}
 .ayuda-b:hover,.ayuda-b[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);}
 .ayuda-b:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
 .ayuda-t{display:block;margin-top:4px;font-size:12px;font-weight:400;color:var(--ink-2);background:var(--surface-sunken);border-radius:var(--radius-sm);padding:6px 8px;max-width:320px;text-transform:none;letter-spacing:0;white-space:normal;}
+.cnt-barra{display:inline-block;width:80px;height:8px;background:var(--surface-sunken);border-radius:var(--radius-pill);overflow:hidden;vertical-align:middle;margin-right:6px;}
+.cnt-barra span{display:block;height:100%;background:var(--warning,#8a5a00);}
