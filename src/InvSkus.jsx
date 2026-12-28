@@ -3,10 +3,33 @@ import { useEffect, useMemo, useState } from 'react'
 import * as api from './api'
 import { nf } from './util'
 import { dinero } from './InvUI'
+import { Modal } from './ControlOV'
 
 const inv = api.inv
 const ESTADO = { compensa: ['Se compensa entre sociedades', 'chip-in'], parcial: ['Compensa en parte', 'chip-warn'], falta: ['Falta', 'chip-mal'], sobra: ['Sobra', 'chip-warn'] }
 const POR_PAG = 100
+
+function SistemaAlCierre({ id, toast, onListo }) {
+  const [r, setR] = useState(null), [oc, setOc] = useState(false), [abre, setAbre] = useState(false)
+  const mira = async () => { setOc(true); try { setR(await inv.post(`/conteos/${id}/esperado-con-movimientos`, { aplicar: false })); setAbre(true) } catch (e) { toast(e.message, 'error') } setOc(false) }
+  const aplica = async () => { setOc(true); try { const x = await inv.post(`/conteos/${id}/esperado-con-movimientos`, { aplicar: true }); toast(`Sistema actualizado en ${x.resumen.cambian} renglones`, 'ok'); setAbre(false); onListo() } catch (e) { toast(e.message, 'error') } setOc(false) }
+  const t = r && r.resumen
+  return (
+    <>
+      <div className="sub-pag"><b>Sistema al cierre.</b> El sistema se congeló al crear el conteo. Este paso lo lleva al cierre sumando los movimientos de Odoo del periodo (Odoo solo se lee).{' '}
+        <button className="btn-sec" disabled={oc} onClick={mira}>{oc ? 'Calculando...' : 'Ver qué cambia'}</button></div>
+      {abre && r && (
+        <Modal titulo="Sistema al cierre del conteo" sub="Sistema inicial + movimientos de Odoo hasta el cierre. A los renglones sin sistema se les reconstruye el inicial con la existencia de la última sincronización." onClose={() => setAbre(false)}>
+          <div className="inv-form">
+            <div className="inv-aviso"><b>{nf(t.cambian)}</b> de {nf(t.revisados)} renglones cambian. Diferencia absoluta: de <b>{dinero(t.valor_antes)}</b> a <b>{dinero(t.valor_despues)}</b>. {nf(t.falsos_sobrantes_quitados)} traían sistema 0 y ahora sí tienen.{t.importados_omitidos > 0 && <> Los {nf(t.importados_omitidos)} conteos importados no se tocan.</>}</div>
+            {r.lineas.length > 0 && <div style={{ maxHeight: 280, overflow: 'auto' }}><table className="tabla"><thead><tr><th>SKU</th><th>Ubicación</th><th>Sistema antes</th><th>Sistema al cierre</th><th>Contado</th><th>Dif. antes</th><th>Dif. después</th></tr></thead>
+              <tbody>{r.lineas.slice(0, 50).map((l, i) => <tr key={i}><td>{l.producto}</td><td>{l.codigo}</td><td>{nf(l.sistema_antes)}</td><td>{nf(l.sistema_despues)}</td><td>{nf(l.contado)}</td><td>{nf(l.diferencia_antes)}</td><td>{nf(l.diferencia_despues)}</td></tr>)}</tbody></table></div>}
+            <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={() => setAbre(false)}>Cancelar</button><button className="btn-principal" disabled={oc || t.cambian === 0} onClick={aplica}>{oc ? 'Aplicando...' : 'Actualizar el sistema'}</button></div>
+          </div>
+        </Modal>)}
+    </>
+  )
+}
 
 export default function SkusSociedad({ id, toast }) {
   const [d, setD] = useState(null)
@@ -15,7 +38,8 @@ export default function SkusSociedad({ id, toast }) {
   const [soc, setSoc] = useState('')
   const [n, setN] = useState(POR_PAG)
   const [bajando, setBajando] = useState(false)
-  useEffect(() => { inv.get(`/conteos/${id}/sociedades/skus`).then(setD).catch(e => toast(e.message, 'error')) }, [id, toast])
+  const [rec, setRec] = useState(0)
+  useEffect(() => { inv.get(`/conteos/${id}/sociedades/skus`).then(setD).catch(e => toast(e.message, 'error')) }, [id, toast, rec])
   const filas = useMemo(() => {
     if (!d) return []
     const t = q.trim().toLowerCase()
@@ -30,6 +54,7 @@ export default function SkusSociedad({ id, toast }) {
       <div className="panel-titulo">SKUs con diferencia, por sociedad</div>
       <div className="sub-pag">Cada renglón muestra <b>contado / sistema</b> de cada sociedad ({d.base} es lo que viene de Odoo) y el total. Si el total cuadra o la diferencia se reparte entre sociedades, el SKU se puede compensar. Úsalo para que el equipo valide en piso.</div>
       {(d.avisos || []).map((a, i) => <div key={i} className="ov-aviso ov-aviso--warn">{a}</div>)}
+      {api.esJefeEn('inventario') && <SistemaAlCierre id={id} toast={toast} onListo={() => { setD(null); setRec(x => x + 1) }} />}
       {d.cobertura && <div className="sub-pag"><b>Qué incluye:</b> {nf(d.cobertura.skus)} SKUs de {nf(d.cobertura.ubicaciones_contadas)} de {nf(d.cobertura.ubicaciones)} ubicaciones contadas, más lo que Odoo tiene en Exis (sin ubicación), que se suma al sistema de {d.base}.{d.cobertura.ubicaciones_sin_contar > 0 && <> <b className="inv-neg">No incluye las {nf(d.cobertura.ubicaciones_sin_contar)} ubicaciones sin contar.</b></>}{d.cobertura.skus_solo_en_exis > 0 && <> {nf(d.cobertura.skus_solo_en_exis)} SKUs están solo en Exis de Odoo y no se encontraron en lo contado.</>} Aquí se listan solo los SKUs con diferencia.</div>}
       <div className="inv-fila" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
         <b>{nf(d.con_diferencia)}</b> SKUs con diferencia · <b>{nf(d.compensan)}</b> se compensan entre sociedades · <b>{nf(d.parciales)}</b> se compensan en parte
