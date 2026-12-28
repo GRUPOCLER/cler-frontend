@@ -62,6 +62,14 @@ export default function Sociedades({ id, ids, toast }) {
       {d.aviso && <div className="ov-aviso ov-aviso--warn">{d.aviso}</div>}
       {(d.avisos || []).map((a, i) => <div key={i} className="ov-aviso ov-aviso--warn">{a}</div>)}
 
+      {(d.origenes || []).length > 0 && <div className="panel"><div className="panel-titulo">Sociedad de cada conteo importado</div>
+        <div className="sub-pag">Lo que no tiene sociedad queda como «Pendiente por aclarar». Elige la de cada archivo importado: aplica a todos sus productos.</div>
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Conteo importado</th><th>Renglones</th><th>Sociedad</th></tr></thead>
+          <tbody>{d.origenes.map(o => <tr key={o.id} style={{ cursor: 'default' }}><td><b>{o.nombre}</b><div className="sub-pag" style={{ margin: 0 }}>{o.id}</div></td><td>{nf(o.renglones)}</td>
+            <td><select className="inp" style={{ minHeight: 36 }} aria-label={'Sociedad de ' + o.nombre} value={o.sociedad} disabled={ocupado} onChange={e => act(() => inv.post(`/conteos/${o.id}/sociedad`, { sociedad: e.target.value }), 'Sociedad guardada')}>
+              <option value="">Sin sociedad (pendiente por aclarar)</option>{d.unidades.map(u => <option key={u} value={u}>{u}</option>)}</select></td></tr>)}</tbody></table></div>
+      </div>}
+
       <div className="panel"><div className="panel-titulo">Resumen por sociedad (a costo)</div>
         <div className="sub-pag">Variación = absoluto / total del inventario; confiabilidad = 1 − variación. «Ajustado» descuenta los traspasos entre sociedades ya registrados.</div>
         <div className="lista-scroll"><table className="tabla"><thead><tr><th>Sociedad</th><th>Productos</th><th>Total inventario</th><th>Faltantes</th><th>Sobrantes</th><th>Absoluto</th><th>Variación</th><th>Confiabilidad</th><th>Traspasos ent. / sal.</th><th>Absoluto ajustado</th><th>Confiab. ajustada</th></tr></thead>
