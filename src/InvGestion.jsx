@@ -9,12 +9,13 @@ import Sankey from './InvSankey'
 import { PorAcomodar } from './InvConsolidado'
 import Informes from './InvInformes'
 import Sociedades from './InvSociedades'
+import SkusSociedad from './InvSkus'
 
 const inv = api.inv
-const SEC = [['reporte', 'Resumen'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['soc', 'Sociedades'], ['final', 'Reporte final'], ['informes', 'Informes (PDF)'], ['comparar', 'Comparar con otro conteo'], ['desemp', 'Desempeño del equipo'], ['historial', 'Historial'], ['respaldos', 'Respaldos y cortes']]
+const SEC = [['reporte', 'Resumen'], ['skus', 'SKUs con diferencia'], ['reconteo', 'Reconteo'], ['capturas', 'Revisar capturas'], ['mov', 'Movimientos de Odoo'], ['comp', 'Comprometido'], ['sku', 'Reconteo externo'], ['soc', 'Sociedades'], ['final', 'Reporte final'], ['informes', 'Informes (PDF)'], ['comparar', 'Comparar con otro conteo'], ['desemp', 'Desempeño del equipo'], ['historial', 'Historial'], ['respaldos', 'Respaldos y cortes']]
 // Etapas del trabajo: cada una agrupa las secciones que se usan en ese momento
 const ETAPAS = [
-  ['revisar', 'Revisar', 'Qué se contó y dónde hay diferencias', ['reporte', 'reconteo', 'capturas', 'mov']],
+  ['revisar', 'Revisar', 'Qué se contó y dónde hay diferencias', ['reporte', 'skus', 'reconteo', 'capturas', 'mov']],
   ['ajustar', 'Ajustar', 'Descontar lo comprometido y compensar entre sociedades', ['comp', 'sku', 'soc']],
   ['dictaminar', 'Dictaminar', 'Cifras finales para firmar y entregar', ['final', 'informes']],
   ['archivo', 'Control y archivo', 'Comparar, medir al equipo y guardar respaldos', ['comparar', 'desemp', 'historial', 'respaldos']],
@@ -697,6 +698,7 @@ export default function Gestion({ id, conteo, toast, onCambio }) {
       {s === 'sku' && <RecoSku id={id} toast={toast} />}
       {s === 'final' && <Final id={id} conteo={conteo} toast={toast} />}
       {s === 'informes' && <Informes id={id} toast={toast} quien={quienEs()} />}
+      {s === 'skus' && <SkusSociedad id={id} toast={toast} />}
       {s === 'soc' && <Sociedades id={id} toast={toast} />}
       {s === 'comparar' && <Comparar id={id} toast={toast} />}
       {s === 'desemp' && <Desempeno id={id} toast={toast} />}
