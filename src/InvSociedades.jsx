@@ -9,6 +9,30 @@ import { fh, dinero, Ayuda } from './InvUI'
 const inv = api.inv
 const pct = (x) => (x === null || x === undefined ? '-' : (x * 100).toFixed(1) + '%')
 
+function CargarCostos({ toast, onClose, onListo }) {
+  const [arch, setArch] = useState(null), [hojas, setHojas] = useState(null), [hoja, setHoja] = useState(''), [err, setErr] = useState(''), [oc, setOc] = useState(false)
+  const elige = async (e) => {
+    const a = e.target.files && e.target.files[0]; setArch(a || null); setHojas(null); setHoja(''); setErr('')
+    if (!a) return
+    setOc(true)
+    try { const r = await inv.archivo('/conteos-externos/hojas', a); setHojas(r.hojas); if (r.hojas.length === 1) setHoja(r.hojas[0].hoja); if (!r.hojas.length) setErr('No encontré hojas con encabezados de conteo.') } catch (x) { setErr(x.message) } finally { setOc(false) }
+  }
+  const sube = async () => {
+    setOc(true); setErr('')
+    try { const r = await inv.archivo('/conteos-externos/costos', arch, { hoja }); toast(`Costos cargados: ${r.costos_nuevos} nuevos (Odoo manda donde ya había costo)`, 'ok'); onListo() } catch (x) { setErr(x.message); setOc(false) }
+  }
+  return (
+    <Modal titulo="Cargar costos desde un Excel" sub="Toma la columna de costo de una hoja de conteo (por ejemplo la de otra sociedad) y la guarda solo para los productos que Odoo no tiene costeados." onClose={onClose}>
+      <div className="inv-form">
+        <label>Archivo de Excel (.xlsx)<input className="inp" type="file" accept=".xlsx" onChange={elige} /></label>
+        {hojas && hojas.length > 0 && <label>Hoja<select className="inp" value={hoja} onChange={e => setHoja(e.target.value)}><option value="">Elige la hoja</option>{hojas.map(h => <option key={h.hoja} value={h.hoja}>{h.hoja}</option>)}</select></label>}
+        {err && <div className="inv-aviso" style={{ color: '#b91c1c' }}>{err}</div>}
+        <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={onClose}>Cancelar</button><button className="btn-principal" disabled={oc || !arch || !hoja} onClick={sube}>{oc ? 'Leyendo...' : 'Cargar costos'}</button></div>
+      </div>
+    </Modal>
+  )
+}
+
 export default function Sociedades({ id, ids, toast }) {
   const lista = ids && ids.length > 1 ? ids : null
   const raiz = lista ? lista[0] : id
@@ -20,6 +44,7 @@ export default function Sociedades({ id, ids, toast }) {
   const [marca, setMarca] = useState({ sociedad: '', productos: '', texto: '' })
   const [tr, setTr] = useState({ sociedad: '', tipo: 'entrada', producto: '', cantidad: '', folio: '', nota: '' })
   const [ocupado, setOcupado] = useState(false)
+  const [costos, setCostos] = useState(false)
   const cargar = useCallback(() => inv.get(lista ? `/consolidado/sociedades?ids=${encodeURIComponent(lista.join(','))}` : `/conteos/${raiz}/sociedades`).then(setD).catch(e => toast(e.message, 'error')), [lista?.join(','), raiz, toast]) // eslint-disable-line
   useEffect(() => { cargar() }, [cargar])
   if (!d) return <div className="cargando">Calculando por sociedad...</div>
@@ -41,7 +66,7 @@ export default function Sociedades({ id, ids, toast }) {
         <div className="sub-pag">Variación = absoluto / total del inventario; confiabilidad = 1 − variación. «Ajustado» descuenta los traspasos entre sociedades ya registrados.</div>
         <div className="lista-scroll"><table className="tabla"><thead><tr><th>Sociedad</th><th>Productos</th><th>Total inventario</th><th>Faltantes</th><th>Sobrantes</th><th>Absoluto</th><th>Variación</th><th>Confiabilidad</th><th>Traspasos ent. / sal.</th><th>Absoluto ajustado</th><th>Confiab. ajustada</th></tr></thead>
           <tbody>{d.sociedades.map(x => <tr key={x.sociedad} style={{ cursor: 'pointer' }} onClick={() => setAbierta(abierta === x.sociedad ? '' : x.sociedad)}>
-            <td><b>{x.sociedad}</b>{x.es_base && <span className="chip" style={{ marginLeft: 6 }}>base</span>}{x.sin_costo.length > 0 && <div className="sub-pag" style={{ margin: 0, color: '#b45309' }}>{x.sin_costo.length} productos sin costo</div>}</td>
+            <td><b>{x.sociedad}</b>{x.es_base && <span className="chip" style={{ marginLeft: 6 }}>base</span>}{x.sociedad === 'Pendiente por aclarar' && <span className="chip chip-warn" style={{ marginLeft: 6 }}>sin sociedad</span>}{x.sin_costo.length > 0 && <div className="sub-pag" style={{ margin: 0, color: '#b45309' }}>{x.sin_costo.length} productos sin costo</div>}</td>
             <td>{nf(x.skus)}</td><td>{dinero(x.total_inventario)}</td><td>{dinero(x.faltantes)}</td><td>{dinero(x.sobrantes)}</td><td>{dinero(x.absoluto)}</td><td>{pct(x.variacion)}</td><td>{pct(x.confiabilidad)}</td>
             <td>{dinero(x.traspaso_entrada)} / {dinero(x.traspaso_salida)}</td><td>{dinero(x.absoluto_ajustado)}</td><td>{pct(x.confiabilidad_ajustada)}</td></tr>)}</tbody></table></div>
         <div className="sub-pag">Toca una sociedad para ver su compensación (sobrantes y faltantes) y los productos no encontrados en el sistema.</div>
@@ -88,8 +113,14 @@ export default function Sociedades({ id, ids, toast }) {
         </div>
       </div>
 
+      <div className="panel"><div className="panel-titulo">Costos de las hojas importadas</div>
+        <div className="sub-pag">Los productos sin costo en Odoo no suman a la diferencia. Si la hoja de la otra sociedad trae el costo, cárgalo aquí (Odoo manda donde ya hay costo).</div>
+        <button className="btn-sec" onClick={() => setCostos(true)}>Cargar costos desde un Excel</button>
+        {costos && <CargarCostos toast={toast} onClose={() => setCostos(false)} onListo={() => { setCostos(false); cargar() }} />}
+      </div>
+
       <div className="panel"><div className="panel-titulo">Marcar la sociedad de los productos</div>
-        <div className="sub-pag">Se guarda en «Otras unidades de negocio» y vale para todos los conteos. Lo que no está marcado cuenta como {d.base}{!lista ? ', o como la sociedad de este conteo si le pones una' : ''}.</div>
+        <div className="sub-pag">Se guarda en «Otras unidades de negocio» y vale para todos los conteos. Lo que viene de Odoo cuenta como {d.base}; lo importado trae su sociedad y, si no la trae, queda como «Pendiente por aclarar» hasta que la marques aquí o se la pongas al conteo.</div>
         <div className="inv-fila" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 280 }}><b>Una sociedad para varias claves</b>
             <select className="inp" aria-label="Sociedad a marcar" value={marca.sociedad} onChange={e => setMarca({ ...marca, sociedad: e.target.value })}><option value="">Elige la sociedad</option>{d.unidades.map(o => <option key={o} value={o}>{o}</option>)}</select>

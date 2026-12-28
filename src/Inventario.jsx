@@ -310,7 +310,7 @@ function ModalExterno({ toast, onClose, onCreado }) {
     setOcupado('c'); setErr('')
     try {
       const r = modo === 'archivo' ? await inv.archivo('/conteos-externos/archivo', arch, { hoja, nombre: f.nombre, sociedad: f.sociedad }) : await inv.post('/conteos-externos', f)
-      toast(`Conteo externo creado: ${r.renglones} renglones en ${r.ubicaciones} ubicaciones`, 'ok'); onCreado(r.id)
+      toast(`Conteo externo creado: ${r.renglones} renglones en ${r.ubicaciones} ubicaciones` + (r.costos_del_archivo ? `. Se tomaron ${r.costos_del_archivo} costos del archivo (solo donde Odoo no tenía)` : ''), 'ok'); onCreado(r.id)
     } catch (x) { setErr(x.message); setOcupado('') }
   }
   const listo = f.nombre.trim() && (modo === 'archivo' ? arch && hoja : f.texto.trim())
@@ -319,12 +319,12 @@ function ModalExterno({ toast, onClose, onCreado }) {
       <div className="inv-form">
         <div className="seg-ctl" role="tablist"><button role="tab" aria-selected={modo === 'archivo'} className={'seg-btn' + (modo === 'archivo' ? ' on' : '')} onClick={() => setModo('archivo')}>Subir Excel</button><button role="tab" aria-selected={modo === 'texto'} className={'seg-btn' + (modo === 'texto' ? ' on' : '')} onClick={() => setModo('texto')}>Pegar tabla</button></div>
         <label>Nombre<input className="inp" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} placeholder="Ej. TDK Machinery - dic 2026" /></label>
-        <label>Sociedad dueña de esta mercancía<select className="inp" value={f.sociedad} onChange={e => setF({ ...f, sociedad: e.target.value })}><option value="">ECOR (base)</option>{['Raiker', 'Korei', 'TDK Machinery', 'Hyundai Energy', 'Hyundai Potencia', 'Surtidora del Pastelero', 'Reliant', 'Hotel Fragata', 'Otra'].map(o => <option key={o} value={o}>{o}</option>)}</select></label>
+        <label>Sociedad dueña de esta mercancía<select className="inp" value={f.sociedad} onChange={e => setF({ ...f, sociedad: e.target.value })}><option value="">Sin sociedad (queda pendiente por aclarar)</option>{['ECOR', 'Raiker', 'Korei', 'TDK Machinery', 'Hyundai Energy', 'Hyundai Potencia', 'Surtidora del Pastelero', 'Reliant', 'Hotel Fragata', 'Otra'].map(o => <option key={o} value={o}>{o}</option>)}</select></label>
         {modo === 'archivo' ? <>
           <label>Archivo de Excel (.xlsx)<input className="inp" type="file" accept=".xlsx" onChange={elige} /></label>
           {ocupado === 'h' && <div className="sub-pag" style={{ margin: 0 }}>Leyendo el archivo... (si es muy grande puede tardar)</div>}
           {hojas && hojas.length > 0 && <label>Hoja a importar<select className="inp" value={hoja} onChange={e => setHoja(e.target.value)}><option value="">Elige la hoja</option>{hojas.map(h => <option key={h.hoja} value={h.hoja}>{h.hoja} ({h.renglones.toLocaleString('es-MX')} renglones con existencia o conteo)</option>)}</select></label>}
-          <div className="sub-pag" style={{ margin: 0 }}>Se busca el encabezado en las primeras filas. Sistema = «Stock actualizado» (o «stock físico» si el primero viene vacío); contado = «Total Físico». Una hoja por importación: repite para cada sociedad.</div>
+          <div className="sub-pag" style={{ margin: 0 }}>Se busca el encabezado en las primeras filas. Sistema = «Stock actualizado» (o «stock físico» si el primero viene vacío); contado = «Total Físico»; si trae una columna de costo («Costo», «Costo promedio», «P.U.») se usa donde Odoo no tiene costo. Una hoja por importación: repite para cada sociedad.</div>
         </> : <>
           <label>Pega la tabla desde Excel<textarea className="inp" rows={8} value={f.texto} onChange={e => setF({ ...f, texto: e.target.value })} placeholder={'Número de artículo [tab] Descripción [tab] Stock actualizado [tab] Total Fisico [tab] Ubicación\n\nSin encabezados el orden es: clave, sistema, contado, ubicación'} /></label>
         </>}
