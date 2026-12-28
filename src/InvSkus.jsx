@@ -36,6 +36,7 @@ export default function SkusSociedad({ id, toast }) {
   const [q, setQ] = useState('')
   const [est, setEst] = useState('')
   const [soc, setSoc] = useState('')
+  const [tipo, setTipo] = useState('')
   const [n, setN] = useState(POR_PAG)
   const [bajando, setBajando] = useState(false)
   const [rec, setRec] = useState(0)
@@ -43,9 +44,9 @@ export default function SkusSociedad({ id, toast }) {
   const filas = useMemo(() => {
     if (!d) return []
     const t = q.trim().toLowerCase()
-    return d.filas.filter(f => (!est || f.estado === est) && (!soc || (f.por_sociedad[soc] && Math.abs(f.por_sociedad[soc].contado - f.por_sociedad[soc].sistema) > 0.0001)) && (!t || f.producto.toLowerCase().includes(t) || (f.descripcion || '').toLowerCase().includes(t)))
-  }, [d, q, est, soc])
-  useEffect(() => { setN(POR_PAG) }, [q, est, soc])
+    return d.filas.filter(f => (!tipo || (tipo === 'sin_contar' && f.contado < 0.0001 && f.sistema > 0.0001) || (tipo === 'sin_sistema' && f.sistema < 0.0001 && f.contado > 0.0001)) && (!est || f.estado === est) && (!soc || (f.por_sociedad[soc] && Math.abs(f.por_sociedad[soc].contado - f.por_sociedad[soc].sistema) > 0.0001)) && (!t || f.producto.toLowerCase().includes(t) || (f.descripcion || '').toLowerCase().includes(t)))
+  }, [d, q, est, soc, tipo])
+  useEffect(() => { setN(POR_PAG) }, [q, est, soc, tipo])
   if (!d) return <div className="cargando">Calculando los SKUs con diferencia...</div>
   const nombre = (s) => s === d.base ? s + ' (Odoo)' : s
   const baja = async (tipo) => { setBajando(true); try { if (tipo === 'csv') await inv.csv(`/conteos/${id}/sociedades/skus.csv`); else await inv.xlsx(`/conteos/${id}/sociedades/skus.xlsx`, `${id}_skus_por_sociedad.xlsx`) } catch (e) { toast(e.message, 'error') } finally { setBajando(false) } }
@@ -66,6 +67,8 @@ export default function SkusSociedad({ id, toast }) {
         <input className="inp" style={{ minHeight: 36, maxWidth: 260 }} type="search" placeholder="Buscar SKU o descripción" aria-label="Buscar SKU o descripción" value={q} onChange={e => setQ(e.target.value)} />
         <select className="inp" style={{ minHeight: 36 }} aria-label="Estado" value={est} onChange={e => setEst(e.target.value)}>
           <option value="">Todos los estados</option>{Object.entries(ESTADO).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
+        <select className="inp" style={{ minHeight: 36 }} aria-label="Tipo de caso" value={tipo} onChange={e => setTipo(e.target.value)}>
+          <option value="">Todos los casos</option><option value="sin_contar">Con sistema y sin contar en ninguna sociedad</option><option value="sin_sistema">Contado y sin sistema en ninguna sociedad</option></select>
         <select className="inp" style={{ minHeight: 36 }} aria-label="Sociedad con diferencia" value={soc} onChange={e => setSoc(e.target.value)}>
           <option value="">Cualquier sociedad</option>{d.sociedades.map(s => <option key={s} value={s}>{'Con diferencia en ' + nombre(s)}</option>)}</select>
       </div>
