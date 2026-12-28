@@ -300,7 +300,7 @@ function Analisis({ id, mov, toast }) {
 }
 
 // ---------- Carga del maestro de clasificacion (division y grupo) ----------
-function CargarClasificacion({ onClose, onListo }) {
+export function CargarClasificacion({ onClose, onListo }) {
   const [est, setEst] = useState(null)
   const [sub, setSub] = useState(false)
   const [msg, setMsg] = useState(null)

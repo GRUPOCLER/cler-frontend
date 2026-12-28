@@ -13,6 +13,7 @@ import { useSondeo } from './compartido'
 import { nf } from './util'
 import ConteoDetalle from './InvConteo'
 import { MapaSvg, Leyenda, ESTADO_TXT, fh, MenuDesplegable } from './InvUI'
+import { CargarClasificacion } from './InvGestion'
 
 const inv = api.inv
 // Estado de la sincronizacion automatica con Odoo (texto + aviso si fallo)
@@ -222,6 +223,7 @@ const TIPO_CNT = { producto: 'Por producto', externo: 'Externo', ciclico: 'Cícl
 function Conteos({ toast }) {
   const nav = useNavigate()
   const gestor = api.esJefeEn('inventario')
+  const [clasif, setClasif] = useState(false)
   const [lista, setLista] = useState(null)
   const [nuevo, setNuevo] = useState(false)
   const [ciclico, setCiclico] = useState(false)
@@ -267,11 +269,13 @@ function Conteos({ toast }) {
   }
   return (
     <div className="panel">
+      {clasif && <CargarClasificacion onClose={() => setClasif(false)} />}
       <div className="inv-fila" style={{ justifyContent: 'space-between' }}>
         <div className="panel-titulo" style={{ margin: 0 }}>Conteos de inventario</div>
         <div className="inv-fila">
           {gestor && sel.length >= 2 && <button className="btn-principal" onClick={() => setCons(sel)}>Consolidar {sel.length} conteos</button>}
           {admin && <label className="inv-chk" title="Conteos marcados como no válidos"><input type="checkbox" checked={verOcultos} onChange={e => { setLista(null); setVerOcultos(e.target.checked) }} /> Ver ocultos</label>}
+          {gestor && <button className="btn-sec" style={{ minHeight: 36 }} onClick={() => setClasif(true)}>Clasificación de productos</button>}
           {items.length > 0 && <MenuDesplegable etiqueta="Nuevo conteo" items={items} principal={sel.length < 2} />}
         </div>
       </div>

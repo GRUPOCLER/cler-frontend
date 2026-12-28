@@ -4,7 +4,7 @@ import * as api from './api'
 import { Modal } from './ControlOV'
 import { nf } from './util'
 import { MapaSvg, Leyenda, ESTADO_TXT, fh, MenuDesplegable } from './InvUI'
-import Gestion from './InvGestion'
+import Gestion, { CargarClasificacion } from './InvGestion'
 import * as cola from './invCola'
 
 const inv = api.inv
@@ -387,6 +387,7 @@ export default function ConteoDetalle({ id, toast }) {
   const [c, setC] = useState(null)
   const [tab, setTab] = useState(gestor ? 'avance' : 'contar')
   const [modal, setModal] = useState(null)
+  const [clasif, setClasif] = useState(false)
   const [motivo, setMotivo] = useState('')
   useEffect(() => { const f = (e) => { if (e.detail && e.detail.tab) setTab(e.detail.tab); window.scrollTo({ top: 0, behavior: 'smooth' }) }; window.addEventListener('inv-ir', f); return () => window.removeEventListener('inv-ir', f) }, [])
   const cargar = useCallback(() => inv.get('/conteos/' + id).then(setC).catch(e => toast(e.message, 'error')), [id, toast])
@@ -417,7 +418,8 @@ export default function ConteoDetalle({ id, toast }) {
             {c.estatus === 'pausado' && <button className="btn-principal" onClick={() => accion('reanudar', {}, 'Conteo reanudado')}>Reanudar</button>}
             {c.estatus !== 'cerrado' && <button className="btn-sec" onClick={() => setModal('cerrar')}>Cerrar conteo</button>}
             {c.estatus === 'cerrado' && <button className="btn-sec" onClick={() => setModal('reabrir')}>Reabrir</button>}
-            {api.esAdmin() && <MenuDesplegable etiqueta="Más" alinear="izq" items={[c.oculto ? { t: 'Mostrar conteo', d: 'Vuelve a aparecer en la lista para todos', f: () => accion('mostrar', {}, 'Conteo visible de nuevo') } : { t: 'Ocultar conteo', d: 'Para conteos no válidos; no se borra nada', f: () => setModal('ocultar') }]} />}
+            {gestor && <MenuDesplegable etiqueta="Más" alinear="izq" items={[{ t: 'Cargar clasificación de productos', d: 'Excel con división y grupo (DF CATEGORIAS)', f: () => setClasif(true) }, ...(api.esAdmin() ? [c.oculto ? { t: 'Mostrar conteo', d: 'Vuelve a aparecer en la lista para todos', f: () => accion('mostrar', {}, 'Conteo visible de nuevo') } : { t: 'Ocultar conteo', d: 'Para conteos no válidos; no se borra nada', f: () => setModal('ocultar') }] : [])]} />}
+            {clasif && <CargarClasificacion onClose={() => setClasif(false)} onListo={cargar} />}
           </div>
         )}
       </div>
