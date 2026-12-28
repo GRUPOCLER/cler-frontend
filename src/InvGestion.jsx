@@ -399,12 +399,32 @@ function ResumenEjecutivo({ r }) {
     pa && [`${nf(pa.productos || 0)} productos por acomodar en Odoo`, null],
     falt > 0.5 && [`Faltantes de ${dinero(falt)}: revisa si el producto está en otra sociedad (Sociedades)`, () => irA('gestion', 'soc')],
   ].filter(Boolean)
+  // Posible compensacion por grupo de producto: lo que falta de un producto contra lo que sobra de otro del mismo grupo (ya sin lo compensado entre ubicaciones ni lo por acomodar)
+  const cl = r.clasificacion
+  let gr = null
+  if (cl && cl.disponible) {
+    const g = {}
+    for (const x of (r.inventario || [])) {
+      if (!x.grupo || x.grupo === 'Sin clasificar') continue
+      const a = g[x.grupo] || (g[x.grupo] = { nombre: x.grupo, division: x.division, f: 0, so: 0 })
+      a.f += x.valor_falt_neto || 0; a.so += x.valor_sobr_real ?? x.valor_sobr_neto ?? 0
+    }
+    const filas = Object.values(g).map(a => ({ ...a, c: Math.min(a.f, a.so) })).filter(a => a.c > 0.5).sort((a, b) => b.c - a.c)
+    const total = Math.min(abs / 2, filas.reduce((t, a) => t + a.c, 0))
+    gr = { filas, total, queda: Math.max(0, abs - 2 * total), conf2: base ? Math.max(0, 1 - Math.max(0, abs - 2 * total) / base) : 0 }
+  }
   return (
     <div className={'panel rs ' + nivel[1]} aria-label="Resumen ejecutivo">
       <div className="rs-cab"><div><div className="rs-t">Confiabilidad con ajustes <Ayuda k="conf" /></div><div className="rs-conf">{(conf * 100).toFixed(1)}%</div></div><span className="rs-nivel">{nivel[0]}</span></div>
       <div className="rs-txt">De {dinero(base)} en el sistema, lo que realmente no cuadra es <b>{dinero(abs)}</b>: faltan <b className="inv-neg">{dinero(falt)}</b> y sobran <b className="inv-sob">{dinero(sobr)}</b>.</div>
       <table className="rs-puente"><tbody>{puente.map(([t, x], i) => <tr key={i} className={i === puente.length - 1 ? 'rs-total' : ''}><td>{t}</td><td>{x < 0 ? '−' : ''}{dinero(Math.abs(x))}</td></tr>)}</tbody></table>
       <div className="rs-nota">Sin ajustes la confiabilidad parece de {(confBruta * 100).toFixed(1)}%. Con ajustes es {(conf * 100).toFixed(1)}%.</div>
+      {gr && gr.filas.length > 0 && <details className="rs-grupo"><summary><b>Posible compensación por grupo de producto (a validar): {dinero(gr.total)}</b> por cada lado. Lo que no cuadra bajaría a {dinero(gr.queda)} ({(gr.conf2 * 100).toFixed(1)}%).</summary>
+        <div className="sub-pag">Un faltante se explica con un sobrante de otro producto del mismo grupo, por ejemplo un código equivocado entre productos parecidos. Un grupo puede juntar muchas marcas: confirma en piso que sean intercambiables antes de ajustar.</div>
+        <table className="tabla"><thead><tr><th>Grupo</th><th>Falta</th><th>Sobra</th><th>Se compensaría</th></tr></thead>
+          <tbody>{gr.filas.slice(0, 10).map(a => <tr key={a.nombre} style={{ cursor: 'default' }}><td><b>{a.nombre}</b><div className="sub-pag" style={{ margin: 0 }}>{a.division}</div></td><td className="inv-neg">{dinero(a.f)}</td><td className="inv-sob">{dinero(a.so)}</td><td>{dinero(a.c)}</td></tr>)}</tbody></table>
+        {gr.filas.length > 10 && <div className="sub-pag">Se muestran 10 de {nf(gr.filas.length)} grupos. El CSV por grupo del panel «Diferencias por división y grupo» trae todos.</div>}</details>}
+      {cl && !cl.disponible && <div className="rs-nota">Para ver cuánto se compensaría por grupo de producto, carga la clasificación (Conteos → Clasificación de productos).</div>}
       {pend.length > 0 ? <div className="rs-pend"><b>Antes de decidir:</b><ul className="rs-lista">{pend.map(([t, f], i) => <li key={i}>{f ? <button type="button" className="rs-link" onClick={f}>{t}</button> : t}</li>)}</ul></div> : <div className="rs-pend">Sin pendientes que bloqueen la lectura.</div>}
       <div className="rs-nota">Referencia: Confiable desde 98%; con observaciones de 95% a 98%; requiere atención por debajo de 95%.</div>
     </div>
