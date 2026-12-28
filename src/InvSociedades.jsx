@@ -33,6 +33,37 @@ function CargarCostos({ toast, onClose, onListo }) {
   )
 }
 
+function CargarSistema({ conteo, toast, onClose, onListo }) {
+  const [arch, setArch] = useState(null), [hojas, setHojas] = useState(null), [hoja, setHoja] = useState(''), [err, setErr] = useState(''), [oc, setOc] = useState(false), [prev, setPrev] = useState(null)
+  const elige = async (e) => {
+    const a = e.target.files && e.target.files[0]; setArch(a || null); setHojas(null); setHoja(''); setErr(''); setPrev(null)
+    if (!a) return
+    setOc(true)
+    try { const r = await inv.archivo('/conteos-externos/hojas', a); setHojas(r.hojas); if (r.hojas.length === 1) setHoja(r.hojas[0].hoja); if (!r.hojas.length) setErr('No encontré hojas con encabezados de conteo.') } catch (x) { setErr(x.message) }
+    setOc(false)
+  }
+  const manda = async (aplicar) => {
+    setOc(true); setErr('')
+    try {
+      const r = await inv.archivo(`/conteos/${conteo.id}/sistema-archivo`, arch, { hoja, aplicar: aplicar ? 'true' : 'false' })
+      if (aplicar) { toast(`Sistema cargado: ${r.cambian} renglones actualizados y ${r.agregan} agregados`, 'ok'); onListo() } else setPrev(r)
+    } catch (x) { setErr(x.message) }
+    setOc(false)
+  }
+  return (
+    <Modal titulo="Cargar el sistema desde el Excel" sub={'Toma la columna de existencia (stock) de la hoja de ' + conteo.nombre + ' y se la pone al conteo importado y a los consolidados que lo contienen. Lo contado no cambia.'} onClose={onClose}>
+      <div className="inv-form">
+        <label>Archivo de Excel (.xlsx)<input className="inp" type="file" accept=".xlsx" onChange={elige} /></label>
+        {hojas && hojas.length > 0 && <label>Hoja<select className="inp" value={hoja} onChange={e => { setHoja(e.target.value); setPrev(null) }}><option value="">Elige la hoja</option>{hojas.map(h => <option key={h.hoja} value={h.hoja}>{h.hoja} ({nf(h.renglones)} renglones)</option>)}</select></label>}
+        {prev && <div className="inv-aviso"><b>{nf(prev.cambian)}</b> renglones cambian su sistema y <b>{nf(prev.agregan)}</b> productos con sistema que no se contaron se agregan ({dinero(prev.valor_agregado)} como faltante). Afecta a {prev.conteos.length} conteo(s).</div>}
+        {err && <div className="inv-aviso" style={{ color: '#b91c1c' }}>{err}</div>}
+        <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={onClose}>Cancelar</button>
+          {!prev ? <button className="btn-principal" disabled={oc || !arch || !hoja} onClick={() => manda(false)}>{oc ? 'Leyendo...' : 'Ver qué cambia'}</button> : <button className="btn-principal" disabled={oc} onClick={() => manda(true)}>{oc ? 'Cargando...' : 'Cargar el sistema'}</button>}</div>
+      </div>
+    </Modal>
+  )
+}
+
 export default function Sociedades({ id, ids, toast }) {
   const lista = ids && ids.length > 1 ? ids : null
   const raiz = lista ? lista[0] : id
@@ -45,6 +76,7 @@ export default function Sociedades({ id, ids, toast }) {
   const [tr, setTr] = useState({ sociedad: '', tipo: 'entrada', producto: '', cantidad: '', folio: '', nota: '' })
   const [ocupado, setOcupado] = useState(false)
   const [costos, setCostos] = useState(false)
+  const [sisCon, setSisCon] = useState(null)
   const cargar = useCallback(() => inv.get(lista ? `/consolidado/sociedades?ids=${encodeURIComponent(lista.join(','))}` : `/conteos/${raiz}/sociedades`).then(setD).catch(e => toast(e.message, 'error')), [lista?.join(','), raiz, toast]) // eslint-disable-line
   useEffect(() => { cargar() }, [cargar])
   if (!d) return <div className="cargando">Calculando por sociedad...</div>
@@ -64,10 +96,11 @@ export default function Sociedades({ id, ids, toast }) {
 
       {(d.origenes || []).length > 0 && <div className="panel"><div className="panel-titulo">Sociedad de cada conteo importado</div>
         <div className="sub-pag">Lo que no tiene sociedad queda como «Pendiente por aclarar». Elige la de cada archivo importado: aplica a todos sus productos.</div>
-        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Conteo importado</th><th>Renglones</th><th>Sociedad</th></tr></thead>
+        <div className="lista-scroll"><table className="tabla"><thead><tr><th>Conteo importado</th><th>Renglones</th><th>Sociedad</th><th>Sistema</th></tr></thead>
           <tbody>{d.origenes.map(o => <tr key={o.id} style={{ cursor: 'default' }}><td><b>{o.nombre}</b><div className="sub-pag" style={{ margin: 0 }}>{o.id}</div></td><td>{nf(o.renglones)}</td>
             <td><select className="inp" style={{ minHeight: 36 }} aria-label={'Sociedad de ' + o.nombre} value={o.sociedad} disabled={ocupado} onChange={e => act(() => inv.post(`/conteos/${o.id}/sociedad`, { sociedad: e.target.value }), 'Sociedad guardada')}>
-              <option value="">Sin sociedad (pendiente por aclarar)</option>{d.unidades.map(u => <option key={u} value={u}>{u}</option>)}</select></td></tr>)}</tbody></table></div>
+              <option value="">Sin sociedad (pendiente por aclarar)</option>{d.unidades.map(u => <option key={u} value={u}>{u}</option>)}</select></td>
+            <td><button className="btn-sec" disabled={ocupado} onClick={() => setSisCon(o)}>Cargar sistema</button></td></tr>)}</tbody></table></div>
       </div>}
 
       <div className="panel"><div className="panel-titulo">Resumen por sociedad (a costo)</div>
@@ -124,6 +157,7 @@ export default function Sociedades({ id, ids, toast }) {
       <div className="panel"><div className="panel-titulo">Costos de las hojas importadas</div>
         <div className="sub-pag">Los productos sin costo en Odoo no suman a la diferencia. Si la hoja de la otra sociedad trae el costo, cárgalo aquí (Odoo manda donde ya hay costo).</div>
         <button className="btn-sec" onClick={() => setCostos(true)}>Cargar costos desde un Excel</button>
+        {sisCon && <CargarSistema conteo={sisCon} toast={toast} onClose={() => setSisCon(null)} onListo={() => { setSisCon(null); cargar() }} />}
         {costos && <CargarCostos toast={toast} onClose={() => setCostos(false)} onListo={() => { setCostos(false); cargar() }} />}
       </div>
 
