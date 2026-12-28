@@ -6,7 +6,7 @@ import { dinero } from './InvUI'
 import { Modal } from './ControlOV'
 
 const inv = api.inv
-const ESTADO = { compensa: ['Se compensa entre sociedades', 'chip-in'], parcial: ['Compensa en parte', 'chip-warn'], falta: ['Falta', 'chip-mal'], sobra: ['Sobra', 'chip-warn'] }
+const ESTADO = { otras: ['Contado en otra sociedad', 'chip-in'], compensa: ['Se compensa entre sociedades', 'chip-in'], parcial: ['Compensa en parte', 'chip-warn'], falta: ['Falta', 'chip-mal'], sobra: ['Sobra', 'chip-warn'] }
 const POR_PAG = 100
 
 function SistemaAlCierre({ id, toast, onListo }) {
@@ -53,7 +53,7 @@ export default function SkusSociedad({ id, toast }) {
   return (
     <div className="panel">
       <div className="panel-titulo">SKUs con diferencia, por sociedad</div>
-      <div className="sub-pag">Cada renglón muestra <b>contado / sistema</b> de cada sociedad ({d.base} es lo que viene de Odoo) y el total. Si el total cuadra o la diferencia se reparte entre sociedades, el SKU se puede compensar. Úsalo para que el equipo valide en piso.</div>
+      <div className="sub-pag">Cada renglón muestra <b>contado / sistema</b> de cada sociedad ({d.base} es lo que viene de Odoo) y el total. La fuente de verdad es Odoo: el sistema de las demás sociedades no se usa, y lo que ellas contaron se muestra como «contado en otra sociedad» para que auditoría decida. Si lo que falta en Odoo se contó en otra sociedad, el SKU se compensa.</div>
       {(d.avisos || []).map((a, i) => <div key={i} className="ov-aviso ov-aviso--warn">{a}</div>)}
       {api.esJefeEn('inventario') && <SistemaAlCierre id={id} toast={toast} onListo={() => { setD(null); setRec(x => x + 1) }} />}
       {d.cobertura && <div className="sub-pag"><b>Qué incluye:</b> {nf(d.cobertura.skus)} SKUs de {nf(d.cobertura.ubicaciones_contadas)} de {nf(d.cobertura.ubicaciones)} ubicaciones contadas, más lo que Odoo tiene en Exis (sin ubicación), que se suma al sistema de {d.base}.{d.cobertura.ubicaciones_sin_contar > 0 && <> <b className="inv-neg">No incluye las {nf(d.cobertura.ubicaciones_sin_contar)} ubicaciones sin contar.</b></>}{d.cobertura.skus_solo_en_exis > 0 && <> {nf(d.cobertura.skus_solo_en_exis)} SKUs están solo en Exis de Odoo y no se encontraron en lo contado.</>} Aquí se listan solo los SKUs con diferencia.</div>}
