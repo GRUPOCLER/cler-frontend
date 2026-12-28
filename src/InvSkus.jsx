@@ -30,6 +30,7 @@ export default function SkusSociedad({ id, toast }) {
       <div className="panel-titulo">SKUs con diferencia, por sociedad</div>
       <div className="sub-pag">Cada renglón muestra <b>contado / sistema</b> de cada sociedad ({d.base} es lo que viene de Odoo) y el total. Si el total cuadra o la diferencia se reparte entre sociedades, el SKU se puede compensar. Úsalo para que el equipo valide en piso.</div>
       {(d.avisos || []).map((a, i) => <div key={i} className="ov-aviso ov-aviso--warn">{a}</div>)}
+      {d.cobertura && <div className="sub-pag"><b>Qué incluye:</b> {nf(d.cobertura.skus)} SKUs de {nf(d.cobertura.ubicaciones_contadas)} de {nf(d.cobertura.ubicaciones)} ubicaciones contadas, más lo que Odoo tiene en Exis (sin ubicación), que se suma al sistema de {d.base}.{d.cobertura.ubicaciones_sin_contar > 0 && <> <b className="inv-neg">No incluye las {nf(d.cobertura.ubicaciones_sin_contar)} ubicaciones sin contar.</b></>}{d.cobertura.skus_solo_en_exis > 0 && <> {nf(d.cobertura.skus_solo_en_exis)} SKUs están solo en Exis de Odoo y no se encontraron en lo contado.</>} Aquí se listan solo los SKUs con diferencia.</div>}
       <div className="inv-fila" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
         <b>{nf(d.con_diferencia)}</b> SKUs con diferencia · <b>{nf(d.compensan)}</b> se compensan entre sociedades · <b>{nf(d.parciales)}</b> se compensan en parte
         <span style={{ flex: 1 }} />
@@ -49,7 +50,7 @@ export default function SkusSociedad({ id, toast }) {
         <tbody>{filas.slice(0, n).map(f => <tr key={f.producto} style={{ cursor: 'default' }}>
           <td><b>{f.producto}</b><div className="sub-pag" style={{ margin: 0 }}>{f.descripcion}</div></td>
           {d.sociedades.map(s => { const v = f.por_sociedad[s]; if (!v) return <td key={s}>-</td>; const x = v.contado - v.sistema
-            return <td key={s}><span className={x < -0.0001 ? 'inv-neg' : x > 0.0001 ? 'inv-sob' : ''}>{nf(v.contado)} / {nf(v.sistema)}</span></td> })}
+            return <td key={s}><span className={x < -0.0001 ? 'inv-neg' : x > 0.0001 ? 'inv-sob' : ''}>{nf(v.contado)} / {nf(v.sistema)}</span>{s === d.base && f.exis > 0 && <div className="sub-pag" style={{ margin: 0 }}>incluye {nf(f.exis)} en Exis</div>}</td> })}
           <td><b>{nf(f.contado)} / {nf(f.sistema)}</b></td>
           <td><span className={f.diferencia < -0.0001 ? 'inv-neg' : f.diferencia > 0.0001 ? 'inv-sob' : ''}>{nf(f.diferencia)}</span></td>
           <td>{f.costo > 0 ? dinero(f.valor) : <span className="sub-pag" style={{ margin: 0 }}>sin costo</span>}</td>
