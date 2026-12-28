@@ -34,28 +34,37 @@ function CargarCostos({ toast, onClose, onListo }) {
 }
 
 function CargarSistema({ conteo, toast, onClose, onListo }) {
+  const [modo, setModo] = useState('sap'), [agrega, setAgrega] = useState(false)
   const [arch, setArch] = useState(null), [hojas, setHojas] = useState(null), [hoja, setHoja] = useState(''), [err, setErr] = useState(''), [oc, setOc] = useState(false), [prev, setPrev] = useState(null)
-  const elige = async (e) => {
-    const a = e.target.files && e.target.files[0]; setArch(a || null); setHojas(null); setHoja(''); setErr(''); setPrev(null)
+  const sap = modo === 'sap'
+  const lee = async (a, m) => {
+    setHojas(null); setHoja(''); setErr(''); setPrev(null)
     if (!a) return
     setOc(true)
-    try { const r = await inv.archivo('/conteos-externos/hojas', a); setHojas(r.hojas); if (r.hojas.length === 1) setHoja(r.hojas[0].hoja); if (!r.hojas.length) setErr('No encontré hojas con encabezados de conteo.') } catch (x) { setErr(x.message) }
+    try { const r = await inv.archivo(m === 'sap' ? '/existencias-sap/hojas' : '/conteos-externos/hojas', a); setHojas(r.hojas); if (r.hojas.length === 1) setHoja(r.hojas[0].hoja); if (!r.hojas.length) setErr(m === 'sap' ? 'No encontré hojas con una columna de clave y otra de existencia.' : 'No encontré hojas con encabezados de conteo.') } catch (x) { setErr(x.message) }
     setOc(false)
   }
+  const elige = (e) => { const a = e.target.files && e.target.files[0]; setArch(a || null); lee(a, modo) }
+  const cambiaModo = (m) => { setModo(m); lee(arch, m) }
   const manda = async (aplicar) => {
     setOc(true); setErr('')
     try {
-      const r = await inv.archivo(`/conteos/${conteo.id}/sistema-archivo`, arch, { hoja, aplicar: aplicar ? 'true' : 'false' })
-      if (aplicar) { toast(`Sistema cargado: ${r.cambian} renglones actualizados y ${r.agregan} agregados`, 'ok'); onListo() } else setPrev(r)
+      const campos = { hoja, aplicar: aplicar ? 'true' : 'false' }
+      if (sap) campos.agregar_no_contados = agrega ? 'true' : 'false'
+      const r = await inv.archivo(`/conteos/${conteo.id}/${sap ? 'sistema-sap' : 'sistema-archivo'}`, arch, campos)
+      if (aplicar) { toast(`Sistema cargado: ${r.cambian} renglones actualizados${r.agregan ? ' y ' + r.agregan + ' agregados' : ''}`, 'ok'); onListo() } else setPrev(r)
     } catch (x) { setErr(x.message) }
     setOc(false)
   }
   return (
-    <Modal titulo="Cargar el sistema desde el Excel" sub={'Toma la columna de existencia (stock) de la hoja de ' + conteo.nombre + ' y se la pone al conteo importado y a los consolidados que lo contienen. Lo contado no cambia.'} onClose={onClose}>
+    <Modal titulo="Cargar el sistema de este conteo" sub={'Pone la existencia del sistema a ' + conteo.nombre + ' y a los consolidados que lo contienen. Lo contado no cambia.'} onClose={onClose}>
       <div className="inv-form">
+        <label>De dónde sale<select className="inp" value={modo} onChange={e => cambiaModo(e.target.value)}><option value="sap">Reporte de existencias del sistema (SAP): clave y existencia</option><option value="hoja">Hoja de trabajo con la columna de stock</option></select></label>
         <label>Archivo de Excel (.xlsx)<input className="inp" type="file" accept=".xlsx" onChange={elige} /></label>
         {hojas && hojas.length > 0 && <label>Hoja<select className="inp" value={hoja} onChange={e => { setHoja(e.target.value); setPrev(null) }}><option value="">Elige la hoja</option>{hojas.map(h => <option key={h.hoja} value={h.hoja}>{h.hoja} ({nf(h.renglones)} renglones)</option>)}</select></label>}
-        {prev && <div className="inv-aviso"><b>{nf(prev.cambian)}</b> renglones cambian su sistema y <b>{nf(prev.agregan)}</b> productos con sistema que no se contaron se agregan ({dinero(prev.valor_agregado)} como faltante). Afecta a {prev.conteos.length} conteo(s).</div>}
+        {sap && <label className="inv-fila" style={{ alignItems: 'center', gap: 8 }}><input type="checkbox" checked={agrega} onChange={e => { setAgrega(e.target.checked); setPrev(null) }} /> Agregar como faltante lo que tiene existencia y no se contó (un reporte puede traer todo el catálogo de la sociedad)</label>}
+        {prev && sap && <div className="inv-aviso"><b>{nf(prev.cambian)}</b> renglones contados reciben su existencia del reporte ({nf(prev.en_reporte)} productos en el reporte). {nf(prev.no_contados)} productos con existencia no se contaron ({dinero(prev.valor_no_contados)}){agrega ? ': se agregan como faltante.' : ': no se agregan.'} Afecta a {prev.conteos.length} conteo(s).</div>}
+        {prev && !sap && <div className="inv-aviso"><b>{nf(prev.cambian)}</b> renglones cambian su sistema y <b>{nf(prev.agregan)}</b> productos con sistema que no se contaron se agregan ({dinero(prev.valor_agregado)} como faltante). Afecta a {prev.conteos.length} conteo(s).</div>}
         {err && <div className="inv-aviso" style={{ color: '#b91c1c' }}>{err}</div>}
         <div className="inv-fila" style={{ justifyContent: 'flex-end' }}><button className="btn-sec" onClick={onClose}>Cancelar</button>
           {!prev ? <button className="btn-principal" disabled={oc || !arch || !hoja} onClick={() => manda(false)}>{oc ? 'Leyendo...' : 'Ver qué cambia'}</button> : <button className="btn-principal" disabled={oc} onClick={() => manda(true)}>{oc ? 'Cargando...' : 'Cargar el sistema'}</button>}</div>
