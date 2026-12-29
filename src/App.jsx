@@ -100,32 +100,56 @@ function Migaja() {
 }
 
 // ── INICIO: modulos del sistema ──────────────────────────
-function Inicio({ user }) {
+const GRUPO_MOD = { embarques: 'Almacén y logística', inventario: 'Almacén y logística', rehab: 'Almacén y logística', catalogo: 'Almacén y logística', calculadora: 'Almacén y logística',
+  comercial: 'Comercial', refacciones: 'Comercial', portal_ov: 'Comercial', compras_syg: 'Servicio y Garantía' }
+const ORDEN_GRUPOS = ['Almacén y logística', 'Comercial', 'Servicio y Garantía', 'Otros']
+
+function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
   const navigate = useNavigate()
+  // Lo que pide atencion hoy: solo lo que ya se sabe sin consultar mas y solo si el usuario puede resolverlo.
+  const hoy = []
+  if (api.esJefeEn('embarques') && pendientes > 0) hoy.push({ area: 'Embarques', n: pendientes, texto: pendientes === 1 ? 'autorización de reimpresión por resolver' : 'autorizaciones de reimpresión por resolver', ruta: '/reimpresiones' })
+  if (api.tieneModulo('catalogo') && pendientesCatalogo > 0) hoy.push({ area: 'Catálogo de Pesos y Medidas', n: pendientesCatalogo, texto: pendientesCatalogo === 1 ? 'producto nuevo por registrar' : 'productos nuevos por registrar', ruta: '/catalogo' })
+  const visibles = MODULOS.filter(m => !!api.rolEn(m.id))   // sin permiso, el módulo ni aparece
+  const grupos = ORDEN_GRUPOS.map(g => ({ g, mods: visibles.filter(m => (GRUPO_MOD[m.id] || 'Otros') === g) })).filter(x => x.mods.length > 0)
   return (
     <div className="contenedor">
       <div className="titulo-pag">Hola, {user?.nombre || user?.usuario}</div>
-      <div className="mod-grid">
-        {MODULOS.filter(m => !!api.rolEn(m.id)).map(m => {   // sin permiso, el módulo ni aparece
-          const rol = api.rolEn(m.id)
-          const entra = !!rol && m.disponible
-          return (
-            <button key={m.id} type="button" className={'mod-card' + (entra ? '' : ' mod-card--off')}
-              disabled={!entra} onClick={() => navigate(m.ruta)}>
-              <span className="mod-nombre">{m.nombre}</span>
-              <span className="mod-desc">{m.desc}</span>
-              <span className="mod-pie">
-                {!m.disponible ? <span className="chip chip-warn">Próximamente</span>
-                  : rol ? <span className="chip chip-raiker">Tu rol: {nombreRol(rol)}</span>
-                  : <span className="mod-sin">Sin acceso. Pídelo al administrador.</span>}
-              </span>
-            </button>
-          )
-        })}
-        {!MODULOS.some(m => api.rolEn(m.id)) && !user?.es_admin && (
-          <div className="sub-pag">Aún no tienes módulos asignados. Pídele acceso al administrador.</div>
-        )}
-      </div>
+      <div className="sub-pag">Lo que pide atención hoy y tus módulos</div>
+      <section aria-labelledby="inicio-hoy" style={{ marginTop: 16 }}>
+        <div className="panel-titulo" id="inicio-hoy">Qué hago hoy</div>
+        {hoy.length === 0
+          ? <div className="sub-pag">No hay pendientes por resolver. Elige un módulo para empezar.</div>
+          : <div className="mod-grid">{hoy.map(h => (
+            <button key={h.ruta} type="button" className="mod-card" style={{ minHeight: 120 }} onClick={() => navigate(h.ruta)}>
+              <span className="mod-desc">{h.area}</span>
+              <span className="mod-nombre" style={{ fontSize: 32, lineHeight: '38px' }}>{h.n}</span>
+              <span className="mod-desc">{h.texto}</span>
+              <span className="mod-pie"><span className="chip chip-warn">Pendiente</span></span>
+            </button>))}</div>}
+      </section>
+      {grupos.map(({ g, mods }) => (
+        <section key={g} aria-label={g} style={{ marginTop: 24 }}>
+          <div className="panel-titulo">{g}</div>
+          <div className="mod-grid">
+            {mods.map(m => {
+              const rol = api.rolEn(m.id)
+              const entra = !!rol && m.disponible
+              return (
+                <button key={m.id} type="button" className={'mod-card' + (entra ? '' : ' mod-card--off')} style={{ minHeight: 120 }}
+                  disabled={!entra} onClick={() => navigate(m.ruta)}>
+                  <span className="mod-nombre">{m.nombre}</span>
+                  <span className="mod-desc">{m.desc}</span>
+                  <span className="mod-pie">{!m.disponible ? <span className="chip chip-warn">Próximamente</span> : <span className="chip chip-raiker">Tu rol: {nombreRol(rol)}</span>}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+      {visibles.length === 0 && !user?.es_admin && (
+        <div className="sub-pag" style={{ marginTop: 16 }}>Aún no tienes módulos asignados. Pídele acceso al administrador.</div>
+      )}
     </div>
   )
 }
@@ -287,7 +311,7 @@ export default function App() {
           )}
       <div className="contenido">
         <Routes>
-          <Route path="/" element={<Inicio user={user} />} />
+          <Route path="/" element={<Inicio user={user} pendientes={pendientesReimpresion} pendientesCatalogo={pendientesCatalogo} />} />
           <Route path="/cuenta" element={<MiCuenta toast={toast} />} />
           <Route path="/embarques" element={<SoloConAcceso modulo="embarques"><Dashboard irDetalle={irDetalle} onFusionar={() => setModalFusion(true)} /></SoloConAcceso>} />
           <Route path="/nueva" element={<SoloConAcceso modulo="embarques"><NuevaEntrega toast={toast} irDetalle={irDetalle} /></SoloConAcceso>} />
