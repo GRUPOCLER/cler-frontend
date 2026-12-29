@@ -1,5 +1,6 @@
 // Herramientas del gestor de un conteo: reportes, reconteo, revision de capturas, movimientos de Odoo, comprometido, reconteo externo,
 // reporte final con firmas e informe imprimible, y comparacion entre conteos. Odoo solo se lee.
+import { confirmar } from './Confirmar.jsx'
 import { useEffect, useState, useCallback } from 'react'
 import * as api from './api'
 import { Modal } from './ControlOV'
@@ -145,7 +146,7 @@ function Capturas({ id, toast, onCambio }) {
   const fusionaClaves = async () => {
     const items = cl.propuestas.filter(p => sel[p.de]).map(p => ({ de: p.de, a: p.a }))
     if (!items.length) return toast('Elige al menos una clave', 'error')
-    if (!window.confirm(`Se corregiran ${items.length} claves en todo el conteo (se guarda antes un respaldo automatico). ¿Continuar?`)) return
+    if (!(await confirmar({ titulo: 'Corregir claves', mensaje: `Se corregirán ${items.length} claves en todo el conteo (se guarda antes un respaldo automático). ¿Continuar?`, textoConfirmar: 'Corregir' }))) return
     try { const r = await inv.post(`/conteos/${id}/claves/fusionar`, { items }); toast(`${r.fusionadas.length} claves corregidas. Respaldo previo ${r.respaldo_previo}`, 'ok'); cargaCl(); cargar(); onCambio && onCambio() } catch (e) { toast(e.message, 'error') }
   }
   const resolver = async (h, accion) => {

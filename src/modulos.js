@@ -103,6 +103,8 @@ export function moduloDeRuta(pathname) {
   if (pathname === '/' ) return 'hub'
   if (pathname.startsWith('/cuenta')) return 'cuenta'
   if (pathname.startsWith('/ov')) return 'refacciones'
+  if (pathname.startsWith('/forecast')) return 'forecast'
+  if (pathname.startsWith('/gastos')) return 'gastos'
   if (pathname.startsWith('/portal')) return 'portal_ov'
   if (pathname.startsWith('/compras-syg')) return 'compras_syg'
   if (pathname.startsWith('/mesa-ecommerce')) return 'mesa_ecom'

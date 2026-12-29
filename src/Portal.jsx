@@ -207,7 +207,7 @@ export default function Portal({ toast }) {
   const ir = (n) => { setAbrir(n); setTab('recepcion') }
   return (
     <div className="contenedor portal-pag">
-      <h1 className="an-h1">Seguimiento de OV y guías</h1>
+      <h2 className="an-h1">Seguimiento de OV y guías</h2>
       {tabs.length > 1 && (
         <div className="sub-tabs" role="tablist" aria-label="Secciones">
           {tabs.map(([id, n]) => (

@@ -73,7 +73,7 @@ export default function Analisis({ toast }) {
   return (
     <div className="contenedor an-pagina">
       <div className="an-no-print">
-        <h1 className="an-h1">Análisis</h1>
+        <h2 className="an-h1">Análisis</h2>
         <div className="an-filtros">
           <div className="an-preset" role="group" aria-label="Periodo">
             {PRESETS.map(p => (

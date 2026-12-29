@@ -5,6 +5,9 @@ import { MODULOS, ROLES, PERFILES, nombreRol } from './modulos.js'
 import Cargas from './Cargas.jsx'
 import PersonaWizard from './Personas.jsx'
 import { nombrePerfil } from './navegacion.js'
+import { VERSION } from './recorrido.js'
+import { confirmar } from './Confirmar.jsx'
+import CsvBtn from './CsvBtn.jsx'
 
 // Quien puede entrar a que, y con que rol (por modulo)
 function ChipsAcceso({ u }) {
@@ -204,6 +207,39 @@ function PanelPermisos({ usuarios }) {
 }
 
 // ── ALMACENES DE TRASPASO (busca en Odoo, agrega/quita) ──
+// Registro de induccion: evidencia de que cada persona vio la visita guiada (ISO 9001:2015, 7.2 competencia y 7.3 toma de conciencia)
+const fechaDMA = (iso) => { if (!iso) return ''; const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z'); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() }
+function PanelInduccion({ toast }) {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const cargar = () => api.induccion.registro(VERSION).then(setD).catch(e => setErr(e.message))
+  useEffect(() => { cargar() }, [])
+  const reiniciar = async (p) => {
+    if (!(await confirmar({ titulo: 'Repetir la visita guiada', mensaje: `${p.nombre} volverá a ver la visita guiada la próxima vez que entre. El registro anterior se conserva como evidencia.`, textoConfirmar: 'Reiniciar' }))) return
+    try { await api.induccion.reiniciar(p.usuario); toast(`${p.nombre} verá la visita de nuevo`, 'ok'); cargar() } catch (e) { toast(e.message, 'error') }
+  }
+  if (err) return <div className="sub-pag" role="alert">{err}</div>
+  if (!d) return <div className="cargando">Cargando...</div>
+  const filas = d.personas.map(p => [p.usuario, p.nombre, p.version_vista || 'Sin visita', fechaDMA(p.fecha), p.resultado || '', p.modulos_vistos, p.pendiente ? 'Pendiente' : 'Al día'])
+  return (
+    <div className="panel">
+      <div className="panel-titulo">Inducción a la plataforma<span style={{ marginLeft: 'auto' }}><CsvBtn nombre="induccion-plataforma" cols={['Usuario', 'Nombre', 'Versión vista', 'Fecha', 'Resultado', 'Módulos con guía vista', 'Estado']} filas={filas} /></span></div>
+      <p className="wz-ayuda">Versión vigente de la visita guiada: <b>{d.vigente}</b>. {d.pendientes === 0 ? 'Todas las personas activas están al día.' : `${d.pendientes} ${d.pendientes === 1 ? 'persona está pendiente' : 'personas están pendientes'}: la verán al entrar.`} Este registro sirve como evidencia de inducción y toma de conciencia para el SGC.</p>
+      <table className="tabla">
+        <thead><tr><th scope="col">Persona</th><th scope="col">Versión vista</th><th scope="col">Fecha</th><th scope="col">Resultado</th><th scope="col">Guías de módulo</th><th scope="col">Estado</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
+        <tbody>{d.personas.map(p => (
+          <tr key={p.usuario}>
+            <td><b>{p.nombre}</b><div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{p.usuario}</div></td>
+            <td>{p.version_vista || 'Sin visita'}</td><td>{fechaDMA(p.fecha)}</td><td>{p.resultado === 'omitida' ? 'La omitió' : p.resultado === 'completada' ? 'La completó' : ''}</td>
+            <td>{p.modulos_vistos}</td>
+            <td className="ind-estado"><span className={'chip ' + (p.pendiente ? 'chip-warn' : 'chip-ok')}>{p.pendiente ? 'Pendiente' : 'Al día'}</span></td>
+            <td><button type="button" className="btn-mini" onClick={() => reiniciar(p)}>Repetir visita</button></td>
+          </tr>))}</tbody>
+      </table>
+    </div>
+  )
+}
+
 function PanelAlmacenes({ toast }) {
   const [configurados, setConfigurados] = useState(null)
   const [busqueda, setBusqueda] = useState('')
@@ -274,7 +310,7 @@ function PanelAlmacenes({ toast }) {
           : configurados.length === 0 ? <div className="vacio">Ninguno configurado todavia — busca abajo y agrega.</div>
           : (
           <table className="tabla">
-            <thead><tr><th>Nombre</th><th>Codigo</th><th>Tipo</th><th>Estatus</th><th>Agrego</th><th></th></tr></thead>
+            <thead><tr><th>Nombre</th><th>Codigo</th><th>Tipo</th><th>Estatus</th><th>Agrego</th><th><span className="sr-only">Acciones</span></th></tr></thead>
             <tbody>
               {configurados.map(a => (
                 <tr key={a.id}>
@@ -465,9 +501,11 @@ export default function AdminPanel({ toast, esAdmin, tabInicial }) {
         <button className={'nav-btn' + (tab === 'permisos' ? ' activo' : '')} onClick={() => setTab('permisos')}>Quién puede qué</button>
         <button className={'nav-btn' + (tab === 'almacenes' ? ' activo' : '')} onClick={() => setTab('almacenes')}>Almacenes de traspaso</button>
         <button className={'nav-btn' + (tab === 'cargas' ? ' activo' : '')} onClick={() => setTab('cargas')}>Cargas masivas</button>
+        <button className={'nav-btn' + (tab === 'induccion' ? ' activo' : '')} onClick={() => setTab('induccion')}>Inducción</button>
         <button className={'nav-btn' + (tab === 'logs' ? ' activo' : '')} onClick={() => setTab('logs')}>Bitácora</button>
       </div>
 
+      {tab === 'induccion' && <PanelInduccion toast={toast} />}
       {tab === 'almacenes' && <PanelAlmacenes toast={toast} />}
       {tab === 'cargas' && <Cargas toast={toast} />}
       {tab === 'permisos' && <PanelPermisos usuarios={usuarios} />}
@@ -493,7 +531,7 @@ export default function AdminPanel({ toast, esAdmin, tabInicial }) {
             : usuarios.length === 0 ? <div className="vacio">Sin usuarios.</div>
             : (
             <table className="tabla">
-              <thead><tr><th>Usuario</th><th>Nombre</th><th>Perfil y módulos</th><th>Estatus</th><th>Último acceso</th><th></th></tr></thead>
+              <thead><tr><th>Usuario</th><th>Nombre</th><th>Perfil y módulos</th><th>Estatus</th><th>Último acceso</th><th><span className="sr-only">Acciones</span></th></tr></thead>
               <tbody>
                 {usuarios.filter(u => {
                   const t = buscar.trim().toLowerCase()

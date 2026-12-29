@@ -74,7 +74,7 @@ export default function Asignacion({ toast }) {
 
   return (
     <div className="contenedor ov-pagina">
-      <div className="ov-cab"><h1 className="an-h1">Control de OV</h1></div>
+      <div className="ov-cab"><h2 className="an-h1">Control de OV</h2></div>
       <SubNav activa="asignacion" />
       <p className="an-nota" style={{ marginTop: 0 }}>Arrastra una OV a la columna del operador. En celular o tableta usa el selector "Asignar a" de cada tarjeta.</p>
 

@@ -1,13 +1,36 @@
 // Piezas compartidas por todos los modulos. Si algo se repite en 2+ pantallas, vive aqui.
 import { useEffect, useRef, useState } from 'react'
 
+const pilaModales = []
+const FOCO = 'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
+// Ventana modal accesible: Escape cierra, el foco queda dentro (Tab y Shift+Tab) y vuelve a donde estaba al cerrar.
 export function Modal({ titulo, sub, onClose, children, footer, ancho }) {
+  const caja = useRef(null)
+  const cerrar = useRef(onClose); cerrar.current = onClose
+  useEffect(() => {
+    const previo = document.activeElement, yo = {}
+    pilaModales.push(yo)
+    const foco = () => [...caja.current.querySelectorAll(FOCO)].filter(e => !e.disabled && e.offsetParent !== null)
+    const l = foco()
+    ;(caja.current.querySelector('[data-autofocus]') || l.find(e => !e.classList.contains('modal-close')) || l[0] || caja.current).focus()
+    const k = (e) => {
+      if (pilaModales[pilaModales.length - 1] !== yo) return        // solo responde la ventana de arriba
+      if (e.key === 'Escape') { e.stopPropagation(); cerrar.current && cerrar.current() }
+      else if (e.key === 'Tab') {
+        const f = foco(); if (!f.length) return
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus() }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus() }
+      }
+    }
+    document.addEventListener('keydown', k)
+    return () => { document.removeEventListener('keydown', k); pilaModales.splice(pilaModales.indexOf(yo), 1); try { previo && previo.focus && previo.focus() } catch { /* nada */ } }
+  }, [])
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className={'modal-box' + (ancho ? ' modal-box--' + ancho : '')} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={titulo}>
+      <div ref={caja} tabIndex={-1} className={'modal-box' + (ancho ? ' modal-box--' + ancho : '')} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="modal-head">
           <div><div className="modal-titulo">{titulo}</div>{sub && <div className="modal-sub">{sub}</div>}</div>
-          <button className="modal-close" onClick={onClose} aria-label="Cerrar">&times;</button>
+          <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">&times;</button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}

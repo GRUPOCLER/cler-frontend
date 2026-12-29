@@ -1,4 +1,5 @@
 // Conteos ciclicos: una sola ubicacion (con buscador) o sorteo aleatorio de ubicaciones y/o productos.
+import { confirmar } from './Confirmar.jsx'
 import { useEffect, useState } from 'react'
 import { inv } from './api'
 import { Modal } from './ControlOV'
@@ -7,7 +8,7 @@ async function crearConIntento(ruta, cuerpo) {
   try { return await inv.post(ruta, cuerpo) }
   catch (e) {
     if (!String(e.message).startsWith('SYNC:')) throw e
-    if (!window.confirm(e.message.slice(5) + '\n\n¿Crear el conteo de todos modos? (Aceptar = sí, con las existencias que hay · Cancelar = esperar a que Odoo responda)')) return null
+    if (!(await confirmar({ titulo: 'Odoo no respondió', mensaje: e.message.slice(5) + '\n\n¿Crear el conteo de todos modos? Si aceptas, se usan las existencias que hay ahora. Si cancelas, espera a que Odoo responda.', textoConfirmar: 'Crear de todos modos', textoCancelar: 'Esperar a Odoo' }))) return null
     return inv.post(ruta, { ...cuerpo, forzar: true })
   }
 }

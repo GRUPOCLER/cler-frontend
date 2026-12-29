@@ -326,7 +326,7 @@ export function Termino({ id, children }) {
 export function Encabezado({ titulo, sub, children }) {
   return (
     <div className="vt-pagehead">
-      <div className="vt-grow"><h1>{titulo}</h1>{sub && <p className="vt-sub">{sub}</p>}</div>
+      <div className="vt-grow"><h2>{titulo}</h2>{sub && <p className="vt-sub">{sub}</p>}</div>
       {children && <div className="vt-acciones no-print">{children}</div>}
     </div>
   )

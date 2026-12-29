@@ -3,6 +3,7 @@
 //  Mapa del almacen, buscador de producto (existencias de Odoo, solo lectura), conteos de auditoria y administracion.
 //  Rutas: /inventario  /inventario/buscar  /inventario/conteos  /inventario/conteos/:id  /inventario/admin
 // ============================================================
+import { confirmar } from './Confirmar.jsx'
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as api from './api'
@@ -400,7 +401,7 @@ function ModalNuevo({ toast, onClose, onCreado }) {
       try { r = await inv.post('/conteos', f) }
       catch (e) {
         if (!String(e.message).startsWith('SYNC:')) throw e
-        if (!window.confirm(e.message.slice(5) + '\n\n¿Crear el conteo de todos modos? (Aceptar = sí, con las existencias que hay · Cancelar = esperar a que Odoo responda)')) { setOcupado(false); return }
+        if (!(await confirmar({ titulo: 'Odoo no respondió', mensaje: e.message.slice(5) + '\n\n¿Crear el conteo de todos modos? Si aceptas, se usan las existencias que hay ahora. Si cancelas, espera a que Odoo responda.', textoConfirmar: 'Crear de todos modos', textoCancelar: 'Esperar a Odoo' }))) { setOcupado(false); return }
         r = await inv.post('/conteos', { ...f, forzar: true })
       }
       toast('Conteo creado con ' + r.progreso.ubicaciones + ' ubicaciones', 'ok'); onCreado(r.id)

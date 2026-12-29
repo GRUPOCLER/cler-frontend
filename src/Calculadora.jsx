@@ -1,4 +1,5 @@
 // Cálculo de unidad (antes Calculadora de Pesos y Medidas): usa el catálogo del sistema; recomienda unidad y exporta Excel para Carta Porte 3.1.
+import { confirmar } from './Confirmar.jsx'
 import React, { useEffect, useState, useRef } from 'react'
 import * as api from './api'
 import { nf } from './util'
@@ -243,7 +244,7 @@ function Unidades({ toast }) {
     try { f.id ? await api.calc.put('/unidades/' + f.id, b) : await api.calc.post('/unidades', b); setF(null); carga() } catch (e) { toast?.(e.message, 'error') }
   }
   const importa = () => api.calc.post('/unidades/importar-hoja').then(r => { toast?.(`${r.nuevas} nuevas, ${r.actualizadas} actualizadas`); carga() }).catch(e => toast?.(e.message, 'error'))
-  const borra = (u) => window.confirm('¿Eliminar ' + u.nombre + '?') && api.calc.del('/unidades/' + u.id).then(carga).catch(e => toast?.(e.message, 'error'))
+  const borra = async (u) => { if (!(await confirmar({ titulo: 'Eliminar unidad', mensaje: '¿Eliminar ' + u.nombre + '?', textoConfirmar: 'Eliminar', peligro: true }))) return; api.calc.del('/unidades/' + u.id).then(carga).catch(e => toast?.(e.message, 'error')) }
   return (
     <div className="panel">
       <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>

@@ -90,7 +90,7 @@ export default function Menu({ user, seccion, pendientes = 0, pendientesCatalogo
   return (
     <>
       {movilAbierto && <div className="lat-velo" onClick={cerrarMovil} aria-hidden="true" />}
-      <aside className={'lateral' + (colapsado ? ' colapsado' : '') + (movilAbierto ? ' movil-abierto' : '')} aria-label="Menú principal">
+      <aside className={'lateral' + (colapsado ? ' colapsado' : '') + (movilAbierto ? ' movil-abierto' : '')} aria-label="Menú principal" data-tour="menu">
         <div className="lat-cab">
           <button type="button" className="lat-marca" onClick={() => ir('/')} title="Ir al inicio">
             <span className="cl-logo" aria-hidden="true"></span><span className="lat-txt">GRUPO CLER</span>

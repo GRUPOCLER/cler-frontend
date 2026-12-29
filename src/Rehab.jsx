@@ -4,6 +4,7 @@
 //  Se precarga la relacion en Excel; el almacen confirma la llegada, califica (AA, A, B, C, D) y ubica con escaneo.
 //  Registro propio de la plataforma: Odoo no se modifica.
 // ============================================================
+import { confirmar } from './Confirmar.jsx'
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import * as api from './api'
 import { Modal } from './compartido'
@@ -49,7 +50,7 @@ function FotosRehab({ tarima, equipoId, gestor, toast, onCount, soloVer }) {
     try { for (const a of arch) await reh.fotoSubir(a, tarima ? { tarima } : { equipo_id: equipoId }); await cargar() } catch (x) { toast(x.message, 'error') } finally { setSube(false) }
   }
   const ver = async (id) => { const u = await reh.fotoUrl(id, false); window.open(u, '_blank') }
-  const borrar = async (id) => { if (!window.confirm('¿Borrar esta foto?')) return; try { await reh.fotoBorrar(id); cargar() } catch (x) { toast(x.message, 'error') } }
+  const borrar = async (id) => { if (!(await confirmar({ titulo: 'Borrar foto', mensaje: '¿Borrar esta foto? No se puede deshacer.', textoConfirmar: 'Borrar', peligro: true }))) return; try { await reh.fotoBorrar(id); cargar() } catch (x) { toast(x.message, 'error') } }
   return (
     <div className="reh-fotos">
       <div className="panel-titulo" style={{ marginTop: 10 }}>Fotos {lista ? `(${lista.length})` : ''}</div>
@@ -407,7 +408,7 @@ function PorEntregar({ toast, onCambio }) {
   if (err) return <Err t={err} />
   if (!d) return <Cargando />
   const entregar = async (v) => {
-    if (!window.confirm(`¿Confirmas que ya salieron físicamente los ${v.equipos.length} equipo(s) de ${v.tipo_txt} ${v.folio}?`)) return
+    if (!(await confirmar({ titulo: 'Confirmar salida', mensaje: `¿Confirmas que ya salieron físicamente los ${v.equipos.length} equipo(s) de ${v.tipo_txt} ${v.folio}?`, textoConfirmar: 'Sí, ya salieron' }))) return
     setOcupado(v.folio + v.tipo)
     try { const r = await reh.post('/entregar', { folio: v.folio, tipo: v.tipo }); toast(`${r.entregados} equipo(s) dados de baja`, 'ok'); cargar(); onCambio && onCambio() } catch (e) { toast(e.message, 'error') } finally { setOcupado('') }
   }

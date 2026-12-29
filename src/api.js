@@ -626,3 +626,11 @@ export const mesa = {
   foto: (id, archivo, nota = '') => { const fd = new FormData(); fd.append('archivo', archivo); fd.append('nota', nota); return reqForm(`${MESA}/excepciones/${id}/fotos`, fd) },
   fotoUrl: (id, mini = true) => _blob('m' + id + mini, `${MESA}/fotos/${id}${mini ? '?mini=true' : ''}`),
 }
+
+// Visita guiada: que ya vio la persona y registro para el SGC (solo admin)
+export const induccion = {
+  mia: () => req('/api/induccion/mia'),
+  marcar: (cuerpo) => req('/api/induccion/marcar', { method: 'POST', body: JSON.stringify(cuerpo) }),
+  registro: (vigente) => req('/api/induccion/registro?vigente=' + vigente),
+  reiniciar: (usuario) => req('/api/induccion/' + encodeURIComponent(usuario), { method: 'DELETE' }),
+}

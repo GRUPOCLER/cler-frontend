@@ -25,8 +25,8 @@ export default function BarraSup({ user, titulo, abrirMenu, salir, onAyuda, chil
   return (
     <header className="barra">
       <button type="button" className="barra-menu" onClick={abrirMenu} aria-label="Abrir menú"><Icono n="menu" /></button>
-      <div className="barra-titulo">{titulo}</div>
-      <div className="busca" role="search">
+      <h1 className="barra-titulo">{titulo}</h1>
+      <div className="busca" role="search" data-tour="buscar">
         <input type="search" className="busca-in" placeholder="Ir a un módulo…" aria-label="Buscar un módulo o sección" value={q}
           onChange={e => { setQ(e.target.value); setBAbierto(true) }} onFocus={() => setBAbierto(true)}
           onBlur={() => setTimeout(() => setBAbierto(false), 150)}
@@ -44,9 +44,9 @@ export default function BarraSup({ user, titulo, abrirMenu, salir, onAyuda, chil
       </div>
       <div className="barra-der">
         {children}
-        {onAyuda && <button type="button" className="btn-sec barra-ayuda" onClick={onAyuda} aria-label="Abrir la ayuda de esta pantalla">Ayuda</button>}
+        {onAyuda && <button type="button" className="btn-sec barra-ayuda" onClick={onAyuda} aria-label="Abrir la ayuda de esta pantalla" data-tour="ayuda">Ayuda</button>}
         <div className="usr" ref={ref}>
-          <button type="button" className="usr-btn" aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
+          <button type="button" className="usr-btn" data-tour="cuenta" aria-label={'Mi cuenta: ' + nombre} aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
             <span className="usr-av" aria-hidden="true">{nombre.trim().slice(0, 1).toUpperCase()}</span>
             <span className="usr-nom">{nombre}</span>
           </button>

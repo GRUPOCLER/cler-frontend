@@ -43,7 +43,7 @@ function Detalle({ id, toast }) {
       <div className="ov-encab">
         <div>
           <div className="an-nota">Incidencia</div>
-          <h1 className="ov-num">{d.folio}</h1>
+          <h2 className="ov-num">{d.folio}</h2>
           <div className="ov-cliente">OV {d.num_ov} | {d.cliente}</div>
           <div className="an-nota">{[d.destino, `Reportada por ${d.creada_por} el ${fechaHora(d.creada_en)}`, d.entrega_folio && 'Entrega SAP ' + d.entrega_folio].filter(Boolean).join(' | ')}</div>
         </div>
@@ -162,7 +162,7 @@ export default function Incidencias({ toast }) {
       {id ? <Detalle id={id} toast={toast} /> : (
         <>
           <div className="ov-cab">
-            <h1 className="an-h1">Incidencias de recepción</h1>
+            <h2 className="an-h1">Incidencias de recepción</h2>
             <div className="ov-cab-acc">{jefe && <button className="btn-sec" onClick={() => setCfg(true)}>Envíos a Raiker</button>}</div>
           </div>
           {res && (

@@ -37,7 +37,7 @@ export default function Tiempos({ toast }) {
 
   return (
     <div className="contenedor ov-pagina">
-      <div className="ov-cab"><h1 className="an-h1">Control de OV</h1></div>
+      <div className="ov-cab"><h2 className="an-h1">Control de OV</h2></div>
       <SubNav activa="reportes" />
 
       <div className="ov-filtros">

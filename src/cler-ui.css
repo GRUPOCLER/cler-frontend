@@ -132,7 +132,7 @@ a{color:var(--accent)}
 /* Estructura */
 .cl-page{max-width:1280px;margin:0 auto;padding:var(--space-5) var(--space-6)}
 .cl-pagehead{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;margin-bottom:var(--space-4)}
-.cl-pagehead h1{font-size:24px;line-height:30px;font-weight:700;margin:0;flex:1 1 auto}
+.cl-pagehead h1,.cl-pagehead h2{font-size:24px;line-height:30px;font-weight:700;margin:0;flex:1 1 auto}
 .cl-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-1);padding:var(--space-5)}
 .cl-card h2{font-size:18px;line-height:24px;font-weight:600;margin:0 0 var(--space-3)}
 

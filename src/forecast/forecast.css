@@ -78,7 +78,7 @@
 /* ---- Estructura de pagina ---- */
 .fc-raiz .vt-sub{margin:4px 0 0;color:var(--ink-2);font-size:14px;line-height:20px;max-width:820px}
 .fc-raiz .vt-pagehead{display:flex;gap:var(--space-3);align-items:flex-end;flex-wrap:wrap;margin-bottom:var(--space-4)}
-.fc-raiz .vt-pagehead h1{margin:0;font-size:24px;line-height:30px}
+.fc-raiz .vt-pagehead h2{margin:0;font-size:24px;line-height:30px}
 .fc-raiz .vt-heroe{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-2)}
 .fc-raiz .vt-heroe__sup{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .fc-raiz .vt-heroe__t{margin:0;font-size:20px;line-height:28px;font-weight:600}
@@ -220,7 +220,7 @@
 
 /* Encabezados de pagina */
 .fc-raiz .vt-pagehead{margin-bottom:var(--space-5)}
-.fc-raiz .vt-pagehead h1{font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.02em}
+.fc-raiz .vt-pagehead h2{font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.02em}
 .fc-raiz .vt-sub{color:var(--ink-2);font-size:14.5px;line-height:22px}
 
 /* Tarjetas, indicadores y tablas */
@@ -321,7 +321,7 @@
 .fc-raiz .cl-tabs button{white-space:nowrap;flex:none}
 @media (max-width:640px){
   .fc-raiz .barra-grupo,.fc-raiz .barra-sep{display:none}
-  .fc-raiz .vt-pagehead h1{font-size:24px;line-height:30px}
+  .fc-raiz .vt-pagehead h2{font-size:24px;line-height:30px}
   .fc-raiz .ip-pct{font-size:36px;line-height:40px}
   .fc-raiz .cl-card{border-radius:12px}
   .fc-raiz .vt-pie{flex-direction:column;gap:4px}

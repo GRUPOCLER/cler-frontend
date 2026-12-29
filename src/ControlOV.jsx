@@ -89,7 +89,7 @@ export default function ControlOV({ toast }) {
   return (
     <div className="contenedor ov-pagina">
       <div className="ov-cab">
-        <h1 className="an-h1">Control de OV</h1>
+        <h2 className="an-h1">Control de OV</h2>
         <div className="ov-cab-acc">
           {ES_JEFE(rol) && <button className="btn-sec" onClick={() => setModalCat(true)}>Categorías de productos</button>}
           {PUEDE_CARGAR(rol) && <button className="btn-principal" onClick={() => setCargarOV(true)}>Cargar OV</button>}
@@ -346,7 +346,7 @@ export function OVDetalle({ toast }) {
       <section className="ov-encab">
         <div>
           <div className="an-nota">Orden de venta</div>
-          <h1 className="ov-num">{d.num_ov}</h1>
+          <h2 className="ov-num">{d.num_ov}</h2>
           <div className="ov-cliente">{d.cliente}</div>
           <div className="an-nota">{[d.destino_ciudad, d.referencia && 'Ref. ' + d.referencia, 'Entrega ' + fechaCorta(d.fecha_entrega)].filter(Boolean).join(' | ')}</div>
         </div>

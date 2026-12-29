@@ -74,7 +74,7 @@ export default function Cargas({ toast }) {
   }
   return (
     <div className="contenedor">
-      <h1 className="ov-num" style={{ fontSize: 22 }}>Cargas masivas</h1>
+      <h2 className="ov-num" style={{ fontSize: 22 }}>Cargas masivas</h2>
       <p className="an-nota">Descarga la plantilla, termina de llenarla en Excel y súbela: los datos se actualizan al momento. Esto solo afecta a esta plataforma; no se escribe nada en Odoo ni en SAP.</p>
 
       {jefeInv && <>

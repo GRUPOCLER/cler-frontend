@@ -179,7 +179,7 @@ export default function Acomodo({ toast }) {
   if (!veInv && !veReh) return <Navigate to="/" replace />
   return (
     <div className="contenedor">
-      <h1 className="ov-num" style={{ fontSize: 22 }}>Recepción y acomodo</h1>
+      <h2 className="ov-num" style={{ fontSize: 22 }}>Recepción y acomodo</h2>
       {alc && alc.restringido && <div className="ov-aviso" role="status">Estás viendo solo tus almacenes: <b>{alc.almacenes.join(', ') || 'sin nombre'}</b>.</div>}
       <div className="tabs" role="tablist">
         {[...(veInv ? [['operar', 'Mercancía nueva'], ['sugerir', 'Consultar ubicación'], ...(gestor ? [['supervisor', 'Supervisor']] : []), ['racks', 'Racks'], ['clases', 'Clases']] : []), ...(veReh ? [['rehab', 'Rehabilitados']] : [])].map(([k, t]) => (

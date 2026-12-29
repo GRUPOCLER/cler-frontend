@@ -111,29 +111,29 @@ export function Dashboard({ irDetalle, onFusionar }) {
         </div>
         <div className="filtros-toolbar">
           <div className="filtro-campo" style={{minWidth:220,flex:2}}>
-            <label>Buscar por folio, OV o traslado</label>
-            <input type="text" placeholder="Ej. CS-2608..., S104773, REM SYG/INT/00032"
+            <label htmlFor="dash-f1">Buscar por folio, OV o traslado</label>
+            <input id="dash-f1" type="text" placeholder="Ej. CS-2608..., S104773, REM SYG/INT/00032"
               value={buscarTexto} onChange={e => setBuscarTexto(e.target.value)} />
           </div>
           <div className="filtro-campo">
-            <label>Desde</label>
-            <input type="date" value={filtros.desde} onChange={e => actualizarFiltro('desde', e.target.value)} />
+            <label htmlFor="dash-f2">Desde</label>
+            <input id="dash-f2" type="date" value={filtros.desde} onChange={e => actualizarFiltro('desde', e.target.value)} />
           </div>
           <div className="filtro-campo">
-            <label>Hasta</label>
-            <input type="date" value={filtros.hasta} onChange={e => actualizarFiltro('hasta', e.target.value)} />
+            <label htmlFor="dash-f3">Hasta</label>
+            <input id="dash-f3" type="date" value={filtros.hasta} onChange={e => actualizarFiltro('hasta', e.target.value)} />
           </div>
           <div className="filtro-campo">
-            <label>Estatus</label>
-            <select value={filtros.estatus} onChange={e => actualizarFiltro('estatus', e.target.value)}>
+            <label htmlFor="dash-f4">Estatus</label>
+            <select id="dash-f4" value={filtros.estatus} onChange={e => actualizarFiltro('estatus', e.target.value)}>
               <option value="">Todos</option>
               <option value="pendiente">Pendiente</option>
               <option value="completada">Completada</option>
             </select>
           </div>
           <div className="filtro-campo">
-            <label>Sistema</label>
-            <select value={filtros.sistema} onChange={e => actualizarFiltro('sistema', e.target.value)}>
+            <label htmlFor="dash-f5">Sistema</label>
+            <select id="dash-f5" value={filtros.sistema} onChange={e => actualizarFiltro('sistema', e.target.value)}>
               <option value="">Todos</option>
               <option value="TAR">Carga agrupada</option>
               <option value="CS">Carga suelta</option>
@@ -141,8 +141,8 @@ export function Dashboard({ irDetalle, onFusionar }) {
             </select>
           </div>
           <div className="filtro-campo">
-            <label>Tipo de orden</label>
-            <select value={filtros.fuente} onChange={e => actualizarFiltro('fuente', e.target.value)}>
+            <label htmlFor="dash-f6">Tipo de orden</label>
+            <select id="dash-f6" value={filtros.fuente} onChange={e => actualizarFiltro('fuente', e.target.value)}>
               <option value="">Todos</option>
               <option value="odoo">Odoo</option>
               <option value="pdf">PDF importado</option>

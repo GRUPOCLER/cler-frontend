@@ -96,19 +96,24 @@ function Migaja() {
 
   if (partes.length < 2) return null   // con un solo nivel repetiría el título de la barra
   return (
-    <div className="migaja">
+    <nav className="migaja" aria-label="Dónde estás">
       {partes.map((p, i) => (
-        <span key={i}>{i > 0 && <span className="migaja-sep">›</span>}{p}</span>
+        <span key={i}>{i > 0 && <span className="migaja-sep" aria-hidden="true">›</span>}{p}</span>
       ))}
-    </div>
+    </nav>
   )
 }
 
 // ── INICIO: modulos del sistema ──────────────────────────
 import { AREAS, AREA_DE, AYUDA } from './navegacion.js'
-import { AyudaPanel, Bienvenida, PrimerosPasos, yaVioBienvenida, marcarBienvenida } from './Ayuda.jsx'
+import { AyudaPanel, PrimerosPasos } from './Ayuda.jsx'
+import Recorrido, { GuiaModulo } from './Recorrido.jsx'
+import { ConfirmarHost } from './Confirmar.jsx'
+import { VERSION, VERSION_MODULO, pasosGenerales, pasosNovedades, novedadesDesde, guiaModulo } from './recorrido.js'
+import { cargarEstado, marcar as marcarInduccion } from './induccion.js'
+import { vigilarDesplazables } from './a11y.js'
 
-function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
+function Inicio({ user, pendientes = 0, pendientesCatalogo = 0, onVisita }) {
   const navigate = useNavigate()
   const claveP = 'cler_pp_' + (user?.usuario || '')
   const [verPasos, setVerPasos] = useState(() => { try { return localStorage.getItem(claveP) !== '1' } catch { return false } })
@@ -121,9 +126,9 @@ function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
   const grupos = AREAS.map(ar => ({ g: ar.nombre, pregunta: ar.pregunta, mods: visibles.filter(m => AREA_DE[m.id] === ar.id) })).filter(x => x.mods.length > 0)
   return (
     <div className="contenedor">
-      <div className="titulo-pag">Hola, {user?.nombre || user?.usuario}</div>
+      <h2 className="titulo-pag">Hola, {user?.nombre || user?.usuario}</h2>
       <div className="sub-pag">Lo que pide atención hoy y tus módulos</div>
-      {verPasos && <PrimerosPasos user={user} onOcultar={ocultarPasos} />}
+      {verPasos && <PrimerosPasos onOcultar={ocultarPasos} onVisita={onVisita} />}
       <section aria-labelledby="inicio-hoy" style={{ marginTop: 16 }}>
         <div className="panel-titulo" id="inicio-hoy">Qué hago hoy</div>
         {hoy.length === 0
@@ -139,7 +144,7 @@ function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
       {grupos.map(({ g, pregunta, mods }) => (
         <section key={g} aria-label={g} style={{ marginTop: 24 }}>
           <div className="panel-titulo">{g}<span className="inicio-pregunta">{pregunta}</span></div>
-          <div className="mod-grid inicio-grid">
+          <div className="mod-grid inicio-grid" data-tour={g === grupos[0].g ? 'inicio-modulos' : undefined}>
             {mods.map(m => {
               const rol = api.rolEn(m.id)
               const entra = !!rol && m.disponible
@@ -185,8 +190,8 @@ export default function App() {
   const [menuColapsado, setMenuColapsado] = useState(() => localStorage.getItem('cler_menu') === 'riel')
   const [menuMovil, setMenuMovil] = useState(false)
   const [ayudaAbierta, setAyudaAbierta] = useState(false)
-  const [bienvenida, setBienvenida] = useState(() => !!api.getUser() && !yaVioBienvenida(api.getUser()))
-  const cerrarBienvenida = () => { marcarBienvenida(api.getUser()); setBienvenida(false) }
+  const [induccion, setInduccion] = useState(null)        // { general, modulos } o null mientras carga
+  const [recorrido, setRecorrido] = useState(null)        // { tipo, pasos, registrar } o null
   const cambiarColapso = (v) => { setMenuColapsado(v); localStorage.setItem('cler_menu', v ? 'riel' : 'ancho') }
   const [pendientesReimpresion, setPendientesReimpresion] = useState(0)
   const [pendientesCatalogo, setPendientesCatalogo] = useState(0)
@@ -274,6 +279,42 @@ export default function App() {
     if (location.pathname === '/reimpresiones') setAvisoPendiente(null)
   }, [location.pathname])
 
+  useEffect(() => (logueado ? vigilarDesplazables() : undefined), [logueado])
+  // ── Visita guiada: la primera vez, y despues de cada actualizacion con novedades ──
+  const rutaAct = location.pathname
+  const enEtiquetaAct = /\/(etiquetas|etiquetas-sueltas|packing)(\/|$)/.test(rutaAct)
+  useEffect(() => {
+    if (!logueado || !accesosListos) return
+    let vivo = true
+    cargarEstado(api.getUser()).then(e => { if (vivo) setInduccion(e) })
+    return () => { vivo = false }
+  }, [logueado, accesosListos])
+  const visitaOfrecida = useRef(false)
+  useEffect(() => {
+    if (!induccion || visitaOfrecida.current || enEtiquetaAct) return
+    visitaOfrecida.current = true
+    const u = api.getUser()
+    if (induccion.general === 0) setRecorrido({ tipo: 'general', pasos: pasosGenerales(u), registrar: true })
+    else if (induccion.general < VERSION) {
+      if (novedadesDesde(induccion.general).length) setRecorrido({ tipo: 'novedades', pasos: pasosNovedades(induccion.general), registrar: true })
+      else setInduccion(marcarInduccion(u, induccion, { tipo: 'novedades', version: VERSION }))   // cambio sin novedades para la gente: no se interrumpe
+    }
+  }, [induccion])
+  const finRecorrido = (res) => {
+    const r = recorrido; setRecorrido(null)
+    if (r && r.registrar && induccion) setInduccion(marcarInduccion(api.getUser(), induccion, { tipo: r.tipo, version: VERSION, resultado: res }))
+  }
+  const repetirVisita = () => { setAyudaAbierta(false); setRecorrido({ tipo: 'general', pasos: pasosGenerales(api.getUser()), registrar: false }) }
+  // Accesibilidad de la navegacion: titulo de pestana por pantalla y foco al contenido al cambiar de pantalla (no en la carga inicial)
+  const primeraRuta = useRef(true)
+  useEffect(() => {
+    if (!logueado) return
+    const t = tituloPagina(rutaAct, moduloDeRuta(rutaAct))
+    document.title = (api.ENTORNO === 'pruebas' ? '[PRUEBAS] ' : '') + t + ' · GRUPO CLER'
+    if (primeraRuta.current) { primeraRuta.current = false; return }
+    const c = document.getElementById('contenido'); if (c) c.focus({ preventScroll: true })
+  }, [rutaAct, logueado])
+
   if (!logueado) return <Login onOk={() => setLogueado(true)} />
   if (!accesosListos) return <div className="cargando" style={{padding:40}}>Cargando...</div>
 
@@ -302,13 +343,21 @@ export default function App() {
   }
 
   const seccion = moduloDeRuta(location.pathname)
+  const modGuia = !['hub', 'cuenta', 'admin'].includes(seccion) && api.tieneModulo(seccion === 'recepcion' ? 'inventario' : seccion) ? seccion : null
+  const guia = induccion && induccion.general >= 1 && !recorrido && !ayudaAbierta && modGuia && (induccion.modulos[modGuia] || 0) < VERSION_MODULO ? guiaModulo(modGuia) : null
   const enVistaEtiqueta = /\/(etiquetas|etiquetas-sueltas|packing)(\/|$)/.test(location.pathname)
 
   return (
     <div className="shell">
+      <a href="#contenido" className="saltar" onClick={(e) => { e.preventDefault(); const c = document.getElementById('contenido'); if (c) c.focus() }}>Saltar al contenido</a>
       <Migaja />
-      {ayudaAbierta && <AyudaPanel modulo={seccion} onCerrar={() => setAyudaAbierta(false)} onRecorrido={() => { setAyudaAbierta(false); setBienvenida(true) }} />}
-      {bienvenida && !enVistaEtiqueta && <Bienvenida user={user} onCerrar={cerrarBienvenida} />}
+      <ConfirmarHost />
+      {ayudaAbierta && <AyudaPanel modulo={seccion} onCerrar={() => setAyudaAbierta(false)} onVisita={repetirVisita} />}
+      {recorrido && !enVistaEtiqueta && <Recorrido key={recorrido.tipo + recorrido.pasos.length} pasos={recorrido.pasos} onFin={finRecorrido} />}
+      {guia && !enVistaEtiqueta && (
+        <GuiaModulo guia={guia} onAyuda={() => setAyudaAbierta(true)}
+          onEntendido={() => setInduccion(marcarInduccion(api.getUser(), induccion, { tipo: 'modulo', version: VERSION_MODULO, modulo: guia.id }))} />
+      )}
       <div className="cuerpo">
         {!enVistaEtiqueta && (
           <Menu user={user} seccion={seccion} pendientes={pendientesReimpresion} pendientesCatalogo={pendientesCatalogo}
@@ -322,9 +371,9 @@ export default function App() {
               {api.rolEn('refacciones') && <AlertasOV toast={toast} />}
             </BarraSup>
           )}
-      <div className="contenido">
+      <main id="contenido" className="contenido" tabIndex={-1}>
         <Routes>
-          <Route path="/" element={<Inicio user={user} pendientes={pendientesReimpresion} pendientesCatalogo={pendientesCatalogo} />} />
+          <Route path="/" element={<Inicio user={user} pendientes={pendientesReimpresion} pendientesCatalogo={pendientesCatalogo} onVisita={repetirVisita} />} />
           <Route path="/cuenta" element={<MiCuenta toast={toast} />} />
           <Route path="/embarques" element={<SoloConAcceso modulo="embarques"><Dashboard irDetalle={irDetalle} onFusionar={() => setModalFusion(true)} /></SoloConAcceso>} />
           <Route path="/nueva" element={<SoloConAcceso modulo="embarques"><NuevaEntrega toast={toast} irDetalle={irDetalle} /></SoloConAcceso>} />
@@ -366,7 +415,7 @@ export default function App() {
           <Route path="/inventario/:seccion" element={<SoloConAcceso modulo="inventario"><Inventario toast={toast} /></SoloConAcceso>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </div>
+</main>
       {!enVistaEtiqueta && <PieCLER />}
         </div>
       </div>

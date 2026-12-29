@@ -39,7 +39,7 @@ export default function ForecastApp() {
   const [user, setUser] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => { cargarPerfil().then(setUser).catch(e => setError(e)) }, [])
-  if (error) return <div className="fc-raiz"><div className="cl-page"><div className="cl-card"><h1 style={{ fontSize: 20 }}>Forecast</h1><p className="cl-error" role="alert">{error.status === 403 ? 'No tienes acceso al módulo Forecast. Pídelo a un administrador.' : error.message}</p></div></div></div>
+  if (error) return <div className="fc-raiz"><div className="cl-page"><div className="cl-card"><h2 style={{ fontSize: 20 }}>Forecast</h2><p className="cl-error" role="alert">{error.status === 403 ? 'No tienes acceso al módulo Forecast. Pídelo a un administrador.' : error.message}</p></div></div></div>
   if (!user) return <div className="fc-raiz"><Cargando /></div>
   return (
     <div className="fc-raiz">
@@ -53,7 +53,7 @@ export default function ForecastApp() {
             <span className="cl-muted">{user.nombre || user.usuario}</span>
           </span>
         </nav>
-        <main className="cl-page">
+        <div className="cl-page">
           <Suspense fallback={<Cargando />}>
             <Routes>
               <Route path="/" element={<Navigate to={inicioDe(user)} replace />} />
@@ -70,7 +70,7 @@ export default function ForecastApp() {
               <Route path="*" element={<Navigate to={inicioDe(user)} replace />} />
             </Routes>
           </Suspense>
-        </main>
+        </div>
         <AsistenteFlotante />
       </ToastProvider>
     </div>
