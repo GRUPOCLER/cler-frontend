@@ -3,7 +3,7 @@ import React, { useEffect, useState, useCallback } from 'react'
 import * as api from './api'
 import { nf } from './util'
 import { Grado } from './Rehab.jsx'
-import { Precios, Venta } from './ComercialVentas.jsx'
+import { Precios, Venta, Cotizador } from './ComercialVentas.jsx'
 
 const com = api.com
 const $ = (n) => '$' + new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 }).format(n || 0)
@@ -176,7 +176,7 @@ export default function Comercial({ toast }) {
   const [pend, setPend] = useState(null)
   const refrescar = useCallback(() => { if (gerencia) com.get('/pendientes').then(setPend).catch(() => {}) }, [gerencia])
   useEffect(() => { refrescar() }, [refrescar])
-  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios']] : []), ...(vende ? [['venta', 'Venta']] : []), ...(cancela ? [['reglas', 'Reglas']] : [])]
+  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios'], ['cotizador', 'Cotizador de rehabilitados']] : []), ...(vende ? [['venta', 'Venta']] : []), ...(cancela ? [['reglas', 'Reglas']] : [])]
   return (
     <div className="contenedor">
       <div className="titulo-pag">Ventas de rehabilitados</div>
@@ -186,6 +186,7 @@ export default function Comercial({ toast }) {
       </div>
       {tab === 'ofertas' && <Ofertas gerencia={gerencia} toast={toast} rol={rol} />}
       {tab === 'precios' && gerencia && <><PorPrecio datos={pend} /><Precios toast={toast} /></>}
+      {tab === 'cotizador' && gerencia && <Cotizador />}
       {tab === 'venta' && vende && <Venta toast={toast} puedeCancelar={cancela} />}
       {tab === 'reglas' && cancela && <Reglas toast={toast} />}
     </div>

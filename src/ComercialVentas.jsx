@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import * as api from './api'
 import { Modal } from './compartido'
-import { fh } from './InvUI'
+import { fh, dinero } from './InvUI'
 import { nf } from './util'
 import { Grado, GRADOS } from './Rehab.jsx'
 
@@ -274,3 +274,55 @@ export function Venta({ toast, puedeCancelar }) {
   )
 }
 
+
+// ---------- cotizador: estimar el precio de venta de un codigo para una clasificacion (no guarda nada) ----------
+export function Cotizador() {
+  const [q, setQ] = useState(''), [lista, setLista] = useState([]), [sel, setSel] = useState(null), [clase, setClase] = useState('B')
+  const [r, setR] = useState(null), [err, setErr] = useState(''), [oc, setOc] = useState(false), [buscando, setBuscando] = useState(false)
+  useEffect(() => {
+    const t = q.trim()
+    if (sel || t.length < 2) { setLista([]); return }
+    setBuscando(true)
+    const h = setTimeout(() => { com.get('/cotizador/productos?q=' + encodeURIComponent(t)).then(d => setLista(d.productos || [])).catch(e => setErr(e.message)).finally(() => setBuscando(false)) }, 350)
+    return () => clearTimeout(h)
+  }, [q, sel])
+  const calcula = useCallback(async (modelo, cl, actualizar) => {
+    if (!modelo) return
+    setOc(true); setErr('')
+    try { setR(await com.post('/cotizador', { modelo, clase: cl, actualizar: !!actualizar })) } catch (e) { setR(null); setErr(e.message) }
+    setOc(false)
+  }, [])
+  const elige = (p) => { setSel(p); setQ(p.codigo); setLista([]); calcula(p.codigo, clase) }
+  const cambiaClase = (g) => { setClase(g); if (sel) calcula(sel.codigo, g) }
+  const limpia = () => { setSel(null); setQ(''); setR(null); setErr('') }
+  const fila = (t, v, sub) => <tr><td>{t}{sub && <div className="sub-pag" style={{ margin: 0 }}>{sub}</div>}</td><td style={{ textAlign: 'right' }}>{v}</td></tr>
+  return (
+    <section className="panel">
+      <div className="panel-titulo">Cotizador de rehabilitados</div>
+      <div className="sub-pag">Escribe el código o el nombre de la maquinaria y elige la clasificación para estimar el precio de venta. Calcula el precio de las clasificaciones B y C a partir del costo del producto. No guarda nada.</div>
+      <Err t={err} />
+      <div className="inv-fila" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <label className="an-campo" style={{ minWidth: 280, flex: '0 1 420px', alignSelf: 'flex-end' }}>Producto (código o nombre)
+          <input className="inp" style={{ minHeight: 36, height: 36 }} value={q} onChange={e => { setQ(e.target.value); if (sel) { setSel(null); setR(null) } }} placeholder="Ej. RMW150" aria-label="Producto" autoComplete="off" /></label>
+        <div><div className="sub-pag" style={{ margin: '0 0 4px' }}>Clasificación</div>
+          <div className="seg-ctl" role="group" aria-label="Clasificación">{['B', 'C'].map(g => <button key={g} className={'seg-btn' + (clase === g ? ' on' : '')} aria-pressed={clase === g} onClick={() => cambiaClase(g)}>{g}</button>)}</div></div>
+        {sel && <button className="btn-sec" onClick={limpia}>Otro producto</button>}
+      </div>
+      {!sel && q.trim().length >= 2 && <div className="lista-scroll" style={{ maxHeight: 260 }}>
+        {buscando && <div className="sub-pag">Buscando maquinaria...</div>}
+        {!buscando && lista.length === 0 && <div className="sub-pag">Sin coincidencias de maquinaria.</div>}
+        {lista.map(p => <button key={p.codigo} className="btn-sec" style={{ display: 'block', width: '100%', textAlign: 'left', minHeight: 36, marginBottom: 4 }} onClick={() => elige(p)}><b>{p.codigo}</b> · {p.descripcion}</button>)}
+      </div>}
+      {oc && <Cargando />}
+      {r && !oc && <div style={{ marginTop: 12 }}>
+        <div className="panel-titulo" style={{ margin: '0 0 4px' }}>{r.modelo}{sel && sel.descripcion ? ' · ' + sel.descripcion : ''} · clasificación {r.clase}</div>
+        <div className="sub-pag" style={{ marginBottom: 6 }}>Precio calculado con las reglas de precios vigentes.</div>
+        <table className="tabla" style={{ maxWidth: 520 }}><tbody>
+          {fila(<b>Precio calculado sin IVA</b>, <b>{dinero(r.precio)}</b>)}
+          {fila('Con IVA (' + Math.round(r.iva * 100) + ' %)', dinero(r.precio_con_iva))}
+          {fila('Tarima completa (-' + r.descuento_tarima + ' %), sin IVA', dinero(r.precio_tarima), 'Con IVA ' + dinero(r.precio_tarima_con_iva))}
+        </tbody></table>
+      </div>}
+    </section>
+  )
+}
