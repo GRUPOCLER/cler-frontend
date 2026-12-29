@@ -20,6 +20,7 @@ import Comercial from './Comercial'
 import SygCompras from './SygCompras'
 import MesaEcommerce from './MesaEcommerce'
 const ForecastApp = lazy(() => import('./forecast/ForecastApp.jsx'))
+const VentasApp = lazy(() => import('./ventas/VentasApp.jsx'))
 import CatalogoOdoo from './CatalogoOdoo.jsx'
 import { AvisoPendiente, ModalFusion } from './modales.jsx'
 import { Login } from './Login.jsx'
@@ -41,6 +42,7 @@ function tituloPagina(pathname, seccion) {
   if (pathname === '/') return 'Inicio'
   if (pathname.startsWith('/cuenta')) return 'Mi cuenta'
   if (pathname.startsWith('/forecast')) return 'Forecast'
+  if (pathname.startsWith('/ventas')) return 'Reporte de ventas'
   if (seccion === 'admin') return 'Administración'
   if (pathname.startsWith('/acomodo')) return 'Recepción y acomodo'
   return MODULOS.find(m => m.id === seccion)?.nombre || 'Embarques'
@@ -64,6 +66,7 @@ function Migaja() {
   if (seccion === 'hub') partes = ['Inicio']
   else if (seccion === 'cuenta') partes = ['Mi cuenta']
   else if (pathname.startsWith('/forecast')) partes = ['Forecast']
+  else if (pathname.startsWith('/ventas')) partes = ['Reporte de ventas']
   else if (seccion === 'admin') partes = ['Administración']
   else if (seccion === 'refacciones') {
     partes = ['Refacciones']
@@ -398,6 +401,7 @@ export default function App() {
           <Route path="/ov/incidencias/:id" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/calculadora" element={<SoloConAcceso modulo="calculadora"><Calculadora toast={toast} /></SoloConAcceso>} />
           <Route path="/forecast/*" element={<SoloConAcceso modulo="forecast"><Suspense fallback={null}><ForecastApp /></Suspense></SoloConAcceso>} />
+          <Route path="/ventas/*" element={<SoloConAcceso modulo="ventas"><Suspense fallback={null}><VentasApp /></Suspense></SoloConAcceso>} />
           <Route path="/mesa-ecommerce" element={<SoloConAcceso modulo="mesa_ecom"><MesaEcommerce toast={toast} /></SoloConAcceso>} />
           <Route path="/compras-syg" element={<SoloConAcceso modulo="compras_syg"><SygCompras toast={toast} /></SoloConAcceso>} />
           <Route path="/comercial" element={<SoloConAcceso modulo="comercial"><Comercial toast={toast} /></SoloConAcceso>} />

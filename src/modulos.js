@@ -31,6 +31,9 @@ export const MODULOS = [
   { id: 'forecast',    nombre: 'Forecast', ruta: '/forecast', disponible: true,
     desc: 'Planeación de la demanda: forecast, plan, compra sugerida, stock proyectado y reportes.',
     roles: ['planeacion', 'director', 'gerente', 'compras', 'captura', 'consulta'] },
+  { id: 'ventas',      nombre: 'Reporte de ventas', ruta: '/ventas', disponible: true,
+    desc: 'Ventas por vendedor y equipo: cumplimiento de meta, acumulado del año, clientes, categorías y reporte narrativo, desde Odoo.',
+    roles: ['jefe_ventas', 'vendedor_ventas'] },
   { id: 'portal_ov',   nombre: 'Seguimiento de OV y guías', ruta: '/portal', disponible: true,
     desc: 'Avance de una OV, guías de paquetería y recepción de la sucursal Raiker.',
     roles: ['vendedor', 'seguimiento', 'sucursal'] },
@@ -89,6 +92,8 @@ export const PERFILES = [
   { id: 'ecom_operativa', nombre: 'Coordinación Operativa (e-commerce)', area: 'vender', desc: 'Libera tandas, registra la OV, envía y confirma la recolección.', modulos: { mesa_ecom: 'coord_operativa' } },
   { id: 'ecom_facturista', nombre: 'Facturista de plataformas', area: 'vender', desc: 'Prepara y aprueba la facturación de la tanda y concilia ingresos.', modulos: { mesa_ecom: 'facturista' } },
   { id: 'compras_syg',   nombre: 'Compras (garantías)',      area: 'syg', desc: 'Consulta el reporte de incidencias y refacciones de Servicio y Garantía.', modulos: { compras_syg: 'compras' } },
+  { id: 'ventas_jefe',   nombre: 'Jefe de ventas', area: 'vender', desc: 'Ve las ventas de todos los vendedores y equipos, carga metas y administra reglas y catálogo.', modulos: { ventas: 'jefe_ventas' } },
+  { id: 'ventas_vendedor', nombre: 'Vendedor (reporte de ventas)', area: 'vender', desc: 'Ve su propio avance de meta, sus clientes y su acumulado del año.', modulos: { ventas: 'vendedor_ventas' } },
   { id: 'fc_planeacion', nombre: 'Planeación de la demanda', area: 'planear', desc: 'Dueño del forecast: calcula, aprueba el plan y administra catálogos y cargas.', modulos: { forecast: 'planeacion' } },
   { id: 'fc_gerente',    nombre: 'Gerente de canal (forecast)', area: 'planear', desc: 'Propone ajustes al plan de sus canales.', modulos: { forecast: 'gerente' } },
   { id: 'fc_compras',    nombre: 'Compras (forecast)',      area: 'planear', desc: 'Consulta la compra sugerida y el stock proyectado de toda la empresa.', modulos: { forecast: 'compras' } },
@@ -105,6 +110,7 @@ export function moduloDeRuta(pathname) {
   if (pathname.startsWith('/ov')) return 'refacciones'
   if (pathname.startsWith('/forecast')) return 'forecast'
   if (pathname.startsWith('/gastos')) return 'gastos'
+  if (pathname.startsWith('/ventas')) return 'ventas'
   if (pathname.startsWith('/portal')) return 'portal_ov'
   if (pathname.startsWith('/compras-syg')) return 'compras_syg'
   if (pathname.startsWith('/mesa-ecommerce')) return 'mesa_ecom'

@@ -46,6 +46,7 @@ function armarMenu(user, pendientes, pendCatalogo) {
   if (api.tieneModulo('portal_ov')) secciones.push({ grupo: nombreArea('portal_ov'), id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
   if (api.tieneModulo('mesa_ecom')) secciones.push({ grupo: nombreArea('mesa_ecom'), id: 'mesa_ecom', nombre: 'Mesa E-commerce', icono: 'lista', ruta: '/mesa-ecommerce', hijos: [] })
   if (api.tieneModulo('compras_syg')) secciones.push({ grupo: nombreArea('compras_syg'), id: 'compras_syg', nombre: 'Reporte para Compras', icono: 'analisis', ruta: '/compras-syg', hijos: [] })
+  if (api.tieneModulo('ventas')) secciones.push({ grupo: nombreArea('ventas'), id: 'ventas', nombre: 'Reporte de ventas', icono: 'analisis', ruta: '/ventas', prefijo: true, hijos: [] })
   if (api.tieneModulo('forecast')) secciones.push({ grupo: nombreArea('forecast'), id: 'forecast', nombre: 'Forecast', icono: 'analisis', ruta: '/forecast', prefijo: true, hijos: [] })
   secciones.sort((a, b) => ordenArea(a.id) - ordenArea(b.id))   // sort estable: conserva el orden dentro de cada area
   const admin = []

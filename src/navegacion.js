@@ -16,7 +16,7 @@ export const AREA_DE = {
   recepcion: 'recibir', rehab: 'recibir',
   refacciones: 'surtir', embarques: 'surtir',
   inventario: 'inventario', catalogo: 'inventario', calculadora: 'inventario',
-  comercial: 'vender', mesa_ecom: 'vender', portal_ov: 'vender',
+  comercial: 'vender', ventas: 'vender', mesa_ecom: 'vender', portal_ov: 'vender',
   compras_syg: 'syg', forecast: 'planear', gastos: 'finanzas',
 }
 export const nombreArea = (id) => (AREAS.find(a => a.id === AREA_DE[id]) || {}).nombre || 'Otros'
@@ -48,6 +48,8 @@ export const AYUDA = {
     pasos: ['Elige el periodo.', 'Revisa los productos con más incidencias (80/20).', 'Corrige los errores de captura que marca el reporte.'] },
   forecast: { para: 'Planear la demanda: el pronóstico, el plan aprobado, la compra sugerida y el stock proyectado.',
     pasos: ['El tablero te dice qué necesita atención.', 'En Forecast revisas y ajustas el plan por canal.', 'Compras y Stock proyectado te dicen cuánto pedir.'] },
+  ventas: { para: 'Ver cómo van las ventas por vendedor y equipo contra su meta, el acumulado del año y los clientes.',
+    pasos: ['Elige el mes y, si eres jefe, el vendedor o equipo.', 'Cumplimiento muestra el avance contra la meta; Acumulado, el año.', 'Clientes y Categorías explican de dónde viene el resultado.'] },
   gastos: { para: 'Ver el gasto de todos los almacenes y sociedades, tomado de Odoo.',
     pasos: ['Elige el periodo y los filtros.', 'Revisa el tablero por tipo de gasto.', 'Las correcciones se hacen en Odoo, no aquí.'] },
 }

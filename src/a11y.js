@@ -1,6 +1,6 @@
 // Las zonas con desplazamiento horizontal (tablas anchas en el celular) deben poder recorrerse con teclado (WCAG 2.1.1).
 // Se marca solo la que realmente desborda: foco con Tab, rol de region y nombre para el lector de pantalla.
-const CANDIDATAS = '.panel,.an-tabla-wrap,.seg-tabla-wrap,.an-sankey-scroll,.asig-cols,.etapas,.ov-rail,.sub-tabs,.topbar-nav'
+const CANDIDATAS = '.cl-tablewrap,.panel,.an-tabla-wrap,.seg-tabla-wrap,.an-sankey-scroll,.asig-cols,.etapas,.ov-rail,.sub-tabs,.topbar-nav'
 export function vigilarDesplazables() {
   let pendiente = false
   const marcar = () => {
