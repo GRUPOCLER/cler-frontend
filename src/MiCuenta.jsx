@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import * as api from './api.js'
 import { MODULOS, nombreRol } from './modulos.js'
 import Icono from './Iconos.jsx'
+import QrMfa, { CodigosRecuperacion } from './QrMfa.jsx'
 
 const fecha = (iso) => iso ? new Date(iso + (iso.endsWith('Z') ? '' : 'Z')).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 
@@ -28,6 +29,44 @@ function CampoClave({ id, etiqueta, valor, set, auto, ayuda }) {
         </button>
       </div>
       {ayuda && <div className="cta-ayuda">{ayuda}</div>}
+    </div>
+  )
+}
+
+// Verificacion en dos pasos con app autenticadora (Microsoft Authenticator, Google Authenticator...)
+function DosPasos({ toast }) {
+  const [e, setE] = useState(null)
+  const [modo, setModo] = useState('')            // '' | alta | codigos | baja
+  const [codigos, setCodigos] = useState([])
+  const [pw, setPw] = useState('')
+  const [cod, setCod] = useState('')
+  const [err, setErr] = useState('')
+  const cargar = () => api.mfaEstado().then(setE).catch(x => toast(x.message, 'error'))
+  useEffect(() => { cargar() }, [])
+  if (!e) return null
+  const baja = async (ev) => {
+    ev.preventDefault(); setErr('')
+    try { await api.mfaDesactivar(pw, cod); setModo(''); setPw(''); setCod(''); toast('Verificación en dos pasos desactivada', 'ok'); cargar() } catch (x) { setErr(x.message) }
+  }
+  return (
+    <div className="panel cta-panel">
+      <div className="panel-titulo">Verificación en dos pasos</div>
+      {modo === '' && (<>
+        <p className="cta-ayuda" style={{ marginTop: 0 }}>{e.activo ? `Activa. Al iniciar sesión se pide el código de tu app autenticadora. Te quedan ${e.codigos_restantes} códigos de recuperación.` : 'Protege tu cuenta con un código que cambia cada 30 segundos en tu teléfono (Microsoft Authenticator, Google Authenticator u otra). Aunque alguien conozca tu contraseña, no podrá entrar.'}</p>
+        {e.activo
+          ? (e.obligatorio ? <p className="cta-ayuda">Es obligatoria para tu perfil.</p> : <button type="button" className="btn-sec" onClick={() => setModo('baja')}>Desactivar</button>)
+          : <button type="button" className="btn-principal" onClick={() => setModo('alta')}>Activar</button>}
+      </>)}
+      {modo === 'alta' && <QrMfa alCancelar={() => setModo('')} alTerminar={(c) => { setCodigos(c); setModo('codigos') }} />}
+      {modo === 'codigos' && <CodigosRecuperacion codigos={codigos} alContinuar={() => { setModo(''); cargar(); toast('Verificación en dos pasos activada', 'ok') }} />}
+      {modo === 'baja' && (
+        <form onSubmit={baja}>
+          <CampoClave id="dp-pw" etiqueta="Tu contraseña" valor={pw} set={setPw} auto="current-password" />
+          <div className="cta-campo"><label htmlFor="dp-cod">Código de la app (o de recuperación)</label><input id="dp-cod" className="inp" value={cod} onChange={x => setCod(x.target.value)} autoComplete="one-time-code" /></div>
+          {err && <div className="cta-error" role="alert">{err}</div>}
+          <div className="cta-acc"><button className="btn-principal" disabled={!pw || cod.length < 6}>Desactivar</button> <button type="button" className="btn-sec" onClick={() => { setModo(''); setErr('') }}>Cancelar</button></div>
+        </form>
+      )}
     </div>
   )
 }
@@ -129,6 +168,8 @@ export default function MiCuenta({ toast }) {
           </div>
         </form>
       </div>
+
+      <DosPasos toast={toast} />
 
       <div className="panel cta-panel">
         <div className="panel-titulo">Tus accesos</div>

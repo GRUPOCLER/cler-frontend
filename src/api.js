@@ -78,16 +78,37 @@ async function reqRaw(path, options = {}, msgError) {
   return res
 }
 
-export async function login(usuario, password) {
-  const data = await req('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ usuario, password })
-  })
+// Rutas del inicio de sesion: un 401 aqui es "datos incorrectos", no una sesion vencida (no se recarga la pagina)
+async function reqAcceso(path, cuerpo, headers = {}) {
+  let res
+  try { res = await fetch(API_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(cuerpo || {}) }) }
+  catch { throw new Error('No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.') }
+  const d = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Error ' + res.status)
+  return d
+}
+function abrirSesion(data) {
   _token = data.token
   localStorage.setItem('cler_token', _token)
   guardarUsuario(data)
   return data
 }
+// Devuelve la sesion abierta, o { mfa_requerido, reto } / { mfa_enrolar, reto } cuando falta el segundo factor
+export async function login(usuario, password) {
+  const data = await reqAcceso('/api/auth/login', { usuario, password })
+  return data.token ? abrirSesion(data) : data
+}
+export async function loginMfa(reto, codigo) { return abrirSesion(await reqAcceso('/api/auth/login-mfa', { reto, codigo })) }
+export const mfaIniciar = (reto) => reqAcceso('/api/auth/mfa/iniciar', { reto }, _token && !reto ? { Authorization: 'Bearer ' + _token } : {})
+export async function mfaActivar(codigo, reto) {
+  const d = await reqAcceso('/api/auth/mfa/activar', { codigo, reto }, _token && !reto ? { Authorization: 'Bearer ' + _token } : {})
+  return { codigos: d.codigos_recuperacion, sesion: d.sesion }
+}
+export const abrirSesionDe = (sesion) => abrirSesion(sesion)
+export const mfaEstado = () => req('/api/auth/mfa')
+export const mfaDesactivar = (password, codigo) => req('/api/auth/mfa/desactivar', { method: 'POST', body: JSON.stringify({ password, codigo }) })
+export const mfaReiniciar = (usuario) => req('/api/auth/mfa/' + encodeURIComponent(usuario), { method: 'DELETE' })
+export const mfaUsuarios = () => req('/api/auth/mfa-usuarios')
 
 export const listarEntregas   = (params = '') => req('/api/entregas/' + (params ? '?' + params : ''))
 export const buscarEntregas   = (termino) => req('/api/entregas/?buscar=' + encodeURIComponent(termino) + '&limite=15')
@@ -593,8 +614,11 @@ export async function guardarCuenta(nombre, email) {
   if (d && _user) { _user = { ..._user, nombre: d.nombre }; localStorage.setItem('cler_user', JSON.stringify(_user)) }
   return d
 }
-export const cambiarPassword = (actual, nueva) =>
-  req('/api/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ actual, nueva }) })
+export const cambiarPassword = async (actual, nueva) => {
+  const d = await req('/api/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ actual, nueva }) })
+  if (d && d.token) { _token = d.token; localStorage.setItem('cler_token', _token) }   // las otras sesiones se cierran; esta continua
+  return d
+}
 
 export const movOdoo = (sku, desde, hasta) => req(`/api/inventario/movimientos-odoo?sku=${encodeURIComponent(sku)}&desde=${desde || ''}&hasta=${hasta || ''}`)
 

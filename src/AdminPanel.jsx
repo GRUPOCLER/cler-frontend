@@ -27,6 +27,12 @@ function ChipsAcceso({ u }) {
 function ModalUsuario({ usuarioActual, esAdmin, onClose, onGuardado, toast, usuarios = [] }) {
   const editando = !!usuarioActual
   const soyGerente = !esAdmin
+  const [tieneMfa, setTieneMfa] = useState(false)
+  useEffect(() => { if (editando && esAdmin) api.mfaUsuarios().then(l => setTieneMfa((l || []).includes(usuarioActual.usuario))).catch(() => {}) }, [])
+  const quitarMfa = async () => {
+    if (!(await confirmar({ titulo: 'Quitar la verificación en dos pasos', mensaje: `${usuarioActual.nombre_display || usuarioActual.usuario} tendrá que configurarla de nuevo en su próximo inicio de sesión si es obligatoria; si no, entrará solo con su contraseña. Hazlo solo si la persona perdió su teléfono y comprobaste quién es.`, textoConfirmar: 'Quitar' }))) return
+    try { await api.mfaReiniciar(usuarioActual.usuario); setTieneMfa(false); toast('Verificación en dos pasos quitada', 'ok') } catch (e) { toast(e.message, 'error') }
+  }
   const [usuario, setUsuario] = useState(usuarioActual?.usuario || '')
   const [email, setEmail] = useState(usuarioActual?.email || '')
   const [nombre, setNombre] = useState(usuarioActual?.nombre_display || '')
@@ -151,6 +157,11 @@ function ModalUsuario({ usuarioActual, esAdmin, onClose, onGuardado, toast, usua
             </>
           )}
 
+          {editando && esAdmin && tieneMfa && (
+            <div style={{marginTop:8,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:13}}>
+              Verificación en dos pasos: activa <button type="button" className="btn-mini" onClick={quitarMfa}>Quitar (perdió el teléfono)</button>
+            </div>
+          )}
           {editando && (
             <label style={{display:'flex',alignItems:'center',gap:8,fontSize:13,cursor:'pointer',marginTop:8}}>
               <input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} />
