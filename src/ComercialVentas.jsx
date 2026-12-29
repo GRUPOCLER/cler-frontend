@@ -300,13 +300,13 @@ export function Cotizador() {
   return (
     <section className="panel">
       <div className="panel-titulo">Cotizador de rehabilitados</div>
-      <div className="sub-pag">Escribe el código o el nombre del producto y elige la clasificación para estimar el precio de venta. AA y A muestran el precio de venta promedio (aproximado); B y C, el precio calculado. No guarda nada.</div>
+      <div className="sub-pag">Escribe el código o el nombre del producto y elige la clasificación para estimar el precio de venta. Calcula el precio de las clasificaciones B y C a partir del costo del producto. No guarda nada.</div>
       <Err t={err} />
       <div className="inv-fila" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label className="an-campo" style={{ minWidth: 280, flex: 1, maxWidth: 420 }}>Producto (código o nombre)
           <input className="inp" style={{ minHeight: 36 }} value={q} onChange={e => { setQ(e.target.value); if (sel) { setSel(null); setR(null) } }} placeholder="Ej. RMW150" aria-label="Producto" autoComplete="off" /></label>
         <div><div className="sub-pag" style={{ margin: '0 0 4px' }}>Clasificación</div>
-          <div className="seg-ctl" role="group" aria-label="Clasificación">{['AA', 'A', 'B', 'C'].map(g => <button key={g} className={'seg-btn' + (clase === g ? ' on' : '')} aria-pressed={clase === g} onClick={() => cambiaClase(g)}>{g}</button>)}</div></div>
+          <div className="seg-ctl" role="group" aria-label="Clasificación">{['B', 'C'].map(g => <button key={g} className={'seg-btn' + (clase === g ? ' on' : '')} aria-pressed={clase === g} onClick={() => cambiaClase(g)}>{g}</button>)}</div></div>
         {sel && <button className="btn-sec" onClick={limpia}>Otro producto</button>}
       </div>
       {!sel && q.trim().length >= 2 && <div className="lista-scroll" style={{ maxHeight: 260 }}>
@@ -317,11 +317,11 @@ export function Cotizador() {
       {oc && <Cargando />}
       {r && !oc && <div style={{ marginTop: 12 }}>
         <div className="panel-titulo" style={{ margin: '0 0 4px' }}>{r.modelo}{sel && sel.descripcion ? ' · ' + sel.descripcion : ''} · clasificación {r.clase}</div>
-        <div className="sub-pag" style={{ marginBottom: 6 }}>{r.tipo === 'promedio' && r.precio == null ? '' : r.tipo === 'promedio' ? <>Precio de venta promedio <b>(aproximado)</b>, con base en {nf(r.ventas)} {r.ventas === 1 ? 'venta registrada' : 'ventas registradas'} de este código en clasificación {r.clase}.</> : 'Precio calculado con las reglas de precios vigentes.'}</div>
+        <div className="sub-pag" style={{ marginBottom: 6 }}>Precio calculado con las reglas de precios vigentes.</div>
         <table className="tabla" style={{ maxWidth: 520 }}><tbody>
-          {fila(<b>{r.tipo === 'promedio' ? 'Precio de venta promedio (aproximado)' : 'Precio calculado'} sin IVA</b>, <b>{r.precio == null ? '' : dinero(r.precio)}</b>)}
-          {fila('Con IVA (' + Math.round(r.iva * 100) + ' %)', r.precio_con_iva == null ? '' : dinero(r.precio_con_iva))}
-          {fila('Tarima completa (-' + r.descuento_tarima + ' %), sin IVA', r.precio_tarima == null ? '' : dinero(r.precio_tarima), r.precio_tarima == null ? '' : 'Con IVA ' + dinero(r.precio_tarima_con_iva))}
+          {fila(<b>Precio calculado sin IVA</b>, <b>{dinero(r.precio)}</b>)}
+          {fila('Con IVA (' + Math.round(r.iva * 100) + ' %)', dinero(r.precio_con_iva))}
+          {fila('Tarima completa (-' + r.descuento_tarima + ' %), sin IVA', dinero(r.precio_tarima), 'Con IVA ' + dinero(r.precio_tarima_con_iva))}
         </tbody></table>
       </div>}
     </section>
