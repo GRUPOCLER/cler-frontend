@@ -634,3 +634,11 @@ export const induccion = {
   registro: (vigente) => req('/api/induccion/registro?vigente=' + vigente),
   reiniciar: (usuario) => req('/api/induccion/' + encodeURIComponent(usuario), { method: 'DELETE' }),
 }
+
+// Correo de avisos (solo administrador): configuracion SMTP, prueba de envio y bitacora
+export const correo = {
+  config: () => req('/api/correo/config'),
+  guardar: (cuerpo) => req('/api/correo/config', { method: 'PUT', body: JSON.stringify(cuerpo) }),
+  probar: (destino) => req('/api/correo/prueba', { method: 'POST', body: JSON.stringify({ destino }) }),
+  envios: () => req('/api/correo/envios'),
+}

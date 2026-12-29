@@ -207,6 +207,84 @@ function PanelPermisos({ usuarios }) {
 }
 
 // ── ALMACENES DE TRASPASO (busca en Odoo, agrega/quita) ──
+
+const PEDIR_A_SISTEMAS = `Para que la plataforma de Grupo CLER pueda mandar avisos, alertas y notificaciones por correo necesito de Sistemas:
+
+1. Un buzón dedicado, por ejemplo avisos@grupocler.com.mx (de preferencia un buzón de servicio, no el de una persona).
+2. Servidor de salida (SMTP): por ejemplo smtp.office365.com o smtp.gmail.com.
+3. Puerto y tipo de cifrado: normalmente 587 con STARTTLS, o 465 con SSL.
+4. Usuario y contraseña de ese buzón. Si el correo es Microsoft 365 o Google, una contraseña de aplicación y que esté permitido el envío SMTP autenticado para ese buzón.
+5. Confirmar que el servidor permite enviar desde la dirección elegida y, si hay filtros, que los correos de la plataforma no caigan en spam (SPF/DKIM del dominio).`
+
+// Correo de avisos: el administrador captura aqui los datos del buzón que envia alertas, avisos y notificaciones
+function PanelCorreo({ toast }) {
+  const [f, setF] = useState(null)
+  const [err, setErr] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const [destino, setDestino] = useState('')
+  const [probando, setProbando] = useState(false)
+  const [res, setRes] = useState(null)
+  const [env, setEnv] = useState([])
+  const cargar = () => { api.correo.config().then(c => setF({ ...c, clave: '' })).catch(e => setErr(e.message)); api.correo.envios().then(setEnv).catch(() => {}) }
+  useEffect(() => { cargar() }, [])
+  if (err) return <div className="sub-pag" role="alert">{err}</div>
+  if (!f) return <div className="cargando">Cargando...</div>
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
+  const guardar = async () => {
+    setGuardando(true); setRes(null)
+    try { const c = await api.correo.guardar({ ...f, puerto: Number(f.puerto) || 587 }); setF({ ...c, clave: '' }); toast('Configuración de correo guardada', 'ok') } catch (e) { toast(e.message, 'error') } finally { setGuardando(false) }
+  }
+  const probar = async () => {
+    setProbando(true); setRes(null)
+    try { const r = await api.correo.probar(destino); setRes(r); api.correo.envios().then(setEnv).catch(() => {}) } catch (e) { setRes({ ok: false, error: e.message }) } finally { setProbando(false) }
+  }
+  const copiar = async () => { try { await navigator.clipboard.writeText(PEDIR_A_SISTEMAS); toast('Texto copiado: pégalo en tu mensaje a Sistemas', 'ok') } catch { toast('No se pudo copiar; selecciona el texto manualmente', 'error') } }
+  const fila = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 12, marginBottom: 12 }
+  return (
+    <div className="panel">
+      <div className="panel-titulo">Correo de avisos</div>
+      <p className="wz-ayuda">Buzón desde el que la plataforma enviará alertas, avisos y notificaciones. La contraseña se guarda cifrada y no vuelve a mostrarse. Hasta que lo actives y la prueba salga bien, no se envía ningún correo.</p>
+      <details style={{ marginBottom: 16 }}>
+        <summary style={{ cursor: 'pointer', minHeight: 36, display: 'flex', alignItems: 'center', fontWeight: 600 }}>Qué pedirle a Sistemas</summary>
+        <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', background: 'var(--surface-sunken, #f4f6f9)', padding: 12, borderRadius: 8, margin: '8px 0' }}>{PEDIR_A_SISTEMAS}</pre>
+        <button type="button" className="btn-sec" onClick={copiar}>Copiar texto</button>
+      </details>
+      <div style={fila}>
+        <div><label className="dim-label" htmlFor="co-srv">Servidor de salida (SMTP)</label><input id="co-srv" className="inp" value={f.servidor} onChange={set('servidor')} placeholder="smtp.office365.com" autoComplete="off" /></div>
+        <div><label className="dim-label" htmlFor="co-pto">Puerto</label><input id="co-pto" className="inp" type="number" min="1" max="65535" value={f.puerto} onChange={set('puerto')} /></div>
+        <div><label className="dim-label" htmlFor="co-seg">Cifrado</label>
+          <select id="co-seg" className="inp" value={f.seguridad} onChange={set('seguridad')}><option value="starttls">STARTTLS (puerto 587)</option><option value="ssl">SSL (puerto 465)</option><option value="ninguna">Ninguno (solo red interna, sin contraseña)</option></select></div>
+      </div>
+      <div style={fila}>
+        <div><label className="dim-label" htmlFor="co-usr">Usuario del buzón</label><input id="co-usr" className="inp" value={f.usuario} onChange={set('usuario')} placeholder="avisos@grupocler.com.mx" autoComplete="off" /></div>
+        <div><label className="dim-label" htmlFor="co-clv">Contraseña {f.tiene_clave ? '(ya hay una guardada; déjala vacía para conservarla)' : ''}</label><input id="co-clv" className="inp" type="password" value={f.clave} onChange={set('clave')} autoComplete="new-password" /></div>
+      </div>
+      <div style={fila}>
+        <div><label className="dim-label" htmlFor="co-rem">Correo remitente</label><input id="co-rem" className="inp" type="email" value={f.remitente_correo} onChange={set('remitente_correo')} placeholder="avisos@grupocler.com.mx" /></div>
+        <div><label className="dim-label" htmlFor="co-nom">Nombre del remitente</label><input id="co-nom" className="inp" value={f.remitente_nombre} onChange={set('remitente_nombre')} /></div>
+        <div><label className="dim-label" htmlFor="co-resp">Responder a (opcional)</label><input id="co-resp" className="inp" type="email" value={f.responder_a} onChange={set('responder_a')} /></div>
+      </div>
+      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 36, marginBottom: 12 }}><input type="checkbox" checked={!!f.activo} onChange={set('activo')} style={{ width: 18, height: 18 }} /> Correo de avisos activo</label>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button type="button" className="btn-principal" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando...' : 'Guardar'}</button>
+        {f.actualizado_por && <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>Última modificación: {f.actualizado_por}, {fechaDMA(f.actualizado)}</span>}
+      </div>
+      <div className="panel-titulo" style={{ marginTop: 24 }}>Probar el envío</div>
+      <p className="wz-ayuda">Guarda primero y manda un correo de prueba. Si falla, aquí aparece el motivo para pasárselo a Sistemas.</p>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 260px' }}><label className="dim-label" htmlFor="co-dest">Enviar prueba a</label><input id="co-dest" className="inp" type="email" value={destino} onChange={e => setDestino(e.target.value)} placeholder="tu.correo@grupocler.com.mx" /></div>
+        <button type="button" className="btn-sec" disabled={probando || !destino} onClick={probar}>{probando ? 'Enviando...' : 'Enviar prueba'}</button>
+      </div>
+      {res && <p role="status" style={{ marginTop: 12, color: res.ok ? 'var(--ok, #1a7f4b)' : 'var(--error, #b42318)' }}>{res.ok ? 'Listo: el correo salió. Revisa la bandeja de entrada (y el spam).' : 'No se pudo enviar: ' + res.error}</p>}
+      {env.length > 0 && <>
+        <div className="panel-titulo" style={{ marginTop: 24 }}>Últimos envíos</div>
+        <table className="tabla"><thead><tr><th scope="col">Fecha</th><th scope="col">Para</th><th scope="col">Asunto</th><th scope="col">Resultado</th></tr></thead>
+          <tbody>{env.map((x, i) => <tr key={i}><td>{fechaDMA(x.fecha)}</td><td>{x.destino}</td><td>{x.asunto}</td><td>{x.ok ? 'Enviado' : 'Falló: ' + (x.error || '')}</td></tr>)}</tbody></table>
+      </>}
+    </div>
+  )
+}
+
 // Registro de induccion: evidencia de que cada persona vio la visita guiada (ISO 9001:2015, 7.2 competencia y 7.3 toma de conciencia)
 const fechaDMA = (iso) => { if (!iso) return ''; const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z'); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() }
 function PanelInduccion({ toast }) {
@@ -502,10 +580,12 @@ export default function AdminPanel({ toast, esAdmin, tabInicial }) {
         <button className={'nav-btn' + (tab === 'almacenes' ? ' activo' : '')} onClick={() => setTab('almacenes')}>Almacenes de traspaso</button>
         <button className={'nav-btn' + (tab === 'cargas' ? ' activo' : '')} onClick={() => setTab('cargas')}>Cargas masivas</button>
         <button className={'nav-btn' + (tab === 'induccion' ? ' activo' : '')} onClick={() => setTab('induccion')}>Inducción</button>
+        <button className={'nav-btn' + (tab === 'correo' ? ' activo' : '')} onClick={() => setTab('correo')}>Correo de avisos</button>
         <button className={'nav-btn' + (tab === 'logs' ? ' activo' : '')} onClick={() => setTab('logs')}>Bitácora</button>
       </div>
 
       {tab === 'induccion' && <PanelInduccion toast={toast} />}
+      {tab === 'correo' && <PanelCorreo toast={toast} />}
       {tab === 'almacenes' && <PanelAlmacenes toast={toast} />}
       {tab === 'cargas' && <Cargas toast={toast} />}
       {tab === 'permisos' && <PanelPermisos usuarios={usuarios} />}
