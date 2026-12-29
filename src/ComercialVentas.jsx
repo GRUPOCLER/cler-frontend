@@ -303,8 +303,8 @@ export function Cotizador() {
       <div className="sub-pag">Escribe el código o el nombre de la maquinaria y elige la clasificación para estimar el precio de venta. Calcula el precio de las clasificaciones B y C a partir del costo del producto. No guarda nada.</div>
       <Err t={err} />
       <div className="inv-fila" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <label className="an-campo" style={{ minWidth: 280, flex: 1, maxWidth: 420 }}>Producto (código o nombre)
-          <input className="inp" style={{ minHeight: 36 }} value={q} onChange={e => { setQ(e.target.value); if (sel) { setSel(null); setR(null) } }} placeholder="Ej. RMW150" aria-label="Producto" autoComplete="off" /></label>
+        <label className="an-campo" style={{ minWidth: 280, flex: '0 1 420px', alignSelf: 'flex-end' }}>Producto (código o nombre)
+          <input className="inp" style={{ minHeight: 36, height: 36 }} value={q} onChange={e => { setQ(e.target.value); if (sel) { setSel(null); setR(null) } }} placeholder="Ej. RMW150" aria-label="Producto" autoComplete="off" /></label>
         <div><div className="sub-pag" style={{ margin: '0 0 4px' }}>Clasificación</div>
           <div className="seg-ctl" role="group" aria-label="Clasificación">{['B', 'C'].map(g => <button key={g} className={'seg-btn' + (clase === g ? ' on' : '')} aria-pressed={clase === g} onClick={() => cambiaClase(g)}>{g}</button>)}</div></div>
         {sel && <button className="btn-sec" onClick={limpia}>Otro producto</button>}
