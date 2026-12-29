@@ -1,5 +1,6 @@
 // Ventas de rehabilitados: ofertas, precios y venta. (OV y guías viven en Seguimiento de OV y guías.)
 import React, { useEffect, useState, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import * as api from './api'
 import { nf } from './util'
 import { Grado } from './Rehab.jsx'
@@ -172,7 +173,9 @@ export default function Comercial({ toast }) {
   const gerencia = rol === 'admin' || rol === 'comercial' || rol === 'gerente_comercial'
   const cancela = rol === 'admin' || rol === 'gerente_comercial'
   const vende = gerencia || rol === 'garantias'
-  const [tab, setTab] = useState('ofertas')
+  const [sp] = useSearchParams()
+  const [tab, setTab] = useState(sp.get('tab') || 'ofertas')
+  useEffect(() => { setTab(sp.get('tab') || 'ofertas') }, [sp])
   const [pend, setPend] = useState(null)
   const refrescar = useCallback(() => { if (gerencia) com.get('/pendientes').then(setPend).catch(() => {}) }, [gerencia])
   useEffect(() => { refrescar() }, [refrescar])

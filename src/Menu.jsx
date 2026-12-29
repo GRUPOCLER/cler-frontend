@@ -8,7 +8,7 @@ function armarMenu(user, pendientes, pendCatalogo) {
   const p = (ruta) => ruta
   const secciones = []
   if (api.tieneModulo('embarques')) secciones.push({
-    id: 'embarques', nombre: 'Embarques', icono: 'embarques', ruta: '/embarques',
+    grupo: 'Almacén y logística', id: 'embarques', nombre: 'Embarques', icono: 'embarques', ruta: '/embarques',
     hijos: api.esJefeEn('embarques') ? [
       { nombre: 'Entregas', icono: 'lista', ruta: '/embarques', prefijo: true, tambien: ['/nueva', '/entregas'] },
       { nombre: 'Análisis', icono: 'analisis', ruta: '/analisis', exacta: true },
@@ -16,7 +16,7 @@ function armarMenu(user, pendientes, pendCatalogo) {
     ] : [],
   })
   if (api.tieneModulo('inventario')) secciones.push({
-    id: 'inventario', nombre: 'Inventario y Operaciones', icono: 'inventario', ruta: '/inventario',
+    grupo: 'Almacén y logística', id: 'inventario', nombre: 'Inventario y Operaciones', icono: 'inventario', ruta: '/inventario',
     hijos: api.nivelInv() >= 2 ? [
       { nombre: 'Mapa y existencias', icono: 'inventario', ruta: '/inventario', excluye: ['/inventario/conteos', '/inventario/admin', '/inventario/movimientos-odoo'] },
       { nombre: 'Conteos', icono: 'ok', ruta: '/inventario/conteos', prefijo: true },
@@ -25,17 +25,27 @@ function armarMenu(user, pendientes, pendCatalogo) {
   })
   const rr = api.rolEn('rehab')
   if (api.tieneModulo('inventario') || rr === 'admin' || rr === 'almacen') secciones.push({
-    id: 'recepcion', nombre: 'Recepción y acomodo', icono: 'recepcion', ruta: '/acomodo', hijos: [],
+    grupo: 'Almacén y logística', id: 'recepcion', nombre: 'Recepción y acomodo', icono: 'recepcion', ruta: '/acomodo', hijos: [],
   })
-  if (api.tieneModulo('rehab')) secciones.push({ id: 'rehab', nombre: 'Rehabilitados', icono: 'rehab', ruta: '/rehabilitados', hijos: [] })
+  if (api.tieneModulo('rehab')) secciones.push({ grupo: 'Almacén y logística', id: 'rehab', nombre: 'Rehabilitados', icono: 'rehab', ruta: '/rehabilitados', hijos: [] })
+  if (api.tieneModulo('comercial')) {
+    const rc = api.rolEn('comercial'); const gerencia = rc === 'admin' || rc === 'comercial' || rc === 'gerente_comercial'
+    secciones.push({ grupo: 'Comercial', id: 'comercial', nombre: 'Ventas de rehabilitados', icono: 'comercial', ruta: '/comercial',
+      hijos: gerencia ? [
+        { nombre: 'Ofertas y precios', icono: 'lista', ruta: '/comercial', exacta: true, sinTab: true },
+        { nombre: 'Cotizador de rehabilitados', icono: 'calculadora', ruta: '/comercial?tab=cotizador', tab: 'cotizador' },
+      ] : [] })
+  }
   if (api.tieneModulo('refacciones')) secciones.push({
-    id: 'refacciones', nombre: 'Refacciones', icono: 'refacciones', ruta: '/ov',
+    grupo: 'Comercial', id: 'refacciones', nombre: 'Refacciones', icono: 'refacciones', ruta: '/ov',
     hijos: [],
   })
-  if (api.tieneModulo('comercial')) secciones.push({ id: 'comercial', nombre: 'Ventas de rehabilitados', icono: 'comercial', ruta: '/comercial', hijos: [] })
-  if (api.tieneModulo('catalogo')) secciones.push({ id: 'catalogo', nombre: 'Catálogo de Pesos y Medidas', icono: 'catalogo', ruta: '/catalogo', hijos: [], aviso: pendCatalogo })
-  if (api.tieneModulo('calculadora')) secciones.push({ id: 'calculadora', nombre: 'Cálculo de unidad', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
-  if (api.tieneModulo('portal_ov')) secciones.push({ id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
+  if (api.tieneModulo('catalogo')) secciones.push({ grupo: 'Almacén y logística', id: 'catalogo', nombre: 'Catálogo de Pesos y Medidas', icono: 'catalogo', ruta: '/catalogo', hijos: [], aviso: pendCatalogo })
+  if (api.tieneModulo('calculadora')) secciones.push({ grupo: 'Almacén y logística', id: 'calculadora', nombre: 'Cálculo de unidad', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
+  if (api.tieneModulo('portal_ov')) secciones.push({ grupo: 'Comercial', id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
+  if (api.tieneModulo('compras_syg')) secciones.push({ grupo: 'Servicio y Garantía', id: 'compras_syg', nombre: 'Reporte para Compras', icono: 'analisis', ruta: '/compras-syg', hijos: [] })
+  const ORDEN = ['Almacén y logística', 'Comercial', 'Servicio y Garantía']
+  secciones.sort((a, b) => ORDEN.indexOf(a.grupo) - ORDEN.indexOf(b.grupo))   // sort estable: conserva el orden dentro de cada grupo
   const admin = []
   if (user?.es_admin || api.esGerenteAlguno()) {
     admin.push({ nombre: 'Administración', icono: 'admin', ruta: '/admin', prefijo: true, tambien: ['/cargas'] })
@@ -44,6 +54,9 @@ function armarMenu(user, pendientes, pendCatalogo) {
 }
 
 function activo(it, pathname, search) {
+  const tabUrl = new URLSearchParams(search || '').get('tab')
+  if (it.tab) return pathname === '/comercial' && tabUrl === it.tab
+  if (it.sinTab) return pathname === '/comercial' && !tabUrl
   if (it.excluye && it.excluye.some(x => pathname.startsWith(x))) return false
   if ((it.tambien || []).some(x => pathname.startsWith(x))) return true
   if (it.exacta) return pathname === it.ruta
@@ -84,12 +97,12 @@ export default function Menu({ user, seccion, pendientes = 0, pendientesCatalogo
         </div>
         <nav className="lat-nav">
           <Item it={{ nombre: 'Inicio', icono: 'inicio', ruta: '/', exacta: true }} />
-          {secciones.length > 0 && <div className="lat-grupo lat-txt">Módulos</div>}
-          {secciones.map(s => {
+          {secciones.map((s, i) => {
             const on = seccion === s.id
             const abierto = abiertos.has(s.id) && s.hijos.length > 0 && !colapsado
             return (
               <div key={s.id} className="lat-bloque">
+                {(i === 0 || secciones[i - 1].grupo !== s.grupo) && <div className="lat-grupo lat-txt">{s.grupo}</div>}
                 <div className={'lat-fila' + (on ? ' on' : '')}>
                   <button type="button" className={'lat-item' + (on ? ' on' : '')} title={s.nombre}
                     aria-current={on && !s.hijos.length ? 'page' : undefined}
@@ -119,4 +132,13 @@ export default function Menu({ user, seccion, pendientes = 0, pendientesCatalogo
       </aside>
     </>
   )
+}
+
+// Destinos planos para el buscador de la barra superior: modulos y sus secciones, solo los que el usuario puede abrir.
+export function destinosMenu(user) {
+  const { secciones, admin } = armarMenu(user, 0, 0)
+  const out = []
+  secciones.forEach(s => { out.push({ nombre: s.nombre, ruta: s.ruta, grupo: s.grupo }); (s.hijos || []).forEach(h => out.push({ nombre: h.nombre, ruta: h.ruta, grupo: s.nombre })) })
+  admin.forEach(a => out.push({ nombre: a.nombre, ruta: a.ruta, grupo: 'Administración' }))
+  return out
 }

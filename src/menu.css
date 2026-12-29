@@ -125,3 +125,13 @@
 .adm-clave{display:flex;gap:8px;}
 .adm-clave .inp{flex:1;}
 .adm-ayuda{font-size:12px;color:var(--ink-3);margin:4px 0 12px;}
+
+/* Buscador de modulos en la barra superior */
+.busca{position:relative;flex:1 1 260px;max-width:420px;margin:0 16px;}
+.busca-in{width:100%;box-sizing:border-box;min-height:36px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;}
+.busca-lista{position:absolute;top:42px;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-2);padding:6px;z-index:30;display:flex;flex-direction:column;}
+.busca-op{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:40px;padding:0 10px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;text-align:left;}
+.busca-op:hover,.busca-op:focus-visible{background:var(--accent-soft);}
+.busca-op span{font-size:12px;color:var(--ink-3);}
+.busca-vacio{padding:10px;font-size:13px;color:var(--ink-2);}
+@media (max-width:700px){.busca{margin:0 8px;flex-basis:140px;}}
