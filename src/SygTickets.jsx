@@ -15,12 +15,16 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
   const [error, setError] = useState('')
   const [subiendo, setSubiendo] = useState(false)
   const [res, setRes] = useState(null)
+  const [val, setVal] = useState(null)
+  const [coh, setCoh] = useState(null)
+  const [desdeCoh, setDesdeCoh] = useState('2025-12-30')
   const leer = () => api.sygTicketsEstado().then(setEstado).catch(e => setError(e.message))
   useEffect(() => { leer() }, [])
   useEffect(() => {
     if (!estado || !estado.cargada) return
-    setR(null); api.sygTicketsResumen().then(setR).catch(e => setError(e.message))
+    setR(null); setVal(null); api.sygTicketsResumen().then(setR).catch(e => setError(e.message)); api.sygTicketsValidacion().then(setVal).catch(() => setVal({ sin_ors: true }))
   }, [estado && estado.en])
+  useEffect(() => { if (estado && estado.cargada) { setCoh(null); api.sygTicketsCoherencia(desdeCoh).then(setCoh).catch(() => setCoh({ sin_ors: true })) } }, [estado && estado.en, desdeCoh])
   async function subir(e) {
     const f = e.target.files[0]; e.target.value = ''
     if (!f) return
@@ -39,6 +43,43 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
       <p className="an-nota">Respaldo propio: se guarda en la base del sistema y se actualiza por folio, así que el reporte no depende de korei.mx. {estado && estado.cargada ? <>Última carga: <b>{estado.archivo}</b>, {fechaHora(estado.en)} · {nf(estado.total)} tickets.</> : 'Aún no se cargan tickets.'}</p>
       {cal && cal.conteos && Object.keys(cal.conteos).length > 0 && (
         <ul className="an-nota">{Object.entries(cal.conteos).map(([c, n]) => <li key={c}>{nf(n)} · {NOM[c] || c}{cal.ejemplos && cal.ejemplos[c] ? ` (ej. ${cal.ejemplos[c].slice(0, 3).join(', ')})` : ''}</li>)}</ul>)}
+      {val && !val.vacio && (val.sin_ors
+        ? <p className="an-nota">Para ligar los tickets con las ORs falta cargar la base de ORs de SyG.</p>
+        : <div className="panel">
+          <div className="panel-titulo">Validación del cruce: folio de la OR contra los tickets cargados</div>
+          <p className="an-nota">Primero se toma el folio KMX de cada OR, se busca entre los {nf(val.tickets_cargados)} tickets cargados (folios {val.rango_folios_cargados[0]} a {val.rango_folios_cargados[1]}) y después se ligan.</p>
+          <div className="sg-kpis">
+            <Kpi titulo="ORs de garantía sin folio" valor={nf(val.ors_deben_sin_folio)} nota={`de ${nf(val.ors_deben_traer_ticket)} que deben traerlo (defecto de fábrica, reparación con costo, paquetería, incompleta) · ${nf(val.ors_internas_sin_folio)} internas sin folio son correctas`} />
+            <Kpi titulo="ORs ligadas a un ticket" valor={nf(val.ors_ligadas)} nota={`${nf(val.folios_ligados)} tickets distintos · ${nf(val.tickets_con_varias_ors)} con más de una OR`} heroe />
+            <Kpi titulo="Folios no encontrados" valor={nf(val.folios_no_encontrados)} nota={`${nf(val.ors_no_ligadas)} ORs · ${nf(val.folios_fuera_del_rango_cargado)} fuera del rango cargado`} />
+            <Kpi titulo="Tickets sin OR" valor={nf(val.tickets_sin_or)} nota="cargados pero ninguna OR los menciona" />
+          </div>
+          {val.deben_sin_folio_lista.length > 0 && <>
+            <div className="panel-titulo">ORs que según la política deben traer ticket y no lo traen <CsvBtn nombre="syg_ors_sin_ticket" cols={['OR', 'Tipo de problema', 'Estatus', 'Producto', 'Creada']} filas={val.deben_sin_folio_lista.map(x => [x.or, x.problema, x.estatus, x.equipo, x.creada])} /></div>
+            <table className="tabla"><thead><tr><th>OR</th><th>Tipo de problema</th><th>Estatus</th><th>Producto</th><th>Creada</th></tr></thead>
+              <tbody>{val.deben_sin_folio_lista.slice(0, 10).map(x => <tr key={x.or}><td>{x.or}</td><td>{x.problema}</td><td>{x.estatus}</td><td>{x.equipo}</td><td>{x.creada}</td></tr>)}</tbody></table>
+            <p className="an-nota">Política de captura GUI-ECO-SYG-003: el ticket va en la OR de garantía para ligarla con la plataforma. Se muestran 10 de {nf(val.ors_deben_sin_folio)}; el CSV trae hasta 200.</p>
+          </>}
+          {val.folios_no_encontrados > 0 && <>
+            <div className="panel-titulo">Folios de OR que no están en los tickets cargados <CsvBtn nombre="syg_folios_no_encontrados" cols={['Folio', 'ORs', 'Fuera del rango cargado']} filas={val.no_encontrados.map(x => [x.folio, x.ors.join(' | '), x.fuera_de_rango ? 'Sí' : 'No'])} /></div>
+            <table className="tabla"><thead><tr><th>Folio</th><th>ORs</th><th>¿Fuera del rango cargado?</th></tr></thead>
+              <tbody>{val.no_encontrados.slice(0, 15).map(x => <tr key={x.folio}><td className="cg-mono">{x.folio}</td><td>{x.ors.join(', ')}</td><td>{x.fuera_de_rango ? 'Sí: falta ese tramo del CSV' : 'No: revisar el folio'}</td></tr>)}</tbody></table>
+            {val.folios_no_encontrados > 15 && <p className="an-nota">Se muestran 15 de {nf(val.folios_no_encontrados)}; el CSV trae hasta 200.</p>}
+          </>}
+          <p className="an-nota">{val.lectura}</p>
+        </div>)}
+      {coh && !coh.vacio && !coh.sin_ors && (
+        <div className="panel">
+          <div className="panel-titulo">La OR contra su ticket de plataforma</div>
+          <nav className="sg-chips" aria-label="Periodo">{[['2025-12-30', 'Desde que entró la política'], ['', 'Toda la base']].map(([v, t]) => <button key={v} type="button" className={'chip' + (desdeCoh === v ? ' chip-ok' : '')} onClick={() => setDesdeCoh(v)}>{t}</button>)}</nav>
+          <p className="an-nota">El ticket es la fuente de verdad (GUI-ECO-SYG-003). De {nf(coh.ors_ligadas)} ORs ligadas, <b>{nf(coh.ors_con_observacion)}</b> ({pct(coh.pct)}) tienen algo que revisar.</p>
+          <div className="sg-kpis">{coh.reglas.map(x => <Kpi key={x.regla} titulo={x.regla === 'modelo_distinto' ? 'Producto distinto al del ticket' : x.regla === 'distribuidor_distinto' ? 'Socio distinto al distribuidor' : x.regla === 'or_antes_del_ticket' ? 'OR anterior al ticket' : x.regla === 'ticket_cerrado_or_abierta' ? 'Ticket cerrado, OR abierta' : 'OR cerrada, ticket abierto'} valor={nf(x.ors)} nota={x.texto} />)}</div>
+          {coh.lista.length > 0 && <>
+            <div className="panel-titulo">Detalle <CsvBtn nombre="syg_coherencia_or_ticket" cols={['OR', 'Ticket', 'Qué revisar', 'Detalle', 'Estatus OR', 'Creada']} filas={coh.lista.map(x => [x.or, x.ticket, (coh.reglas.find(g => g.regla === x.regla) || {}).texto, x.detalle, x.estatus, x.creada])} /></div>
+            <table className="tabla"><thead><tr><th>OR</th><th>Ticket</th><th>Qué revisar</th><th>Detalle</th></tr></thead>
+              <tbody>{coh.lista.slice(0, 12).map((x, i) => <tr key={x.or + x.regla + i}><td>{x.or}</td><td className="cg-mono">{x.ticket}</td><td>{(coh.reglas.find(g => g.regla === x.regla) || {}).texto}</td><td>{x.detalle}</td></tr>)}</tbody></table>
+            <p className="an-nota">Se muestran 12; el CSV trae hasta 500. Son observaciones, no errores confirmados.</p></>}
+        </div>)}
       <Estado cargando={estado && estado.cargada && !r && !error} error={error}>
         {r && !r.vacio && (
           <>
@@ -47,7 +88,7 @@ export default function SygTickets({ puedeCargar, toast, hayOrs }) {
               <Kpi titulo="Tasa de cierre" valor={pct(k.tasa_cierre)} nota="los tickets recientes aún están en proceso, por eso baja" />
               <Kpi titulo="Días al cierre (mediana)" valor={k.dias_mediana == null ? '-' : nf(k.dias_mediana, 1)} nota={`9 de cada 10 en ${k.dias_p90 == null ? '-' : nf(k.dias_p90, 0)} días`} />
               <Kpi titulo="Tickets sin OR" valor={nf(k.sin_or)} nota={`${pct(k.pct_sin_or)} de los tickets`} />
-              <Kpi titulo="ORs sin ticket" valor={hayOrs ? nf(k.ors_sin_ticket) : '-'} nota={hayOrs ? `${nf(k.ors_con_ticket)} ORs sí traen ticket · ${nf(k.ors_ticket_no_encontrado)} apuntan a un ticket que no está cargado` : 'Carga la base de ORs'} />
+              <Kpi titulo="ORs de garantía sin ticket" valor={hayOrs ? nf(k.ors_garantia_sin_ticket) : '-'} nota={hayOrs ? `Son las que según la política deben traerlo. Las internas (rehabilitación, ensamble…) no llevan ticket` : 'Carga la base de ORs'} />
             </div>
             <div className="sg-grid dos">
               <TarjetaGrafica titulo="Tickets por mes" sub="Recibidos y cerrados · el último mes aún no cierra" csv="syg_tickets_por_mes" tabla={{ cols: ['Mes', 'Tickets', 'Cerrados', 'Tasa de cierre', 'Mediana días'], filas: r.por_mes.map(m => [m.mes, m.tickets, m.cerrados, pct(m.tasa_cierre), m.dias_mediana ?? '']) }}>

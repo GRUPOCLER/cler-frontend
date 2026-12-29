@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import * as api from './api.js'
 import { Modal } from './compartido.jsx'
-import { MODULOS, ROLES, nombreRol } from './modulos.js'
+import { MODULOS, ROLES, PERFILES, nombreRol } from './modulos.js'
+import Cargas from './Cargas.jsx'
 
 // Quien puede entrar a que, y con que rol (por modulo)
 function ChipsAcceso({ u }) {
@@ -16,7 +17,7 @@ function ChipsAcceso({ u }) {
 }
 
 // ── MODAL: CREAR / EDITAR USUARIO ────────────────────────
-function ModalUsuario({ usuarioActual, esAdmin, onClose, onGuardado, toast }) {
+function ModalUsuario({ usuarioActual, esAdmin, onClose, onGuardado, toast, usuarios = [] }) {
   const editando = !!usuarioActual
   const soyGerente = !esAdmin
   const [usuario, setUsuario] = useState(usuarioActual?.usuario || '')
@@ -28,6 +29,24 @@ function ModalUsuario({ usuarioActual, esAdmin, onClose, onGuardado, toast }) {
   const [activo, setActivo] = useState(usuarioActual ? usuarioActual.activo : true)
   const [guardando, setGuardando] = useState(false)
 
+  const [perfil, setPerfil] = useState('')
+  const [clave, setClave] = useState('')        // contraseña temporal generada (se muestra para entregarla)
+  const aplicarPerfil = (id) => {
+    setPerfil(id)
+    const p = PERFILES.find(x => x.id === id)
+    if (p) setModulos({ ...p.modulos })
+  }
+  const copiarDe = (u) => {
+    const o = usuarios.find(x => x.usuario === u)
+    if (o) { setModulos({ ...(o.modulos || {}) }); setAdmin(!!o.es_admin); setPerfil('') }
+  }
+  const generarClave = () => {
+    const l = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ', n = '23456789'
+    const al = (s, k) => Array.from(crypto.getRandomValues(new Uint32Array(k)), v => s[v % s.length]).join('')
+    const c = al(l, 7) + al(n, 3)
+    setPassword(c); setClave(c)
+  }
+  const copiarClave = async () => { try { await navigator.clipboard.writeText(clave); toast('Contraseña copiada', 'ok') } catch { toast('Cópiala a mano', 'error') } }
   const setMod = (id, rol) => setModulos(m => {
     const n = { ...m }
     if (rol) n[id] = rol; else delete n[id]
@@ -71,9 +90,14 @@ function ModalUsuario({ usuarioActual, esAdmin, onClose, onGuardado, toast }) {
           <label className="dim-label">Nombre para mostrar</label>
           <input className="inp" style={{marginBottom:12}} value={nombre} onChange={e => setNombre(e.target.value)} />
 
-          <label className="dim-label">{editando ? 'Nueva contraseña (opcional)' : 'Contraseña'}</label>
-          <input className="inp" style={{marginBottom:12}} type="password" value={password}
-            onChange={e => setPassword(e.target.value)} placeholder={editando ? 'Dejar en blanco para no cambiar' : ''} />
+          <label className="dim-label">{editando ? 'Nueva contraseña (opcional)' : 'Contraseña inicial'}</label>
+          <div className="adm-clave">
+            <input className="inp" type={clave ? 'text' : 'password'} value={password} autoComplete="new-password"
+              onChange={e => { setPassword(e.target.value); setClave('') }} placeholder={editando ? 'Dejar en blanco para no cambiar' : ''} />
+            <button type="button" className="btn-sec" onClick={generarClave}>Generar</button>
+            {clave && <button type="button" className="btn-sec" onClick={copiarClave}>Copiar</button>}
+          </div>
+          <p className="adm-ayuda">Entrégala a la persona; ella la cambia en Mi cuenta.</p>
 
           {soyGerente ? (
             <p style={{fontSize:12,color:'var(--text3)',lineHeight:1.5,marginBottom:12}}>
@@ -81,7 +105,23 @@ function ModalUsuario({ usuarioActual, esAdmin, onClose, onGuardado, toast }) {
             </p>
           ) : (
             <>
-              <label className="dim-label">Acceso por módulo</label>
+              <label className="dim-label">Perfil</label>
+              <div className="adm-perfiles" role="group" aria-label="Perfiles de acceso">
+                {PERFILES.map(p => (
+                  <button key={p.id} type="button" className={'adm-perfil' + (perfil === p.id ? ' on' : '')} aria-pressed={perfil === p.id}
+                    onClick={() => aplicarPerfil(p.id)}>{p.nombre}</button>
+                ))}
+              </div>
+              <div className="adm-fila">
+                {usuarios.length > 0 && (
+                  <select className="inp" value="" onChange={e => copiarDe(e.target.value)} aria-label="Copiar accesos de otro usuario">
+                    <option value="">Copiar accesos de otro usuario…</option>
+                    {usuarios.filter(x => x.usuario !== usuario).map(x => <option key={x.usuario} value={x.usuario}>{x.nombre_display || x.usuario}</option>)}
+                  </select>
+                )}
+                <button type="button" className="btn-mini" onClick={() => { setModulos({}); setPerfil('') }}>Quitar todos</button>
+              </div>
+              <label className="dim-label">Acceso por módulo (ajusta lo que haga falta)</label>
               <div className="acc-matriz">
                 {MODULOS.map(m => (
                   <div key={m.id} className="acc-fila">
@@ -90,7 +130,7 @@ function ModalUsuario({ usuarioActual, esAdmin, onClose, onGuardado, toast }) {
                       {!m.disponible && <div className="acc-nota">Aún sin pantallas en esta app</div>}
                     </div>
                     <select className="inp acc-sel" disabled={admin} value={admin ? '' : (modulos[m.id] || '')}
-                      onChange={e => setMod(m.id, e.target.value)}>
+                      onChange={e => { setMod(m.id, e.target.value); setPerfil('') }}>
                       <option value="">{admin ? 'Todo (administrador)' : 'Sin acceso'}</option>
                       {!admin && m.roles.map(r => <option key={r} value={r}>{nombreRol(r)}</option>)}
                     </select>
@@ -372,11 +412,13 @@ function ModalAlmacenesUsuario({ usuario, onClose, toast }) {
   )
 }
 
-export default function AdminPanel({ toast, esAdmin }) {
-  const [tab, setTab] = useState('usuarios')
+export default function AdminPanel({ toast, esAdmin, tabInicial }) {
+  const [tab, setTab] = useState(tabInicial || (esAdmin ? 'usuarios' : 'operadores'))
   const [usuarios, setUsuarios] = useState(null)
   const [logs, setLogs] = useState(null)
   const [modalUsuario, setModalUsuario] = useState(undefined)
+  const [buscar, setBuscar] = useState('')
+  const [fModulo, setFModulo] = useState('')
   const [modalAlmacenesUsuario, setModalAlmacenesUsuario] = useState(null) // nombre de usuario | null
 
   const cargarUsuarios = () => api.listarUsuarios().then(setUsuarios).catch(e => toast(e.message, 'error'))
@@ -387,15 +429,20 @@ export default function AdminPanel({ toast, esAdmin }) {
     if (tab === 'logs' && !logs) cargarLogs()
   }, [tab])
 
-  // Un Gerente solo puede registrar operadores, sin ver listas
+  // Un Gerente registra operadores (sin ver listas) y hace cargas masivas
   if (!esAdmin) {
     return (
       <div className="contenedor">
-        <div className="titulo-pag">Registrar operador</div>
-        <div className="sub-pag">Como Gerente puedes dar de alta cuentas de Operador</div>
-        <div className="panel">
-          <button className="btn-principal" onClick={() => setModalUsuario(null)}>+ Registrar operador</button>
+        <div className="titulo-pag">Administración</div>
+        <div className="topbar-nav" style={{marginBottom:20}}>
+          <button className={'nav-btn' + (tab === 'operadores' ? ' activo' : '')} onClick={() => setTab('operadores')}>Registrar operador</button>
+          <button className={'nav-btn' + (tab === 'cargas' ? ' activo' : '')} onClick={() => setTab('cargas')}>Cargas masivas</button>
         </div>
+        {tab === 'cargas' ? <Cargas toast={toast} /> : (
+          <div className="panel">
+            <button className="btn-principal" onClick={() => setModalUsuario(null)}>+ Registrar operador</button>
+          </div>
+        )}
         {modalUsuario !== undefined && (
           <ModalUsuario usuarioActual={modalUsuario} esAdmin={esAdmin} toast={toast}
             onClose={() => setModalUsuario(undefined)}
@@ -407,17 +454,18 @@ export default function AdminPanel({ toast, esAdmin }) {
 
   return (
     <div className="contenedor">
-      <div className="titulo-pag">Administracion</div>
-      <div className="sub-pag">Usuarios, acceso por módulo y bitácora de acciones</div>
+      <div className="titulo-pag">Administración</div>
 
       <div className="topbar-nav" style={{marginBottom:20}}>
         <button className={'nav-btn' + (tab === 'usuarios' ? ' activo' : '')} onClick={() => setTab('usuarios')}>Usuarios</button>
         <button className={'nav-btn' + (tab === 'permisos' ? ' activo' : '')} onClick={() => setTab('permisos')}>Quién puede qué</button>
         <button className={'nav-btn' + (tab === 'almacenes' ? ' activo' : '')} onClick={() => setTab('almacenes')}>Almacenes de traspaso</button>
-        <button className={'nav-btn' + (tab === 'logs' ? ' activo' : '')} onClick={() => setTab('logs')}>Bitacora</button>
+        <button className={'nav-btn' + (tab === 'cargas' ? ' activo' : '')} onClick={() => setTab('cargas')}>Cargas masivas</button>
+        <button className={'nav-btn' + (tab === 'logs' ? ' activo' : '')} onClick={() => setTab('logs')}>Bitácora</button>
       </div>
 
       {tab === 'almacenes' && <PanelAlmacenes toast={toast} />}
+      {tab === 'cargas' && <Cargas toast={toast} />}
       {tab === 'permisos' && <PanelPermisos usuarios={usuarios} />}
 
       {tab === 'usuarios' && (
@@ -429,13 +477,23 @@ export default function AdminPanel({ toast, esAdmin }) {
               + Nuevo usuario
             </button>
           </div>
+          <div className="adm-fila">
+            <input className="inp" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar por usuario, nombre o correo" aria-label="Buscar usuario" />
+            <select className="inp" value={fModulo} onChange={e => setFModulo(e.target.value)} aria-label="Filtrar por módulo">
+              <option value="">Todos los módulos</option>
+              {MODULOS.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+            </select>
+          </div>
           {!usuarios ? <div className="cargando">Cargando...</div>
             : usuarios.length === 0 ? <div className="vacio">Sin usuarios.</div>
             : (
             <table className="tabla">
               <thead><tr><th>Usuario</th><th>Nombre</th><th>Acceso por módulo</th><th>Estatus</th><th>Último acceso</th><th></th></tr></thead>
               <tbody>
-                {usuarios.map(u => (
+                {usuarios.filter(u => {
+                  const t = buscar.trim().toLowerCase()
+                  return (!t || [u.usuario, u.nombre_display, u.email].some(x => (x || '').toLowerCase().includes(t))) && (!fModulo || u.es_admin || (u.modulos || {})[fModulo])
+                }).map(u => (
                   <tr key={u.usuario} onClick={() => setModalUsuario(u)}>
                     <td style={{fontWeight:700}}>{u.usuario}</td>
                     <td>{u.nombre_display || '—'}</td>
@@ -479,7 +537,7 @@ export default function AdminPanel({ toast, esAdmin }) {
       )}
 
       {modalUsuario !== undefined && (
-        <ModalUsuario usuarioActual={modalUsuario} esAdmin={esAdmin} toast={toast}
+        <ModalUsuario usuarioActual={modalUsuario} esAdmin={esAdmin} toast={toast} usuarios={usuarios || []}
           onClose={() => setModalUsuario(undefined)}
           onGuardado={() => { setModalUsuario(undefined); cargarUsuarios() }} />
       )}

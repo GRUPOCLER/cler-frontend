@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
 import { VistaSeguimiento } from './Seguimiento.jsx'
+import GuiasLista from './GuiasLista.jsx'
 import { nf, fechaHora } from './util'
 
 const TXT_REC = { completa: 'Recibida completa', con_diferencias: 'Recibida con diferencias' }
@@ -48,7 +49,7 @@ function Buscar({ toast, onAbrirRecepcion }) {
               {d.recepcion
                 ? <span className={'chip ' + (d.recepcion.estado === 'completa' ? 'chip-ok' : 'chip-warn')}>{TXT_REC[d.recepcion.estado]} el {fechaHora(d.recepcion.en)}{d.recepcion.incidencia ? ` | ${d.recepcion.incidencia.folio}: ${d.recepcion.incidencia.estado.replace('_', ' ')}` : ''}</span>
                 : <span className="an-nota">Pendiente de que la sucursal confirme lo recibido.</span>}
-              {d.recibible && !d.recepcion && rol !== 'vendedor' && <button className="btn-sec" onClick={() => onAbrirRecepcion(d.num_ov)}>Capturar recepción</button>}
+              {d.recibible && !d.recepcion && (rol === 'sucursal' || rol === 'admin') && <button className="btn-sec" onClick={() => onAbrirRecepcion(d.num_ov)}>Capturar recepción</button>}
             </div>
           )}
           <VistaSeguimiento d={d} />
@@ -199,20 +200,24 @@ function Recepciones({ toast, abrir, setAbrir }) {
 export default function Portal({ toast }) {
   const rol = api.rolEn('portal_ov')
   const captura = rol === 'sucursal' || rol === 'admin'
+  const guias = rol === 'vendedor' || rol === 'seguimiento' || rol === 'admin'
+  const tabs = [['consulta', 'Consultar OV'], ...(guias ? [['guias', 'Guías']] : []), ...(captura ? [['recepcion', 'Recepción Raiker']] : [])]
   const [tab, setTab] = useState(rol === 'sucursal' ? 'recepcion' : 'consulta')
   const [abrir, setAbrir] = useState(null)
   const ir = (n) => { setAbrir(n); setTab('recepcion') }
   return (
     <div className="contenedor portal-pag">
-      <h1 className="an-h1">Consulta de OV</h1>
-      {captura && (
-        <div className="sub-tabs" role="tablist" aria-label="Secciones del portal">
-          {[['consulta', 'Consultar OV'], ['recepcion', 'Recepción Raiker']].map(([id, n]) => (
+      <h1 className="an-h1">Seguimiento de OV y guías</h1>
+      {tabs.length > 1 && (
+        <div className="sub-tabs" role="tablist" aria-label="Secciones">
+          {tabs.map(([id, n]) => (
             <button key={id} role="tab" aria-selected={tab === id} className={'sub-tab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{n}</button>
           ))}
         </div>
       )}
-      {tab === 'consulta' ? <Buscar toast={toast} onAbrirRecepcion={ir} /> : <Recepciones toast={toast} abrir={abrir} setAbrir={setAbrir} />}
+      {tab === 'consulta' && <Buscar toast={toast} onAbrirRecepcion={ir} />}
+      {tab === 'guias' && guias && <GuiasLista gerencia={rol !== 'vendedor'} />}
+      {tab === 'recepcion' && captura && <Recepciones toast={toast} abrir={abrir} setAbrir={setAbrir} />}
     </div>
   )
 }

@@ -87,7 +87,7 @@ function Reconteo({ id, toast, onCambio }) {
     <>
       <div className="panel">
         <div className="panel-titulo">Elegir ubicaciones para recontar</div>
-        <div className="sub-pag">Se recuenta por otra persona. A ciegas = no ve la cuenta anterior. La cuenta anterior queda en el historial.</div>
+        <div className="sub-pag">Lo recuenta otra persona; “a ciegas” no ve la cuenta anterior.</div>
         <div className="inv-fila">
           <label className="inv-chk"><input type="checkbox" checked={todas} onChange={e => { setTodas(e.target.checked); setSel({}) }} /> Todas las ubicaciones contadas (no solo con diferencia)</label>
           <label className="inv-chk"><input type="checkbox" checked={recont} onChange={e => { setRecont(e.target.checked); setSel({}) }} /> Mostrar tambien las ya recontadas</label>

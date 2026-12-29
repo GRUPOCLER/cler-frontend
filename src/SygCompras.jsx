@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import * as api from './api'
 import SygFicha, { Buscador } from './SygFicha'
 import SygTickets from './SygTickets'
+import SygPolitica from './SygPolitica'
 import { CurvaConcentracion, Cuadrante, MesesApilados, Calor, AlertaCaptura } from './SygGraficas'
 import './syg.css'
 import CsvBtn from './CsvBtn'
@@ -269,6 +270,8 @@ export default function SygCompras({ toast }) {
             </Estado>)}
 
           {tab === 'tickets' && <SygTickets puedeCargar={puedeCargar} toast={toast} hayOrs={!!(estado && estado.cargada)} />}
+
+          {tab === 'captura' && <SygPolitica estadoEn={estado && estado.en} />}
 
           {tab === 'captura' && (
             <div className="panel">

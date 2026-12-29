@@ -79,6 +79,53 @@ function ModalCambios({ onClose, toast }) {
   )
 }
 
+const ODOO_TXT = { con_datos: 'Odoo con datos', sin_datos: 'Sin datos en Odoo', sin_consultar: 'Sin consultar' }
+
+// Productos que ya circulan (entregas, OV) y no tienen pesos, medidas ni caja master
+function PorRegistrar({ toast, onRegistrar }) {
+  const [d, setD] = useState(null)
+  const [todos, setTodos] = useState(false)
+  const cargar = useCallback(() => api.catPendientes().then(setD).catch(() => {}), [])
+  useEffect(() => { cargar() }, [cargar])
+  useEffect(() => {   // mientras Odoo se consulta, se refresca solo
+    if (!d?.buscando) return
+    const t = setInterval(cargar, 4000)
+    return () => clearInterval(t)
+  }, [d?.buscando, cargar])
+  if (!d || (d.total === 0 && !d.buscando)) return null
+  const buscar = async () => {
+    try { await api.catPendientesBuscar(); toast('Buscando en Odoo...', 'ok'); setTimeout(cargar, 800) } catch (e) { toast(e.message, 'error') }
+  }
+  const lista = todos ? d.items : d.items.slice(0, 6)
+  return (
+    <div className="panel cg-pend" role="region" aria-label="Productos por registrar">
+      <div className="cg-cab">
+        <div>
+          <div className="panel-titulo" style={{ margin: 0 }}>Productos por registrar ({d.total})</div>
+          <div className="sub-pag" style={{ margin: 0 }}>Ya aparecen en entregas u OV y no tienen peso, medidas ni caja master.</div>
+        </div>
+        {d.puede_editar && d.odoo_configurado && <button className="btn-sec" disabled={d.buscando} onClick={buscar}>{d.buscando ? 'Buscando en Odoo...' : 'Buscar en Odoo'}</button>}
+      </div>
+      {d.resultado && !d.buscando && (d.resultado.altas_desde_odoo + d.resultado.completados) > 0 &&
+        <div className="an-nota">Odoo completó {d.resultado.altas_desde_odoo + d.resultado.completados} producto(s) sin captura.</div>}
+      {d.error && <div className="ov-aviso ov-aviso--mal">No se pudo consultar Odoo: {d.error}</div>}
+      <table className="tabla">
+        <thead><tr><th>Clave</th><th>Descripción</th><th>Visto en</th><th>Odoo</th>{d.puede_editar && <th />}</tr></thead>
+        <tbody>
+          {lista.map(p => (
+            <tr key={p.sku} style={{ cursor: 'default' }}>
+              <td><b>{p.sku}</b></td><td>{p.descripcion || '—'}</td><td>{p.visto_en.join(', ')}</td>
+              <td><span className={'chip ' + (p.odoo === 'con_datos' ? 'chip-ok' : 'chip-warn')}>{ODOO_TXT[p.odoo]}</span></td>
+              {d.puede_editar && <td style={{ textAlign: 'right' }}><button className="btn-sec" onClick={() => onRegistrar(p)}>Registrar propiedades</button></td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {d.items.length > 6 && <button className="btn-mini" onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : `Ver los ${d.items.length}`}</button>}
+    </div>
+  )
+}
+
 export default function Catalogo({ toast }) {
   const navigate = useNavigate()
   const [d, setD] = useState(null)
@@ -88,13 +135,14 @@ export default function Catalogo({ toast }) {
   const [linea, setLinea] = useState(() => {
     const p = new URLSearchParams(window.location.search).get('linea')
     if (p) return p
-    return api.tieneModulo('embarques') ? '' : 'refacciones'
+    return ''
   })
   const [pagina, setPagina] = useState(0)
   const [nuevo, setNuevo] = useState(false)
   const [importar, setImportar] = useState(false)
   const [editores, setEditores] = useState(false)
   const [cambios, setCambios] = useState(false)
+  const [registrar, setRegistrar] = useState(null)   // producto por registrar que se abre en el alta
 
   const cargar = useCallback(() => {
     api.catGestionListar({ buscar: q, filtro, linea, pagina })
@@ -110,8 +158,8 @@ export default function Catalogo({ toast }) {
     <div className="contenedor">
       <div className="cg-cab">
         <div>
-          <div className="titulo-pag">Catálogo de productos</div>
-          <div className="sub-pag">Pesos, medidas, caja master y empaques adicionales. Los cambios se guardan aquí y no se envían a Odoo.</div>
+          <div className="titulo-pag">Catálogo de Pesos y Medidas</div>
+          <div className="sub-pag">Los cambios se guardan aquí; nada se envía a Odoo.</div>
         </div>
         <div className="cg-acciones">
           {d?.es_jefe && <button className="btn-sec" onClick={() => setImportar(true)}>Importar pesos de refacciones</button>}
@@ -121,6 +169,8 @@ export default function Catalogo({ toast }) {
           {puede && <button className="btn-principal" onClick={() => setNuevo(true)}>Nuevo producto</button>}
         </div>
       </div>
+
+      <PorRegistrar toast={toast} onRegistrar={(p) => p.en_catalogo ? navigate('/catalogo/' + encodeURIComponent(p.sku)) : setRegistrar(p)} />
 
       <div className="cg-barra">
         <div className="seg-ctl" role="tablist" aria-label="Línea">
@@ -177,6 +227,7 @@ export default function Catalogo({ toast }) {
       {cambios && <ModalCambios toast={toast} onClose={() => setCambios(false)} />}
       {editores && <ModalEditores toast={toast} onClose={() => setEditores(false)} />}
       {importar && <ModalImportar toast={toast} onClose={() => setImportar(false)} onListo={() => { setLinea('refacciones'); cargar() }} />}
+      {registrar && <ModalNuevo toast={toast} inicial={registrar} onClose={() => setRegistrar(null)} onCreado={(sku) => navigate('/catalogo/' + encodeURIComponent(sku))} />}
       {nuevo && <ModalNuevo toast={toast} onClose={() => setNuevo(false)} onCreado={(sku) => navigate('/catalogo/' + encodeURIComponent(sku))} />}
     </div>
   )
@@ -221,8 +272,8 @@ function ModalImportar({ onClose, onListo, toast }) {
   )
 }
 
-function ModalNuevo({ onClose, onCreado, toast }) {
-  const [f, setF] = useState({ sku: '', descripcion: '', peso_unit: '', cm_cant: '', motivo: '' })
+function ModalNuevo({ onClose, onCreado, toast, inicial }) {
+  const [f, setF] = useState({ sku: inicial?.sku || '', descripcion: inicial?.descripcion || '', peso_unit: '', cm_cant: '', motivo: inicial ? 'Producto nuevo detectado en el sistema' : '' })
   const [env, setEnv] = useState(false)
   const [err, setErr] = useState('')
   const valido = f.sku.trim() && f.descripcion.trim() && f.motivo.trim().length >= 3
@@ -239,7 +290,7 @@ function ModalNuevo({ onClose, onCreado, toast }) {
   }
   const set = (k) => (e) => setF(x => ({ ...x, [k]: e.target.value }))
   return (
-    <Modal titulo="Nuevo producto" sub="Para equipos que todavía no están en la hoja" onClose={onClose}>
+    <Modal titulo={inicial ? "Registrar propiedades" : "Nuevo producto"} sub={inicial ? "Odoo no tiene estos datos. Captura lo que sepas; el resto lo completas en el detalle." : undefined} onClose={onClose}>
       <div className="cg-form">
         <label className="an-campo">Clave<input className="inp" value={f.sku} onChange={set('sku')} autoFocus /></label>
         <label className="an-campo">Descripción<input className="inp" value={f.descripcion} onChange={set('descripcion')} /></label>

@@ -578,10 +578,23 @@ export const incConfig = () => req('/api/incidencias/config')
 export const incConfigGuardar = (patrones, sucursales) => put('/api/incidencias/config', { patrones, sucursales })
 export const incDeOv = (num) => req(`/api/incidencias/de-ov/${encodeURIComponent(num)}`)
 export const incMarcarRaiker = (num, raiker) => put(`/api/incidencias/raiker/${encodeURIComponent(num)}`, { raiker })
+export const catPendientes = () => req('/api/catalogo/pendientes')
+export const catPendientesResumen = () => req('/api/catalogo/pendientes/resumen')
+export const catPendientesBuscar = () => req('/api/catalogo/pendientes/buscar', { method: 'POST' })
 export const catEditores = () => req('/api/catalogo/editores')
 export const catEditorCambiar = (usuario, permisos) => req(`/api/catalogo/editores/${encodeURIComponent(usuario)}`, { method: 'PUT', body: JSON.stringify(permisos) })
 export const catCambios = (sinComentar = false, sku = '') => req(`/api/catalogo/gestion/historial?limite=200&sin_comentar=${sinComentar}&sku=${encodeURIComponent(sku)}`)
 export const catCambioComentar = (id, texto) => req(`/api/catalogo/gestion/historial/${id}/comentarios`, { method: 'POST', body: JSON.stringify({ texto }) })
+
+// ── Mi cuenta ──
+export const cuenta = () => req('/api/auth/cuenta')
+export async function guardarCuenta(nombre, email) {
+  const d = await req('/api/auth/cuenta', { method: 'PUT', body: JSON.stringify({ nombre, email }) })
+  if (d && _user) { _user = { ..._user, nombre: d.nombre }; localStorage.setItem('cler_user', JSON.stringify(_user)) }
+  return d
+}
+export const cambiarPassword = (actual, nueva) =>
+  req('/api/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ actual, nueva }) })
 
 export const movOdoo = (sku, desde, hasta) => req(`/api/inventario/movimientos-odoo?sku=${encodeURIComponent(sku)}&desde=${desde || ''}&hasta=${hasta || ''}`)
 
@@ -596,6 +609,9 @@ export const sygBuscar = (q) => req(`${SYG}/buscar?q=${encodeURIComponent(q)}`)
 export const sygProducto = (sku, f = {}) => req(`${SYG}/producto?sku=${encodeURIComponent(sku)}&desde=${f.desde || ''}&hasta=${f.hasta || ''}`)
 export const sygTicketsEstado = () => req(`${SYG}/tickets/estado`)
 export const sygTicketsCargar = (archivo) => { const fd = new FormData(); fd.append('archivo', archivo); return reqForm(`${SYG}/tickets/cargar`, fd) }
+export const sygTicketsValidacion = () => req(`${SYG}/tickets/validacion`)
+export const sygTicketsCoherencia = (desde = '') => req(`${SYG}/tickets/coherencia?desde=${desde}`)
 export const sygTicketsResumen = () => req(`${SYG}/tickets/resumen`)
+export const sygPolitica = (desde = '') => req(`${SYG}/politica?desde=${desde}`)
 export const sygValidacion = () => req(`${SYG}/validacion`)
 export const sygExportar = async (que, f) => { const r = await reqRaw(`${SYG}/exportar?que=${que}&${sygQ(f)}`); descargar(`syg_${que}.csv`, 'text/csv;charset=utf-8', new Uint8Array(await r.arrayBuffer())) }

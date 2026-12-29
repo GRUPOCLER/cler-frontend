@@ -1,10 +1,9 @@
-// Ventas y Seguimiento: ofertas y precios de rehabilitados, ventas, rastreo de OV (Refacciones) y seguimiento de guias.
-import React, { useEffect, useState, useCallback, useMemo } from 'react'
+// Ventas de rehabilitados: ofertas, precios y venta. (OV y guías viven en Seguimiento de OV y guías.)
+import React, { useEffect, useState, useCallback } from 'react'
 import * as api from './api'
 import { nf } from './util'
 import { Grado } from './Rehab.jsx'
 import { Precios, Venta, Cotizador } from './ComercialVentas.jsx'
-import { VistaSeguimiento } from './Seguimiento.jsx'
 
 const com = api.com
 const $ = (n) => '$' + new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 }).format(n || 0)
@@ -50,7 +49,7 @@ function Ofertas({ gerencia, toast, rol }) {
           <button type="button" className="btn-sec" onClick={() => bajar('csv')}>Descargar CSV</button>
           {elegidas.length > 0 && <button type="button" className="btn-sec" onClick={() => setSel({})}>Quitar selección</button>}
         </div>
-        <div className="sub-pag">{nf(d.totales.equipos)} equipos · valor a precio de lista {$(d.totales.valor)}. Una tarima se ofrece cuando está en almacén, validada, con unidad de negocio y todos sus equipos tienen precio.</div>
+        <div className="sub-pag">{nf(d.totales.equipos)} equipos · valor a precio de lista {$(d.totales.valor)}. Se ofertan las tarimas en almacén, validadas y con precio en todos sus equipos.</div>
         {tarimas.length === 0 && <div className="sub-pag">No hay tarimas ofertadas con ese filtro.</div>}
         {tarimas.map(t => (
           <div key={t.tarima} className="panel" style={{ marginTop: 8 }}>
@@ -131,7 +130,7 @@ function Reglas({ toast }) {
   return (
     <section className="panel">
       <div className="panel-titulo">Reglas de venta</div>
-      <div className="sub-pag">El precio de lista de cada equipo parte de la lista costo + 15 (costo de Odoo ÷ 0.85, sin IVA) menos el descuento de su clasificación; si queda bajo el costo se usa costo + 1 %, y termina en 5 o 9. Una clasificación sin descuento no tiene precio y no se oferta ni se vende (hasta que se defina).</div>
+      <div className="sub-pag">Precio = costo de Odoo ÷ 0.85, menos el descuento de la clasificación; si queda bajo el costo, costo ÷ 0.99. Sin IVA y terminado en 5 o 9. Sin descuento definido, el equipo no se oferta.</div>
       <div className="reh-fila">
         {['AA', 'A', 'B', 'C'].map(g => (
           <label className="an-campo" key={g}>Descuento clasificación {g} (%)
@@ -144,10 +143,10 @@ function Reglas({ toast }) {
         <label className="an-campo">Divisor del piso si queda bajo costo (costo ÷ …)
           <input className="inp" type="number" min="0.01" max="1" step="0.01" style={{ width: 110 }} value={c.piso_div} onChange={e => setC({ ...c, piso_div: e.target.value })} /></label>
       </div>
-      <div className="sub-pag">0.85 = lista costo + 15 (como la hoja); 0.99 = piso costo + 1 %.</div>
+      <div className="sub-pag">0.85 = costo + 15 %. 0.99 = piso de costo + 1 %.</div>
       <div className="an-campo"><label>Descuento al comprar la tarima completa (%)</label>
         <input className="inp" type="number" min="0" max="100" step="0.5" value={c.desc_tarima} onChange={e => setC({ ...c, desc_tarima: e.target.value })} />
-        <div className="sub-pag">Se aplica sobre el total de la tarima (suma de los precios de sus equipos). Equipos sueltos o tarima incompleta: precio de lista.</div></div>
+        <div className="sub-pag">Sobre el total de la tarima completa; equipos sueltos van a precio de lista.</div></div>
       <div className="an-campo"><label>Días de apartado por defecto (máximo {c.apartado_max})</label>
         <input className="inp" type="number" min="1" max={c.apartado_max} value={c.apartado_dias} onChange={e => setC({ ...c, apartado_dias: e.target.value })} /></div>
       <button className="btn-principal" disabled={ocupado} onClick={guardar}>Guardar reglas</button>
@@ -168,106 +167,6 @@ function PorPrecio({ datos }) {
   )
 }
 
-// ───── Rastreo de OV (Refacciones)
-function RastreoOV() {
-  const [num, setNum] = useState('')
-  const [d, setD] = useState(null)
-  const [err, setErr] = useState('')
-  const [carga, setCarga] = useState(false)
-  const buscar = async (e) => {
-    e.preventDefault(); setErr(''); setD(null); setCarga(true)
-    try { setD(await com.get('/ov/' + encodeURIComponent(num.trim()))) } catch (x) { setErr(x.message) } finally { setCarga(false) }
-  }
-  return (
-    <>
-      <section className="panel">
-        <div className="panel-titulo">Rastreo de orden de venta (Refacciones)</div>
-        <form onSubmit={buscar} className="an-campo" style={{ display: 'flex', gap: 8 }}>
-          <input className="inp" placeholder="Número de OV, por ejemplo S103403" value={num} onChange={e => setNum(e.target.value)} aria-label="Número de OV" />
-          <button className="btn-principal" disabled={carga || num.trim().length < 3}>{carga ? 'Buscando…' : 'Consultar'}</button>
-        </form>
-        <Err t={err} />
-      </section>
-      {d && <VistaSeguimiento d={d} />}
-    </>
-  )
-}
-
-// ───── Guias: el numero de guia lleva a la pagina oficial de la paqueteria
-export function EnlaceGuia({ g }) {
-  const r = g.rastreo
-  if (!r || !r.url) return <span>{g.guia}</span>
-  const abrir = () => { if (!r.directo && navigator.clipboard) navigator.clipboard.writeText(g.guia).catch(() => {}) }
-  return (
-    <a href={r.url} target="_blank" rel="noopener noreferrer" onClick={abrir}
-      title={r.directo ? 'Abrir el rastreo oficial de ' + g.paqueteria : 'Se copia la guía; pégala en el rastreo de ' + g.paqueteria}>
-      {g.guia} ↗
-    </a>
-  )
-}
-
-function Guias({ gerencia }) {
-  const [q, setQ] = useState('')
-  const [dias, setDias] = useState(30)
-  const [paq, setPaq] = useState('')
-  const [d, setD] = useState(null)
-  const [err, setErr] = useState('')
-  const [carga, setCarga] = useState(false)
-  const [carriers, setCarriers] = useState([])   // opciones de paquetería: se conservan aunque el filtro deje una sola
-  const cargar = useCallback(async (texto) => {
-    setErr(''); setCarga(true)
-    try {
-      if (gerencia) { const r = await com.get('/guias?' + new URLSearchParams({ dias, paqueteria: paq, q: texto || '' })); setD(r); if (!paq) setCarriers(r.paqueterias || []) }
-      else if ((texto || '').trim().length >= 3) setD(await com.get('/guias/buscar?q=' + encodeURIComponent(texto.trim())))
-    } catch (x) { setErr(x.message); setD(null) } finally { setCarga(false) }
-  }, [gerencia, dias, paq])
-  useEffect(() => { if (gerencia) cargar(q) }, [gerencia, dias, paq]) // eslint-disable-line react-hooks/exhaustive-deps
-  const lista = useMemo(() => (d && d.guias) || [], [d])
-  return (
-    <>
-      <section className="panel">
-        <div className="panel-titulo">Seguimiento de guías</div>
-        <form onSubmit={e => { e.preventDefault(); cargar(q) }} className="an-campo" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input className="inp" placeholder="OV, factura, entrega o número de guía" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar guía" />
-          {gerencia && (
-            <>
-              <select className="inp" value={dias} onChange={e => setDias(+e.target.value)} aria-label="Periodo">
-                {[7, 15, 30, 60, 90].map(n => <option key={n} value={n}>Últimos {n} días</option>)}
-              </select>
-              <select className="inp" value={paq} onChange={e => setPaq(e.target.value)} aria-label="Paquetería">
-                <option value="">Todas las paqueterías</option>
-                {carriers.map(p => <option key={p.paqueteria} value={p.paqueteria}>{p.paqueteria} ({p.guias})</option>)}
-              </select>
-            </>
-          )}
-          <button className="btn-principal" disabled={carga}>{carga ? 'Buscando…' : 'Buscar'}</button>
-        </form>
-        <div className="sub-pag">Haz clic en el número de guía para abrir el rastreo oficial de la paquetería. El estatus de entrega lo muestra la paquetería.</div>
-        <Err t={err} />
-      </section>
-      {d && (
-        <section className="panel">
-          <div className="panel-titulo">{nf(lista.length)} guía(s){d.truncado ? ' (se muestran las más recientes)' : ''}</div>
-          {d.ocultas > 0 && <div className="sub-pag">{d.ocultas} guía(s) de esa búsqueda pertenecen a otro vendedor y no se muestran.</div>}
-          {lista.length === 0 ? <div className="sub-pag">Sin resultados.</div> : (
-            <div className="lista-scroll">
-              <table className="tabla">
-                <thead><tr><th>Envío</th><th>OV</th><th>Factura</th><th>Paquetería</th><th>Guía</th><th>Bultos</th><th>Destino</th><th>Cliente</th><th>Estatus</th></tr></thead>
-                <tbody>{lista.map(g => (
-                  <tr key={g.llave || g.guia + g.orden}>
-                    <td>{g.fecha_envio}</td><td>{g.orden}</td><td>{g.factura}</td><td>{g.paqueteria}</td>
-                    <td><EnlaceGuia g={g} /></td><td>{nf(g.bultos)}</td>
-                    <td>{[g.municipio, g.estado].filter(Boolean).join(', ')}</td><td>{g.cliente}</td><td>{g.estatus}</td>
-                  </tr>))}</tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
-    </>
-  )
-}
-
 export default function Comercial({ toast }) {
   const rol = api.rolEn('comercial')
   const gerencia = rol === 'admin' || rol === 'comercial' || rol === 'gerente_comercial'
@@ -277,11 +176,10 @@ export default function Comercial({ toast }) {
   const [pend, setPend] = useState(null)
   const refrescar = useCallback(() => { if (gerencia) com.get('/pendientes').then(setPend).catch(() => {}) }, [gerencia])
   useEffect(() => { refrescar() }, [refrescar])
-  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios'], ['cotizador', 'Cotizador de rehabilitados']] : []), ...(vende ? [['venta', 'Venta']] : []), ['ov', 'Rastreo de OV'], ['guias', 'Guías'], ...(cancela ? [['reglas', 'Reglas']] : [])]
+  const tabs = [['ofertas', 'Ofertas'], ...(gerencia ? [['precios', 'Precios'], ['cotizador', 'Cotizador de rehabilitados']] : []), ...(vende ? [['venta', 'Venta']] : []), ...(cancela ? [['reglas', 'Reglas']] : [])]
   return (
     <div className="contenedor">
-      <div className="titulo-pag">Ventas y Seguimiento</div>
-      <div className="sub-pag">Ofertas de rehabilitados, ventas, rastreo de OV y seguimiento de guías</div>
+      <div className="titulo-pag">Ventas de rehabilitados</div>
       <AvisoPrecios datos={pend} onIr={() => setTab('precios')} />
       <div className="seg-ctl reh-tabs" role="tablist">
         {tabs.map(([k, x]) => <button key={k} role="tab" aria-selected={tab === k} className={'seg-btn' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{x}{k === 'precios' && pend && pend.total ? ` (${pend.total})` : ''}</button>)}
@@ -290,8 +188,6 @@ export default function Comercial({ toast }) {
       {tab === 'precios' && gerencia && <><PorPrecio datos={pend} /><Precios toast={toast} /></>}
       {tab === 'cotizador' && gerencia && <Cotizador />}
       {tab === 'venta' && vende && <Venta toast={toast} puedeCancelar={cancela} />}
-      {tab === 'ov' && <RastreoOV />}
-      {tab === 'guias' && <Guias gerencia={gerencia} />}
       {tab === 'reglas' && cancela && <Reglas toast={toast} />}
     </div>
   )
