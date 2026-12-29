@@ -317,11 +317,11 @@ export function Cotizador() {
       {oc && <Cargando />}
       {r && !oc && <div style={{ marginTop: 12 }}>
         <div className="panel-titulo" style={{ margin: '0 0 4px' }}>{r.modelo}{sel && sel.descripcion ? ' · ' + sel.descripcion : ''} · clasificación {r.clase}</div>
-        <div className="sub-pag" style={{ marginBottom: 6 }}>{r.tipo === 'promedio' ? <>Precio de venta promedio <b>(aproximado)</b>, con base en {nf(r.ventas)} {r.ventas === 1 ? 'venta registrada' : 'ventas registradas'} de este código en clasificación {r.clase}.</> : 'Precio calculado con las reglas de precios vigentes.'}</div>
+        <div className="sub-pag" style={{ marginBottom: 6 }}>{r.tipo === 'promedio' && r.precio == null ? '' : r.tipo === 'promedio' ? <>Precio de venta promedio <b>(aproximado)</b>, con base en {nf(r.ventas)} {r.ventas === 1 ? 'venta registrada' : 'ventas registradas'} de este código en clasificación {r.clase}.</> : 'Precio calculado con las reglas de precios vigentes.'}</div>
         <table className="tabla" style={{ maxWidth: 520 }}><tbody>
-          {fila(<b>{r.tipo === 'promedio' ? 'Precio de venta promedio (aproximado)' : 'Precio calculado'} sin IVA</b>, <b>{dinero(r.precio)}</b>)}
-          {fila('Con IVA (' + Math.round(r.iva * 100) + ' %)', dinero(r.precio_con_iva))}
-          {fila('Tarima completa (-' + r.descuento_tarima + ' %), sin IVA', dinero(r.precio_tarima), 'Con IVA ' + dinero(r.precio_tarima_con_iva))}
+          {fila(<b>{r.tipo === 'promedio' ? 'Precio de venta promedio (aproximado)' : 'Precio calculado'} sin IVA</b>, <b>{r.precio == null ? '' : dinero(r.precio)}</b>)}
+          {fila('Con IVA (' + Math.round(r.iva * 100) + ' %)', r.precio_con_iva == null ? '' : dinero(r.precio_con_iva))}
+          {fila('Tarima completa (-' + r.descuento_tarima + ' %), sin IVA', r.precio_tarima == null ? '' : dinero(r.precio_tarima), r.precio_tarima == null ? '' : 'Con IVA ' + dinero(r.precio_tarima_con_iva))}
         </tbody></table>
       </div>}
     </section>
