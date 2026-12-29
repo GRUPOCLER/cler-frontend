@@ -4,7 +4,7 @@ import * as api from './api.js'
 import Icono from './Iconos.jsx'
 import { destinosMenu } from './Menu.jsx'
 
-export default function BarraSup({ user, titulo, abrirMenu, salir, children }) {
+export default function BarraSup({ user, titulo, abrirMenu, salir, onAyuda, children }) {
   const navigate = useNavigate()
   const [abierto, setAbierto] = useState(false)
   const ref = useRef(null)
@@ -44,6 +44,7 @@ export default function BarraSup({ user, titulo, abrirMenu, salir, children }) {
       </div>
       <div className="barra-der">
         {children}
+        {onAyuda && <button type="button" className="btn-sec barra-ayuda" onClick={onAyuda} aria-label="Abrir la ayuda de esta pantalla">Ayuda</button>}
         <div className="usr" ref={ref}>
           <button type="button" className="usr-btn" aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
             <span className="usr-av" aria-hidden="true">{nombre.trim().slice(0, 1).toUpperCase()}</span>

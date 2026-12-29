@@ -105,22 +105,25 @@ function Migaja() {
 }
 
 // ── INICIO: modulos del sistema ──────────────────────────
-const GRUPO_MOD = { embarques: 'Almacén y logística', inventario: 'Almacén y logística', rehab: 'Almacén y logística', catalogo: 'Almacén y logística', calculadora: 'Almacén y logística',
-  comercial: 'Comercial', refacciones: 'Comercial', portal_ov: 'Comercial', mesa_ecom: 'Comercial', forecast: 'Planeación y análisis', compras_syg: 'Servicio y Garantía' }
-const ORDEN_GRUPOS = ['Almacén y logística', 'Comercial', 'Planeación y análisis', 'Servicio y Garantía', 'Otros']
+import { AREAS, AREA_DE, AYUDA } from './navegacion.js'
+import { AyudaPanel, Bienvenida, PrimerosPasos, yaVioBienvenida, marcarBienvenida } from './Ayuda.jsx'
 
 function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
   const navigate = useNavigate()
+  const claveP = 'cler_pp_' + (user?.usuario || '')
+  const [verPasos, setVerPasos] = useState(() => { try { return localStorage.getItem(claveP) !== '1' } catch { return false } })
+  const ocultarPasos = () => { setVerPasos(false); try { localStorage.setItem(claveP, '1') } catch { /* sin almacenamiento */ } }
   // Lo que pide atencion hoy: solo lo que ya se sabe sin consultar mas y solo si el usuario puede resolverlo.
   const hoy = []
   if (api.esJefeEn('embarques') && pendientes > 0) hoy.push({ area: 'Embarques', n: pendientes, texto: pendientes === 1 ? 'autorización de reimpresión por resolver' : 'autorizaciones de reimpresión por resolver', ruta: '/reimpresiones' })
   if (api.tieneModulo('catalogo') && pendientesCatalogo > 0) hoy.push({ area: 'Catálogo de Pesos y Medidas', n: pendientesCatalogo, texto: pendientesCatalogo === 1 ? 'producto nuevo por registrar' : 'productos nuevos por registrar', ruta: '/catalogo' })
   const visibles = MODULOS.filter(m => !!api.rolEn(m.id))   // sin permiso, el módulo ni aparece
-  const grupos = ORDEN_GRUPOS.map(g => ({ g, mods: visibles.filter(m => (GRUPO_MOD[m.id] || 'Otros') === g) })).filter(x => x.mods.length > 0)
+  const grupos = AREAS.map(ar => ({ g: ar.nombre, pregunta: ar.pregunta, mods: visibles.filter(m => AREA_DE[m.id] === ar.id) })).filter(x => x.mods.length > 0)
   return (
     <div className="contenedor">
       <div className="titulo-pag">Hola, {user?.nombre || user?.usuario}</div>
       <div className="sub-pag">Lo que pide atención hoy y tus módulos</div>
+      {verPasos && <PrimerosPasos user={user} onOcultar={ocultarPasos} />}
       <section aria-labelledby="inicio-hoy" style={{ marginTop: 16 }}>
         <div className="panel-titulo" id="inicio-hoy">Qué hago hoy</div>
         {hoy.length === 0
@@ -133,10 +136,10 @@ function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
               <span className="mod-pie"><span className="chip chip-warn">Pendiente</span></span>
             </button>))}</div>}
       </section>
-      {grupos.map(({ g, mods }) => (
+      {grupos.map(({ g, pregunta, mods }) => (
         <section key={g} aria-label={g} style={{ marginTop: 24 }}>
-          <div className="panel-titulo">{g}</div>
-          <div className="mod-grid">
+          <div className="panel-titulo">{g}<span className="inicio-pregunta">{pregunta}</span></div>
+          <div className="mod-grid inicio-grid">
             {mods.map(m => {
               const rol = api.rolEn(m.id)
               const entra = !!rol && m.disponible
@@ -144,7 +147,7 @@ function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
                 <button key={m.id} type="button" className={'mod-card' + (entra ? '' : ' mod-card--off')} style={{ minHeight: 120 }}
                   disabled={!entra} onClick={() => navigate(m.ruta)}>
                   <span className="mod-nombre">{m.nombre}</span>
-                  <span className="mod-desc">{m.desc}</span>
+                  <span className="mod-desc">{(AYUDA[m.id] || {}).para || m.desc}</span>
                   <span className="mod-pie">{!m.disponible ? <span className="chip chip-warn">Próximamente</span> : <span className="chip chip-raiker">Tu rol: {nombreRol(rol)}</span>}</span>
                 </button>
               )
@@ -181,6 +184,9 @@ export default function App() {
   const [modalFusion, setModalFusion] = useState(false)
   const [menuColapsado, setMenuColapsado] = useState(() => localStorage.getItem('cler_menu') === 'riel')
   const [menuMovil, setMenuMovil] = useState(false)
+  const [ayudaAbierta, setAyudaAbierta] = useState(false)
+  const [bienvenida, setBienvenida] = useState(() => !!api.getUser() && !yaVioBienvenida(api.getUser()))
+  const cerrarBienvenida = () => { marcarBienvenida(api.getUser()); setBienvenida(false) }
   const cambiarColapso = (v) => { setMenuColapsado(v); localStorage.setItem('cler_menu', v ? 'riel' : 'ancho') }
   const [pendientesReimpresion, setPendientesReimpresion] = useState(0)
   const [pendientesCatalogo, setPendientesCatalogo] = useState(0)
@@ -301,6 +307,8 @@ export default function App() {
   return (
     <div className="shell">
       <Migaja />
+      {ayudaAbierta && <AyudaPanel modulo={seccion} onCerrar={() => setAyudaAbierta(false)} onRecorrido={() => { setAyudaAbierta(false); setBienvenida(true) }} />}
+      {bienvenida && !enVistaEtiqueta && <Bienvenida user={user} onCerrar={cerrarBienvenida} />}
       <div className="cuerpo">
         {!enVistaEtiqueta && (
           <Menu user={user} seccion={seccion} pendientes={pendientesReimpresion} pendientesCatalogo={pendientesCatalogo}
@@ -309,7 +317,7 @@ export default function App() {
         )}
         <div className="principal">
           {!enVistaEtiqueta && (
-            <BarraSup user={user} titulo={tituloPagina(location.pathname, seccion)} abrirMenu={() => setMenuMovil(true)}
+            <BarraSup user={user} titulo={tituloPagina(location.pathname, seccion)} abrirMenu={() => setMenuMovil(true)} onAyuda={() => setAyudaAbierta(true)}
               salir={() => { api.logout(); setLogueado(false) }}>
               {api.rolEn('refacciones') && <AlertasOV toast={toast} />}
             </BarraSup>

@@ -3,15 +3,19 @@ import * as api from './api.js'
 import { Modal } from './compartido.jsx'
 import { MODULOS, ROLES, PERFILES, nombreRol } from './modulos.js'
 import Cargas from './Cargas.jsx'
+import PersonaWizard from './Personas.jsx'
+import { nombrePerfil } from './navegacion.js'
 
 // Quien puede entrar a que, y con que rol (por modulo)
 function ChipsAcceso({ u }) {
   if (u.es_admin) return <span className="chip chip-warn">Administrador (todo)</span>
   const mods = MODULOS.filter(m => u.modulos && u.modulos[m.id])
-  if (mods.length === 0) return <span style={{fontSize:12,color:'var(--text3)'}}>Sin acceso</span>
+  if (mods.length === 0) return <span style={{fontSize:12,color:'var(--text3)'}}>Sin acceso: no verá ningún módulo</span>
+  const perfil = nombrePerfil(u.modulos, false)
   return (
-    <span style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-      {mods.map(m => <span key={m.id} className="chip chip-raiker">{m.nombre}: {nombreRol(u.modulos[m.id])}</span>)}
+    <span style={{display:'flex',flexDirection:'column',gap:2}}>
+      <span className="chip chip-raiker" style={{alignSelf:'flex-start'}}>{perfil}</span>
+      <span style={{fontSize:11.5,color:'var(--text3)'}}>{mods.slice(0, 3).map(m => m.nombre).join(' · ')}{mods.length > 3 ? ` · +${mods.length - 3} más` : ''}</span>
     </span>
   )
 }
@@ -457,7 +461,7 @@ export default function AdminPanel({ toast, esAdmin, tabInicial }) {
       <div className="titulo-pag">Administración</div>
 
       <div className="topbar-nav" style={{marginBottom:20}}>
-        <button className={'nav-btn' + (tab === 'usuarios' ? ' activo' : '')} onClick={() => setTab('usuarios')}>Usuarios</button>
+        <button className={'nav-btn' + (tab === 'usuarios' ? ' activo' : '')} onClick={() => setTab('usuarios')}>Personas y accesos</button>
         <button className={'nav-btn' + (tab === 'permisos' ? ' activo' : '')} onClick={() => setTab('permisos')}>Quién puede qué</button>
         <button className={'nav-btn' + (tab === 'almacenes' ? ' activo' : '')} onClick={() => setTab('almacenes')}>Almacenes de traspaso</button>
         <button className={'nav-btn' + (tab === 'cargas' ? ' activo' : '')} onClick={() => setTab('cargas')}>Cargas masivas</button>
@@ -471,12 +475,13 @@ export default function AdminPanel({ toast, esAdmin, tabInicial }) {
       {tab === 'usuarios' && (
         <div className="panel">
           <div className="panel-titulo">
-            Usuarios
+            Personas y accesos
             {usuarios && <span className="chip chip-ok">{usuarios.length}</span>}
             <button className="btn-mini btn-mini-primario" style={{marginLeft:'auto'}} onClick={() => setModalUsuario(null)}>
-              + Nuevo usuario
+              + Nueva persona
             </button>
           </div>
+          <p className="wz-ayuda">Aquí das de alta a las personas y decides qué módulos ven. Elige un perfil (por ejemplo “Jefe de almacén”) y el sistema asigna los permisos correctos.</p>
           <div className="adm-fila">
             <input className="inp" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar por usuario, nombre o correo" aria-label="Buscar usuario" />
             <select className="inp" value={fModulo} onChange={e => setFModulo(e.target.value)} aria-label="Filtrar por módulo">
@@ -488,7 +493,7 @@ export default function AdminPanel({ toast, esAdmin, tabInicial }) {
             : usuarios.length === 0 ? <div className="vacio">Sin usuarios.</div>
             : (
             <table className="tabla">
-              <thead><tr><th>Usuario</th><th>Nombre</th><th>Acceso por módulo</th><th>Estatus</th><th>Último acceso</th><th></th></tr></thead>
+              <thead><tr><th>Usuario</th><th>Nombre</th><th>Perfil y módulos</th><th>Estatus</th><th>Último acceso</th><th></th></tr></thead>
               <tbody>
                 {usuarios.filter(u => {
                   const t = buscar.trim().toLowerCase()
@@ -537,7 +542,7 @@ export default function AdminPanel({ toast, esAdmin, tabInicial }) {
       )}
 
       {modalUsuario !== undefined && (
-        <ModalUsuario usuarioActual={modalUsuario} esAdmin={esAdmin} toast={toast} usuarios={usuarios || []}
+        <PersonaWizard persona={modalUsuario} toast={toast} usuarios={usuarios || []}
           onClose={() => setModalUsuario(undefined)}
           onGuardado={() => { setModalUsuario(undefined); cargarUsuarios() }} />
       )}

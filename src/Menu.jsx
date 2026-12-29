@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import * as api from './api.js'
 import Icono from './Iconos.jsx'
+import { nombreArea, ordenArea } from './navegacion.js'
 
 // Estructura del menu. 'ver' decide si el elemento aparece; el servidor sigue siendo quien autoriza.
 function armarMenu(user, pendientes, pendCatalogo) {
   const p = (ruta) => ruta
   const secciones = []
   if (api.tieneModulo('embarques')) secciones.push({
-    grupo: 'Almacén y logística', id: 'embarques', nombre: 'Embarques', icono: 'embarques', ruta: '/embarques',
+    grupo: nombreArea('embarques'), id: 'embarques', nombre: 'Embarques', icono: 'embarques', ruta: '/embarques',
     hijos: api.esJefeEn('embarques') ? [
       { nombre: 'Entregas', icono: 'lista', ruta: '/embarques', prefijo: true, tambien: ['/nueva', '/entregas'] },
       { nombre: 'Análisis', icono: 'analisis', ruta: '/analisis', exacta: true },
@@ -16,7 +17,7 @@ function armarMenu(user, pendientes, pendCatalogo) {
     ] : [],
   })
   if (api.tieneModulo('inventario')) secciones.push({
-    grupo: 'Almacén y logística', id: 'inventario', nombre: 'Inventario y Operaciones', icono: 'inventario', ruta: '/inventario',
+    grupo: nombreArea('inventario'), id: 'inventario', nombre: 'Inventario y Operaciones', icono: 'inventario', ruta: '/inventario',
     hijos: api.nivelInv() >= 2 ? [
       { nombre: 'Mapa y existencias', icono: 'inventario', ruta: '/inventario', excluye: ['/inventario/conteos', '/inventario/admin', '/inventario/movimientos-odoo'] },
       { nombre: 'Conteos', icono: 'ok', ruta: '/inventario/conteos', prefijo: true },
@@ -25,29 +26,28 @@ function armarMenu(user, pendientes, pendCatalogo) {
   })
   const rr = api.rolEn('rehab')
   if (api.tieneModulo('inventario') || rr === 'admin' || rr === 'almacen') secciones.push({
-    grupo: 'Almacén y logística', id: 'recepcion', nombre: 'Recepción y acomodo', icono: 'recepcion', ruta: '/acomodo', hijos: [],
+    grupo: nombreArea('recepcion'), id: 'recepcion', nombre: 'Recepción y acomodo', icono: 'recepcion', ruta: '/acomodo', hijos: [],
   })
-  if (api.tieneModulo('rehab')) secciones.push({ grupo: 'Almacén y logística', id: 'rehab', nombre: 'Rehabilitados', icono: 'rehab', ruta: '/rehabilitados', hijos: [] })
+  if (api.tieneModulo('rehab')) secciones.push({ grupo: nombreArea('rehab'), id: 'rehab', nombre: 'Rehabilitados', icono: 'rehab', ruta: '/rehabilitados', hijos: [] })
   if (api.tieneModulo('comercial')) {
     const rc = api.rolEn('comercial'); const gerencia = rc === 'admin' || rc === 'comercial' || rc === 'gerente_comercial'
-    secciones.push({ grupo: 'Comercial', id: 'comercial', nombre: 'Ventas de rehabilitados', icono: 'comercial', ruta: '/comercial',
+    secciones.push({ grupo: nombreArea('comercial'), id: 'comercial', nombre: 'Ventas de rehabilitados', icono: 'comercial', ruta: '/comercial',
       hijos: gerencia ? [
         { nombre: 'Ofertas y precios', icono: 'lista', ruta: '/comercial', exacta: true, sinTab: true },
         { nombre: 'Cotizador de rehabilitados', icono: 'calculadora', ruta: '/comercial?tab=cotizador', tab: 'cotizador' },
       ] : [] })
   }
   if (api.tieneModulo('refacciones')) secciones.push({
-    grupo: 'Comercial', id: 'refacciones', nombre: 'Refacciones', icono: 'refacciones', ruta: '/ov',
+    grupo: nombreArea('refacciones'), id: 'refacciones', nombre: 'Refacciones', icono: 'refacciones', ruta: '/ov',
     hijos: [],
   })
-  if (api.tieneModulo('catalogo')) secciones.push({ grupo: 'Almacén y logística', id: 'catalogo', nombre: 'Catálogo de Pesos y Medidas', icono: 'catalogo', ruta: '/catalogo', hijos: [], aviso: pendCatalogo })
-  if (api.tieneModulo('calculadora')) secciones.push({ grupo: 'Almacén y logística', id: 'calculadora', nombre: 'Cálculo de unidad', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
-  if (api.tieneModulo('portal_ov')) secciones.push({ grupo: 'Comercial', id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
-  if (api.tieneModulo('mesa_ecom')) secciones.push({ grupo: 'Comercial', id: 'mesa_ecom', nombre: 'Mesa E-commerce', icono: 'lista', ruta: '/mesa-ecommerce', hijos: [] })
-  if (api.tieneModulo('compras_syg')) secciones.push({ grupo: 'Servicio y Garantía', id: 'compras_syg', nombre: 'Reporte para Compras', icono: 'analisis', ruta: '/compras-syg', hijos: [] })
-  if (api.tieneModulo('forecast')) secciones.push({ grupo: 'Planeación y análisis', id: 'forecast', nombre: 'Forecast', icono: 'analisis', ruta: '/forecast', prefijo: true, hijos: [] })
-  const ORDEN = ['Almacén y logística', 'Comercial', 'Servicio y Garantía', 'Planeación y análisis']
-  secciones.sort((a, b) => ORDEN.indexOf(a.grupo) - ORDEN.indexOf(b.grupo))   // sort estable: conserva el orden dentro de cada grupo
+  if (api.tieneModulo('catalogo')) secciones.push({ grupo: nombreArea('catalogo'), id: 'catalogo', nombre: 'Catálogo de Pesos y Medidas', icono: 'catalogo', ruta: '/catalogo', hijos: [], aviso: pendCatalogo })
+  if (api.tieneModulo('calculadora')) secciones.push({ grupo: nombreArea('calculadora'), id: 'calculadora', nombre: 'Cálculo de unidad', icono: 'calculadora', ruta: '/calculadora', hijos: [] })
+  if (api.tieneModulo('portal_ov')) secciones.push({ grupo: nombreArea('portal_ov'), id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
+  if (api.tieneModulo('mesa_ecom')) secciones.push({ grupo: nombreArea('mesa_ecom'), id: 'mesa_ecom', nombre: 'Mesa E-commerce', icono: 'lista', ruta: '/mesa-ecommerce', hijos: [] })
+  if (api.tieneModulo('compras_syg')) secciones.push({ grupo: nombreArea('compras_syg'), id: 'compras_syg', nombre: 'Reporte para Compras', icono: 'analisis', ruta: '/compras-syg', hijos: [] })
+  if (api.tieneModulo('forecast')) secciones.push({ grupo: nombreArea('forecast'), id: 'forecast', nombre: 'Forecast', icono: 'analisis', ruta: '/forecast', prefijo: true, hijos: [] })
+  secciones.sort((a, b) => ordenArea(a.id) - ordenArea(b.id))   // sort estable: conserva el orden dentro de cada area
   const admin = []
   if (user?.es_admin || api.esGerenteAlguno()) {
     admin.push({ nombre: 'Administración', icono: 'admin', ruta: '/admin', prefijo: true, tambien: ['/cargas'] })
