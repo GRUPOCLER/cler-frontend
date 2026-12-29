@@ -9,7 +9,7 @@ const API_PROD = 'https://cler-backend-production.up.railway.app'
 if (ENTORNO === 'pruebas' && !import.meta.env.VITE_API_URL) {
   throw new Error('Entorno de pruebas sin VITE_API_URL: configura la URL del backend de pruebas (no se usa producción por omisión).')
 }
-const API_URL = import.meta.env.VITE_API_URL || API_PROD
+export const API_URL = import.meta.env.VITE_API_URL || API_PROD
 
 let _token = localStorage.getItem('cler_token') || ''
 let _user  = JSON.parse(localStorage.getItem('cler_user') || 'null')

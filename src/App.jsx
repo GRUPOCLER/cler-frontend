@@ -1,5 +1,5 @@
 import { PieCLER } from './compartido'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { MODULOS, nombreRol, moduloDeRuta } from './modulos.js'
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import * as api from './api.js'
@@ -19,6 +19,7 @@ import Calculadora from './Calculadora.jsx'
 import Comercial from './Comercial'
 import SygCompras from './SygCompras'
 import MesaEcommerce from './MesaEcommerce'
+const ForecastApp = lazy(() => import('./forecast/ForecastApp.jsx'))
 import CatalogoOdoo from './CatalogoOdoo.jsx'
 import { AvisoPendiente, ModalFusion } from './modales.jsx'
 import { Login } from './Login.jsx'
@@ -39,6 +40,7 @@ import MiCuenta from './MiCuenta.jsx'
 function tituloPagina(pathname, seccion) {
   if (pathname === '/') return 'Inicio'
   if (pathname.startsWith('/cuenta')) return 'Mi cuenta'
+  if (pathname.startsWith('/forecast')) return 'Forecast'
   if (seccion === 'admin') return 'Administración'
   if (pathname.startsWith('/acomodo')) return 'Recepción y acomodo'
   return MODULOS.find(m => m.id === seccion)?.nombre || 'Embarques'
@@ -61,6 +63,7 @@ function Migaja() {
   let partes
   if (seccion === 'hub') partes = ['Inicio']
   else if (seccion === 'cuenta') partes = ['Mi cuenta']
+  else if (pathname.startsWith('/forecast')) partes = ['Forecast']
   else if (seccion === 'admin') partes = ['Administración']
   else if (seccion === 'refacciones') {
     partes = ['Refacciones']
@@ -337,6 +340,7 @@ export default function App() {
           <Route path="/ov/incidencias" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/incidencias/:id" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/calculadora" element={<SoloConAcceso modulo="calculadora"><Calculadora toast={toast} /></SoloConAcceso>} />
+          <Route path="/forecast/*" element={api.esAdmin() ? <Suspense fallback={null}><ForecastApp /></Suspense> : <Navigate to="/" replace />} />
           <Route path="/mesa-ecommerce" element={<SoloConAcceso modulo="mesa_ecom"><MesaEcommerce toast={toast} /></SoloConAcceso>} />
           <Route path="/compras-syg" element={<SoloConAcceso modulo="compras_syg"><SygCompras toast={toast} /></SoloConAcceso>} />
           <Route path="/comercial" element={<SoloConAcceso modulo="comercial"><Comercial toast={toast} /></SoloConAcceso>} />
