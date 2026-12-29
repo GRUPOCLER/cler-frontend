@@ -300,7 +300,7 @@ export function Cotizador() {
   return (
     <section className="panel">
       <div className="panel-titulo">Cotizador de rehabilitados</div>
-      <div className="sub-pag">Escribe el código o el nombre del producto, elige la clasificación y obtén el precio de venta estimado con las mismas reglas de la lista de precios. No guarda nada.</div>
+      <div className="sub-pag">Escribe el código o el nombre del producto y elige la clasificación para estimar el precio de venta. AA y A muestran el precio de venta promedio (aproximado); B y C, el precio calculado. No guarda nada.</div>
       <Err t={err} />
       <div className="inv-fila" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label className="an-campo" style={{ minWidth: 280, flex: 1, maxWidth: 420 }}>Producto (código o nombre)
@@ -316,18 +316,13 @@ export function Cotizador() {
       </div>}
       {oc && <Cargando />}
       {r && !oc && <div style={{ marginTop: 12 }}>
-        <div className="panel-titulo" style={{ margin: '0 0 4px' }}>{r.modelo} · clase {r.clase}</div>
-        {r.aviso && <div className="ov-aviso ov-aviso--warn">{r.aviso}</div>}
+        <div className="panel-titulo" style={{ margin: '0 0 4px' }}>{r.modelo}{sel && sel.descripcion ? ' · ' + sel.descripcion : ''} · clasificación {r.clase}</div>
+        <div className="sub-pag" style={{ marginBottom: 6 }}>{r.tipo === 'promedio' ? <>Precio de venta promedio <b>(aproximado)</b>, con base en {nf(r.ventas)} {r.ventas === 1 ? 'venta registrada' : 'ventas registradas'} de este código en clasificación {r.clase}.</> : 'Precio calculado con las reglas de precios vigentes.'}</div>
         <table className="tabla" style={{ maxWidth: 520 }}><tbody>
-          {fila('Costo (Odoo)', dinero(r.costo), r.costo_actualizado ? 'Actualizado ' + fh(r.costo_actualizado) : '')}
-          {fila('Lista (costo + 15 %)', dinero(r.lista))}
-          {fila('Descuento de la clase ' + r.clase, r.descuento_clase + ' %', dinero(r.con_descuento))}
-          {r.bajo_costo && <tr><td colSpan={2}><span className="chip chip-warn">Quedaba bajo el costo: se usa costo + 1 %</span></td></tr>}
-          {fila(<b>Precio de venta (sin IVA)</b>, <b>{dinero(r.precio)}</b>)}
-          {fila('Precio con IVA (' + Math.round(r.iva * 100) + ' %)', dinero(r.precio_con_iva))}
+          {fila(<b>{r.tipo === 'promedio' ? 'Precio de venta promedio (aproximado)' : 'Precio calculado'} sin IVA</b>, <b>{dinero(r.precio)}</b>)}
+          {fila('Con IVA (' + Math.round(r.iva * 100) + ' %)', dinero(r.precio_con_iva))}
           {fila('Tarima completa (-' + r.descuento_tarima + ' %), sin IVA', dinero(r.precio_tarima), 'Con IVA ' + dinero(r.precio_tarima_con_iva))}
         </tbody></table>
-        <div className="inv-fila" style={{ marginTop: 8 }}><button className="btn-sec" disabled={oc} onClick={() => calcula(r.modelo, r.clase, true)}>Actualizar costo desde Odoo</button></div>
       </div>}
     </section>
   )
