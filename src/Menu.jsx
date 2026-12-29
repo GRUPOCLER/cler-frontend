@@ -45,7 +45,7 @@ function armarMenu(user, pendientes, pendCatalogo) {
   if (api.tieneModulo('portal_ov')) secciones.push({ grupo: 'Comercial', id: 'portal_ov', nombre: 'Seguimiento de OV y guías', icono: 'portal', ruta: '/portal', hijos: [] })
   if (api.tieneModulo('mesa_ecom')) secciones.push({ grupo: 'Comercial', id: 'mesa_ecom', nombre: 'Mesa E-commerce', icono: 'lista', ruta: '/mesa-ecommerce', hijos: [] })
   if (api.tieneModulo('compras_syg')) secciones.push({ grupo: 'Servicio y Garantía', id: 'compras_syg', nombre: 'Reporte para Compras', icono: 'analisis', ruta: '/compras-syg', hijos: [] })
-  if (user?.es_admin) secciones.push({ grupo: 'Planeación y análisis', id: 'forecast', nombre: 'Forecast', icono: 'analisis', ruta: '/forecast', prefijo: true, hijos: [] })
+  if (api.tieneModulo('forecast')) secciones.push({ grupo: 'Planeación y análisis', id: 'forecast', nombre: 'Forecast', icono: 'analisis', ruta: '/forecast', prefijo: true, hijos: [] })
   const ORDEN = ['Almacén y logística', 'Comercial', 'Servicio y Garantía', 'Planeación y análisis']
   secciones.sort((a, b) => ORDEN.indexOf(a.grupo) - ORDEN.indexOf(b.grupo))   // sort estable: conserva el orden dentro de cada grupo
   const admin = []

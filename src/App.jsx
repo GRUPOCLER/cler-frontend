@@ -106,8 +106,8 @@ function Migaja() {
 
 // ── INICIO: modulos del sistema ──────────────────────────
 const GRUPO_MOD = { embarques: 'Almacén y logística', inventario: 'Almacén y logística', rehab: 'Almacén y logística', catalogo: 'Almacén y logística', calculadora: 'Almacén y logística',
-  comercial: 'Comercial', refacciones: 'Comercial', portal_ov: 'Comercial', mesa_ecom: 'Comercial', compras_syg: 'Servicio y Garantía' }
-const ORDEN_GRUPOS = ['Almacén y logística', 'Comercial', 'Servicio y Garantía', 'Otros']
+  comercial: 'Comercial', refacciones: 'Comercial', portal_ov: 'Comercial', mesa_ecom: 'Comercial', forecast: 'Planeación y análisis', compras_syg: 'Servicio y Garantía' }
+const ORDEN_GRUPOS = ['Almacén y logística', 'Comercial', 'Planeación y análisis', 'Servicio y Garantía', 'Otros']
 
 function Inicio({ user, pendientes = 0, pendientesCatalogo = 0 }) {
   const navigate = useNavigate()
@@ -340,7 +340,7 @@ export default function App() {
           <Route path="/ov/incidencias" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/ov/incidencias/:id" element={<SoloConAcceso modulo="refacciones"><Incidencias toast={toast} /></SoloConAcceso>} />
           <Route path="/calculadora" element={<SoloConAcceso modulo="calculadora"><Calculadora toast={toast} /></SoloConAcceso>} />
-          <Route path="/forecast/*" element={api.esAdmin() ? <Suspense fallback={null}><ForecastApp /></Suspense> : <Navigate to="/" replace />} />
+          <Route path="/forecast/*" element={<SoloConAcceso modulo="forecast"><Suspense fallback={null}><ForecastApp /></Suspense></SoloConAcceso>} />
           <Route path="/mesa-ecommerce" element={<SoloConAcceso modulo="mesa_ecom"><MesaEcommerce toast={toast} /></SoloConAcceso>} />
           <Route path="/compras-syg" element={<SoloConAcceso modulo="compras_syg"><SygCompras toast={toast} /></SoloConAcceso>} />
           <Route path="/comercial" element={<SoloConAcceso modulo="comercial"><Comercial toast={toast} /></SoloConAcceso>} />

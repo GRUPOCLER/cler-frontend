@@ -1,9 +1,8 @@
 // Cliente del backend de forecast (FastAPI en Railway).
-import { API_URL as BASE } from '../api.js'
+import { API_URL as BASE, getToken } from '../api.js'
 const API_URL = String(BASE).replace(/\/$/, '')
 
-let _token = localStorage.getItem('fc_token') || ''
-let _user = JSON.parse(localStorage.getItem('fc_user') || 'null')
+let _user = null   // perfil en Forecast (rol y canales), leido del servidor con la sesion de la plataforma
 
 export const getUser = () => _user
 // admin siempre puede; los demas segun su rol
@@ -12,9 +11,8 @@ export const veEmpresa = () => !!_user && (_user.rol === 'admin' || (['planeacio
 export const puede = (...roles) => !!_user && (_user.rol === 'admin' || roles.includes(_user.rol))
 
 export function cerrarSesion() {
-  _token = ''; _user = null
+  _user = null
   try { _cache.clear() } catch { /* aun no definida */ }
-  localStorage.removeItem('fc_token'); localStorage.removeItem('fc_user')
 }
 
 export class ErrorApi extends Error {
@@ -45,7 +43,7 @@ async function pedir(ruta, opts = {}) {
 
 async function _pedir(ruta, opts = {}) {
   const headers = { ...(opts.headers || {}) }
-  if (_token) headers.Authorization = 'Bearer ' + _token
+  if (getToken()) headers.Authorization = 'Bearer ' + getToken()
   const esForm = opts.body instanceof FormData
   if (opts.body && !esForm) headers['Content-Type'] = 'application/json'
   let r
@@ -54,7 +52,6 @@ async function _pedir(ruta, opts = {}) {
   } catch {
     throw new ErrorApi(0, 'No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.')
   }
-  if (r.status === 401 && _token) { cerrarSesion(); window.location.reload() }
   if (!r.ok) {
     let d; try { d = (await r.json()).detail } catch { d = r.statusText }
     if (!d) d = `El servidor respondió ${r.status} sin detalle. Revisa que el módulo Forecast esté activo en el servidor.`
@@ -63,10 +60,9 @@ async function _pedir(ruta, opts = {}) {
   return opts.blob ? r.blob() : r.json()
 }
 
-export async function login(usuario, password) {
-  const d = await pedir('/api/fc/auth/login', { method: 'POST', body: { usuario, password } })
-  _token = d.token; _user = { usuario: d.usuario, nombre: d.nombre, rol: d.rol, canales: d.canales }
-  localStorage.setItem('fc_token', _token); localStorage.setItem('fc_user', JSON.stringify(_user))
+// Sesion unica: el token es el de la plataforma; aqui solo se trae el rol y los canales del usuario en Forecast.
+export async function cargarPerfil() {
+  _user = await pedir('/api/fc/auth/yo', { fresco: true })
   return _user
 }
 

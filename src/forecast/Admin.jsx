@@ -11,25 +11,17 @@ function Usuarios() {
   const canales = useCanales()
   const [ed, setEd] = useState(null)
   async function guardar() {
-    try { await api.usuarioGuardar(ed); avisar('Usuario guardado.'); setEd(null); d.reintentar() } catch (e) { avisar(e.message, 'error') }
+    try { await api.usuarioGuardar({ usuario: ed.usuario, canales: ed.canales }); avisar('Canales guardados.'); setEd(null); d.reintentar() } catch (e) { avisar(e.message, 'error') }
   }
   const alternar = (c) => setEd({ ...ed, canales: ed.canales.includes(c) ? ed.canales.filter(x => x !== c) : [...ed.canales, c] })
   return d.error ? <Fallo error={d.error} onReintentar={d.reintentar} /> : !d.datos ? <Cargando /> : (
     <>
-      <div className="cl-filters"><span className="cl-spacer" /><button className="cl-btn cl-btn--primary" onClick={() => setEd({ usuario: '', nombre: '', email: '', rol: 'consulta', canales: [], activo: true, password: '', nuevo: true })}>Nuevo usuario</button></div>
-      <Tabla filas={d.datos.usuarios} alClic={u => setEd({ ...u, password: '' })} columnas={[{ k: 'usuario', t: 'Usuario' }, { k: 'nombre', t: 'Nombre' }, { k: 'rol', t: 'Rol', f: u => ROLES[u.rol] || u.rol },
-        { k: 'canales', t: 'Canales', v: u => u.canales.join(', ') || 'Todos' }, { k: 'activo', t: 'Estado', f: u => u.activo ? 'Activo' : 'Inactivo' }]} />
-      {ed && <Modal titulo={ed.nuevo ? 'Nuevo usuario' : `Editar ${ed.usuario}`} onCerrar={() => setEd(null)} ancho={560}
-        acciones={<><button className="cl-btn" onClick={() => setEd(null)}>Cancelar</button><button className="cl-btn cl-btn--primary" disabled={!ed.usuario} onClick={guardar}>Guardar</button></>}>
-        <div className="cl-formgrid">
-          <div className="cl-field"><label htmlFor="uu">Usuario</label><input id="uu" className="cl-input" value={ed.usuario} disabled={!ed.nuevo} onChange={e => setEd({ ...ed, usuario: e.target.value })} /></div>
-          <div className="cl-field"><label htmlFor="un">Nombre</label><input id="un" className="cl-input" value={ed.nombre} onChange={e => setEd({ ...ed, nombre: e.target.value })} /></div>
-          <div className="cl-field"><label htmlFor="ue">Correo</label><input id="ue" className="cl-input" value={ed.email} onChange={e => setEd({ ...ed, email: e.target.value })} /></div>
-          <div className="cl-field"><label htmlFor="ur">Rol</label><select id="ur" className="cl-input" value={ed.rol} onChange={e => setEd({ ...ed, rol: e.target.value })}>{Object.entries(ROLES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
-          <div className="cl-field"><label htmlFor="up">{ed.nuevo ? 'Contraseña' : 'Nueva contraseña (opcional)'}</label><input id="up" type="password" className="cl-input" value={ed.password} onChange={e => setEd({ ...ed, password: e.target.value })} /></div>
-          <label className="vt-check"><input type="checkbox" checked={ed.activo} onChange={e => setEd({ ...ed, activo: e.target.checked })} />Activo</label>
-        </div>
-        <fieldset style={{ border: 0, padding: 0, marginTop: 12 }}><legend className="cl-muted">Canales que puede ver (ninguno marcado = todos)</legend>
+      <p className="cl-muted">Las personas, sus contraseñas y su rol en Forecast se manejan en Administración de la plataforma (módulo Forecast). Aquí solo se define qué canales ve cada quien.</p>
+      <Tabla filas={d.datos.usuarios} alClic={u => setEd({ ...u })} columnas={[{ k: 'usuario', t: 'Usuario' }, { k: 'nombre', t: 'Nombre' }, { k: 'rol', t: 'Rol', f: u => ROLES[u.rol] || u.rol },
+        { k: 'canales', t: 'Canales', v: u => u.canales.join(', ') || (u.rol === 'gerente' ? 'Ninguno (falta asignar)' : 'Todos') }, { k: 'activo', t: 'Estado', f: u => u.activo ? 'Activo' : 'Inactivo' }]} />
+      {ed && <Modal titulo={`Canales de ${ed.usuario}`} onCerrar={() => setEd(null)} ancho={520}
+        acciones={<><button className="cl-btn" onClick={() => setEd(null)}>Cancelar</button><button className="cl-btn cl-btn--primary" onClick={guardar}>Guardar</button></>}>
+        <fieldset style={{ border: 0, padding: 0 }}><legend className="cl-muted">Canales que puede ver (ninguno marcado = todos; un gerente necesita al menos uno)</legend>
           <div className="vt-row">{canales.map(c => <label key={c} className="vt-check"><input type="checkbox" checked={ed.canales.includes(c)} onChange={() => alternar(c)} />{c}</label>)}</div></fieldset>
       </Modal>}
     </>

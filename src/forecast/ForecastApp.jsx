@@ -1,8 +1,8 @@
 // Modulo Forecast dentro de la plataforma. Rutas bajo /forecast/*, API en /api/fc.
-// Etapa 2: conserva el acceso propio de Forecast (usuarios y roles de Forecast); la etapa 3 lo unifica con los usuarios de Tarimas.
-import { useState, lazy, Suspense } from 'react'
+// Sesion unica: se entra con la sesion de la plataforma; el rol y los canales salen del modulo Forecast del usuario.
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
-import { login, getUser, cerrarSesion, puede, veEmpresa } from './api.js'
+import { cargarPerfil, puede, veEmpresa } from './api.js'
 import { ToastProvider, Cargando } from './ui.jsx'
 import Asistente, { AsistenteFlotante } from './Asistente.jsx'
 import { ActualizarDatos } from './Actualizar.jsx'
@@ -35,34 +35,12 @@ function pestanas(user) {
   ].filter(Boolean)
 }
 
-function Login({ alEntrar }) {
-  const [usuario, setUsuario] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [cargando, setCargando] = useState(false)
-  async function enviar(e) {
-    e.preventDefault(); setError(''); setCargando(true)
-    try { alEntrar(await login(usuario, password)) } catch (err) { setError(err.message) } finally { setCargando(false) }
-  }
-  return (
-    <div className="cl-page" style={{ maxWidth: 420, margin: '24px auto' }}>
-      <div className="cl-card">
-        <h1 style={{ fontSize: 20, marginBottom: 4 }}>CLER Forecast</h1>
-        <span className="cl-muted">Planeación de la demanda. Entra con tu usuario de Forecast.</span>
-        <form onSubmit={enviar} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
-          <div className="cl-field"><label htmlFor="fcu">Usuario o correo</label><input id="fcu" className="cl-input" value={usuario} onChange={e => setUsuario(e.target.value)} autoComplete="username" autoFocus /></div>
-          <div className="cl-field"><label htmlFor="fcp">Contraseña</label><input id="fcp" className="cl-input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" aria-invalid={!!error} /></div>
-          {error && <span className="cl-error" role="alert">{error}</span>}
-          <button className="cl-btn cl-btn--primary" disabled={cargando || !usuario || !password}>{cargando ? 'Entrando...' : 'Entrar'}</button>
-        </form>
-      </div>
-    </div>
-  )
-}
-
 export default function ForecastApp() {
-  const [user, setUser] = useState(getUser())
-  if (!user) return <div className="fc-raiz"><ToastProvider><Login alEntrar={setUser} /></ToastProvider></div>
+  const [user, setUser] = useState(null)
+  const [error, setError] = useState(null)
+  useEffect(() => { cargarPerfil().then(setUser).catch(e => setError(e)) }, [])
+  if (error) return <div className="fc-raiz"><div className="cl-page"><div className="cl-card"><h1 style={{ fontSize: 20 }}>Forecast</h1><p className="cl-error" role="alert">{error.status === 403 ? 'No tienes acceso al módulo Forecast. Pídelo a un administrador.' : error.message}</p></div></div></div>
+  if (!user) return <div className="fc-raiz"><Cargando /></div>
   return (
     <div className="fc-raiz">
       <ToastProvider>
@@ -73,7 +51,6 @@ export default function ForecastApp() {
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
             <ActualizarDatos compacto />
             <span className="cl-muted">{user.nombre || user.usuario}</span>
-            <button type="button" className="cl-btn cl-btn--ghost" onClick={() => { cerrarSesion(); setUser(null) }}>Salir de Forecast</button>
           </span>
         </nav>
         <main className="cl-page">
