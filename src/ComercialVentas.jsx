@@ -300,7 +300,7 @@ export function Cotizador() {
   return (
     <section className="panel">
       <div className="panel-titulo">Cotizador de rehabilitados</div>
-      <div className="sub-pag">Escribe el código o el nombre del producto y elige la clasificación para estimar el precio de venta. Calcula el precio de las clasificaciones B y C a partir del costo del producto. No guarda nada.</div>
+      <div className="sub-pag">Escribe el código o el nombre de la maquinaria y elige la clasificación para estimar el precio de venta. Calcula el precio de las clasificaciones B y C a partir del costo del producto. No guarda nada.</div>
       <Err t={err} />
       <div className="inv-fila" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label className="an-campo" style={{ minWidth: 280, flex: 1, maxWidth: 420 }}>Producto (código o nombre)
@@ -310,8 +310,8 @@ export function Cotizador() {
         {sel && <button className="btn-sec" onClick={limpia}>Otro producto</button>}
       </div>
       {!sel && q.trim().length >= 2 && <div className="lista-scroll" style={{ maxHeight: 260 }}>
-        {buscando && <div className="sub-pag">Buscando en Odoo...</div>}
-        {!buscando && lista.length === 0 && <div className="sub-pag">Sin coincidencias en Odoo.</div>}
+        {buscando && <div className="sub-pag">Buscando maquinaria...</div>}
+        {!buscando && lista.length === 0 && <div className="sub-pag">Sin coincidencias de maquinaria.</div>}
         {lista.map(p => <button key={p.codigo} className="btn-sec" style={{ display: 'block', width: '100%', textAlign: 'left', minHeight: 36, marginBottom: 4 }} onClick={() => elige(p)}><b>{p.codigo}</b> · {p.descripcion}</button>)}
       </div>}
       {oc && <Cargando />}
